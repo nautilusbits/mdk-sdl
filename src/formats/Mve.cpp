@@ -180,7 +180,10 @@ namespace Mdk::Formats
         auto step = (_audioFlags & Audio16Bit) != 0 ? 2 : 1;
         for (; p + step <= end; p += step)
         {
-            samples.push_back(step == 2 ? Bin::S16(_bytes, p) : (_bytes.at(p) - ByteMiddle) << 8);
+            // (byte - 128) is negative for half the byte domain, and left-shifting a
+            // negative signed value is undefined behaviour ([expr.shift]). Multiply by
+            // 256 instead: same value on two's-complement, but defined.
+            samples.push_back(step == 2 ? Bin::S16(_bytes, p) : (_bytes.at(p) - ByteMiddle) * 256);
         }
 
         PushSamples(samples, static_cast<int>(samples.size()));
