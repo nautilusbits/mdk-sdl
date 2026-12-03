@@ -15,10 +15,23 @@ namespace Mdk::Formats
                 continue;
             }
 
+            // The offset comes straight from the file and is used to index the span
+            // unchecked below. A crafted or truncated font gives an offset past the
+            // end (or, via the int cast of a value >= 2^31, a negative one). Reject
+            // any glyph header that does not fit, as the C# would throw on.
+            if (offset < 0 || static_cast<size_t>(offset) + 3 > data.size())
+            {
+                continue;
+            }
+
             int ascent = static_cast<sbyte>(data[offset]);
             int descent = static_cast<sbyte>(data[offset + 1]);
             int width = data[offset + 2];
             auto size = (ascent + descent + 1) * width;
+            if (size < 0 || static_cast<size_t>(offset) + 3 + static_cast<size_t>(size) > data.size())
+            {
+                continue;
+            }
             font->Glyphs[c] = Glyph{ascent, descent, width, Bin::Slice(data, offset + 3, size)};
         }
 
