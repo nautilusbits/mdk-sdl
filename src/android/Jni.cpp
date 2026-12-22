@@ -1,6 +1,7 @@
 // The Java side's native methods (package io.github.nemo22.mdk.game): each one a domain call
 // of Mdk.Formats or Mdk.Game, its exceptions thrown into Java (JavaBridge::Rethrow).
 //
+//   NativeLibrary bind                                          ─► JavaBridge
 //   MdkData       at, imported, findIn, importFrom, copyFolder  ─► Formats::MdkData
 //   StorageChoice folder, choose, forget, plan, copyUserFiles, isWritable ─► Flow::StorageChoice
 //   TreePaths     resolve, primaryRoot                          ─► Flow::TreePaths
@@ -99,17 +100,11 @@ namespace
 
 extern "C"
 {
-#ifdef MDK_STATIC_SDL
-    // SDL's JNI_OnLoad, renamed by CMakeLists: SDL is linked in, so this library loads it too.
-    jint SDL_JNI_OnLoad(JavaVM* vm, void* reserved);
-#endif
-
-    JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved)
+    // The library's JNI_OnLoad is SDL's, linked in: Java binds the game's part after loading it.
+    JNIEXPORT jboolean JNICALL Java_io_github_nemo22_mdk_game_NativeLibrary_bind(JNIEnv* env, jclass)
     {
-#ifdef MDK_STATIC_SDL
-        SDL_JNI_OnLoad(vm, reserved);
-#endif
-        return JavaBridge::Load(vm) ? JNI_VERSION_1_6 : JNI_ERR;
+        JavaVM* vm = nullptr;
+        return env->GetJavaVM(&vm) == JNI_OK && JavaBridge::Load(vm) ? JNI_TRUE : JNI_FALSE;
     }
 
     // ---- MdkData ----

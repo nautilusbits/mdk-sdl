@@ -32,7 +32,7 @@ namespace Mdk::Android
 
     struct JavaBridge
     {
-        // JNI_OnLoad: keeps the VM and looks the classes up. Returns false when one is missing.
+        // Once the library is loaded: keeps the VM and looks the classes up. Returns false when one is missing.
         static bool Load(JavaVM* vm);
 
         static const JavaClasses& Types() { return _classes; }

@@ -25,6 +25,14 @@ val sharedSdl = (findProperty("sharedSdl") as String?)?.toBoolean() == true
 // application id beside the real install, the intent extra "options" (the desktop's), and its
 // release signed with the debug key so it installs.
 val benchId = findProperty("benchId") as String?
+// The RetroEng SDK (-PretroengSdk=<unpacked android-arm64 SDK>) draws instead of the port's own
+// renderer: SDL is inside its libraries, SDL's Java inside its jar. An SDK has one ABI: -Pabi=x86_64
+// for the emulator's.
+val retroengSdk = (findProperty("retroengSdk") as String?)?.let { file(it).invariantSeparatorsPath }
+val abi = findProperty("abi") as String?
+val abis = if (abi != null) setOf(abi) else if (retroengSdk != null) setOf("arm64-v8a") else sdlFolders.keys
+// CMake's version in the Android SDK, when not the default.
+val cmakeVersion = findProperty("cmakeVersion") as String? ?: "3.22.1"
 // Release key (CI: .github/workflows/build.yml): ANDROID_KEYSTORE_FILE (path), ANDROID_KEYSTORE_PASS,
 // ANDROID_KEY_ALIAS (default "mdk"). Without them the release APK stays unsigned.
 val keystore = System.getenv("ANDROID_KEYSTORE_FILE")?.let { file(it) }
@@ -48,6 +56,17 @@ val copyIcon by tasks.registering(Sync::class) {
     }
 }
 
+// The SDK's licence and notices go with every program built on it.
+val copyLicences by tasks.registering(Sync::class) {
+    into(generated.resolve("assets"))
+    retroengSdk?.let {
+        from(it) {
+            include("LICENSE.txt", "THIRD-PARTY-NOTICES.txt")
+            into("retroeng")
+        }
+    }
+}
+
 android {
     namespace = "io.github.nemo22.mdk"
     compileSdk = 36
@@ -59,7 +78,7 @@ android {
         targetSdk = 36
         versionCode = 21
         versionName = "2.0.0"
-        ndk { abiFilters += sdlFolders.keys }
+        ndk { abiFilters += abis }
         buildConfigField("boolean", "BENCH", (benchId != null).toString())
         manifestPlaceholders["label"] = if (benchId != null) "MDK bench C++" else "MDK"
         externalNativeBuild {
@@ -67,6 +86,7 @@ android {
                 arguments += listOf("-DMDK_BUILD_TESTS=OFF", "-DMDK_STATIC_SDL=${!sharedSdl}")
                 // The shader compiler, when not the CMakeLists' default (CI).
                 System.getenv("DXC")?.let { arguments += "-DDXC=$it" }
+                retroengSdk?.let { arguments += "-DMDK_RETROENG_SDK=$it" }
             }
         }
     }
@@ -106,14 +126,17 @@ android {
     externalNativeBuild {
         cmake {
             path = file("../../CMakeLists.txt")
-            version = "3.22.1"
+            version = cmakeVersion
         }
     }
 
     sourceSets["main"].apply {
-        java.srcDir(repo.resolve("third_party/SDL/android-project/app/src/main/java"))
+        if (retroengSdk == null) {
+            java.srcDir(repo.resolve("third_party/SDL/android-project/app/src/main/java"))
+        }
         res.srcDir(generated.resolve("res"))
         jniLibs.srcDir(generated.resolve("jniLibs"))
+        assets.srcDir(generated.resolve("assets"))
     }
 
     compileOptions {
@@ -124,6 +147,10 @@ android {
     lint { checkReleaseBuilds = false }
 }
 
+dependencies {
+    retroengSdk?.let { implementation(files("$it/android/retroeng-android.jar")) }
+}
+
 tasks.named("preBuild") {
-    dependsOn(copySdl, copyIcon)
+    dependsOn(copySdl, copyIcon, copyLicences)
 }

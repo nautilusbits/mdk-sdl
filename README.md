@@ -465,6 +465,8 @@ The release APK is signed when `ANDROID_KEYSTORE_FILE` (the keystore's path),
 `ANDROID_KEYSTORE_PASS` and `ANDROID_KEY_ALIAS` (default `mdk`) are set, unsigned otherwise;
 `assembleStandardDebug` gives one signed with the debug key. `-PstoreBuild=true`: the store build
 (the `store` flavour, no All files access). `-PsharedSdl=true`: the prebuilt `libSDL3.so`.
+`-PretroengSdk=<folder>`: RetroEng draws, from its unpacked android-arm64 SDK (one ABI; `-Pabi=x86_64`
+with an SDK for the emulator). `-PcmakeVersion=`: another CMake of the Android SDK.
 
 ## Tests
 

@@ -23,6 +23,13 @@ final class NativeLibrary {
             System.loadLibrary(library);
         }
 
+        if (!bind()) {
+            throw new UnsatisfiedLinkError("libmain.so: a Java class it calls is missing");
+        }
+
         loaded = true;
     }
+
+    /** Looks up the Java classes the game calls; false when one is missing. */
+    private static native boolean bind();
 }

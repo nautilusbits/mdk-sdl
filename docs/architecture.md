@@ -107,6 +107,10 @@ on SDL's thread. Options' "Import from folder" and the message why the game stop
 `SetupActivity` again while SDL's thread waits (`SetupActivity.cpp`). The output is copied to
 logcat (tag `MDK`, `Logcat.cpp`). SDL_GPU uses Vulkan with the SPIR-V shaders.
 
+`libmain.so`'s `JNI_OnLoad` is SDL's, linked in. The game's own part is bound by
+`NativeLibrary.load` (Java) after the library is loaded: from the setup screen, and from
+`GameActivity` too, which Android may restart alone.
+
 ```
  start ─► StorageChoice.Plan ─InPlace─► Game (data and MDK_USER_DIR = the chosen folder)
    │  (app files/data-folder.txt,

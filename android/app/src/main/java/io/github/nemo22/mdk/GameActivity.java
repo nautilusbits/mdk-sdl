@@ -5,6 +5,8 @@ import android.content.Intent;
 
 import org.libsdl.app.SDLActivity;
 
+import io.github.nemo22.mdk.game.Log;
+
 /**
  * The game: SDL's activity (window, input, audio, the Vulkan surface). SDL runs SDL_main from
  * libmain.so (src/android/GameActivity.cpp) on SDL's thread with getArguments(): the folders
@@ -30,6 +32,14 @@ public class GameActivity extends SDLActivity {
     protected String[] getLibraries() {
         // SDL is inside libmain.so unless built with -PsharedSdl=true.
         return BuildConfig.SHARED_SDL ? new String[] { "SDL3", "main" } : new String[] { "main" };
+    }
+
+    @Override
+    public void loadLibraries() {
+        super.loadLibraries();
+
+        // Binds the game's part of libmain.so: Android may restart the game without the setup screen.
+        Log.capture();
     }
 
     @Override
