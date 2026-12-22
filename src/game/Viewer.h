@@ -15,6 +15,7 @@
 #include "game/FrameBlend.h"
 #include "game/FrameDump.h"
 #include "game/hud/HudView.h"
+#include "game/level/ArenaBand.h"
 #include "game/mods/ModReport.h"
 #include "game/objects/ObjectView.h"
 #include "game/RideTest.h"
@@ -431,7 +432,7 @@ namespace Mdk::Game
 
         // The visible objects, each with its arena's palette, textures and depth band.
         static void DrawObjects(Engine::Render::Renderer& renderer, Objects::ObjectView& view, Scripts::ScriptRuntime& scripts,
-            Level::LevelData& level, Looks& looks, FrameBlend& blend, const std::string& camera);
+            Level::LevelData& level, Looks& looks, FrameBlend& blend, const Level::ArenaBand& bands);
 
         static bool IsBoard(Scripts::ScriptRuntime& scripts, const Objects::MdkObject& obj);
 

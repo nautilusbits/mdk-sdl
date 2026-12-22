@@ -28,7 +28,7 @@ namespace Mdk::Game::Objects
     {
     }
 
-    void EffectsView::Draw(Scripts::ScriptRuntime& scripts, const Engine::Render::View& camera, float tick, const std::string& cameraArena)
+    void EffectsView::Draw(Scripts::ScriptRuntime& scripts, const Engine::Render::View& camera, float tick, const ArenaBand& bands)
     {
         _vertices.clear();
         _draws.clear();
@@ -39,7 +39,7 @@ namespace Mdk::Game::Objects
         auto right = Vector3::Normalize(Vector3(m.M11, m.M21, m.M31));
         auto billboardUp = Vector3::Cross(right, forward);
 
-        AddPieces(scripts.Debris->Pieces(), forward, tick, cameraArena);
+        AddPieces(scripts.Debris->Pieces(), forward, tick, bands);
         const auto& effects = scripts.Effects->All();
         for (size_t i = 0; i < effects.size(); i++)
         {
@@ -48,7 +48,7 @@ namespace Mdk::Game::Objects
             if (sprite.has_value())
             {
                 auto texel = effect->Scale / Scripts::Effects::TexelsPerUnit;
-                AddQuad(effect->PositionAt(tick), right * texel, billboardUp * texel, *sprite, effect->Frame(), ArenaBand::Of(effect->Arena, cameraArena));
+                AddQuad(effect->PositionAt(tick), right * texel, billboardUp * texel, *sprite, effect->Frame(), bands.Of(effect->Arena, effect->PositionAt(tick)));
             }
         }
 
@@ -71,13 +71,13 @@ namespace Mdk::Game::Objects
             auto size = Scripts::ScriptMath::Size(box->Model->Bounds);
             auto texelX = size.X / std::max(s.Texture->Width, 1);
             auto texelZ = size.Z / std::max(s.Texture->Height, 1);
-            AddQuad(box->Position, right * texelX, billboardUp * texelZ, s, scripts.TickCount() % s.Material.FrameCount, ArenaBand::Of(box->Arena, cameraArena));
+            AddQuad(box->Position, right * texelX, billboardUp * texelZ, s, scripts.TickCount() % s.Material.FrameCount, bands.Of(box->Arena, box->Position));
         }
 
         const auto& twisters = scripts.Items->Twisters();
         for (size_t i = 0; i < twisters.size(); i++)
         {
-            AddRibbon(*twisters[i], ArenaBand::Of(twisters[i]->Arena, cameraArena));
+            AddRibbon(*twisters[i], bands.Of(twisters[i]->Arena, twisters[i]->Position));
         }
 
         if (_vertices.empty())
@@ -95,7 +95,7 @@ namespace Mdk::Game::Objects
         _renderer.Band = DepthBand::Front;
     }
 
-    void EffectsView::AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const std::string& cameraArena)
+    void EffectsView::AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const ArenaBand& bands)
     {
         _pieceOrder.clear();
         _pieceBatch.clear();
@@ -117,7 +117,7 @@ namespace Mdk::Game::Objects
                 }
 
                 const auto& s = *surface;
-                auto& vertices = PieceBatch(s.Material, ArenaBand::Of(piece.Arena, cameraArena));
+                auto& vertices = PieceBatch(s.Material, bands.Of(piece.Arena, center));
 
                 // UVs are in texels of the texture.
                 auto scale = s.Texture == nullptr ? Vector2::Zero() : Vector2(1.f / s.Texture->Width, 1.f / s.Texture->Height);

@@ -796,14 +796,14 @@ namespace Mdk::Game
 
         auto render = _ui.Dev->Profiler.Measure(Section::Scene);
         // The camera's arena covers the other drawn one (ArenaBand); Kurt and his board are in front.
-        auto cameraArena = _scripts->CameraArena(camera.Position);
-        _view->Draw(_scripts->DrawnArenas(), *_scripts->AnimatedTextures, cameraArena);
-        _view->DrawEnd(_scripts->EndLevel.get(), cameraArena);
-        DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, cameraArena);
+        const Level::ArenaBand bands(*_level->Dti, _scripts->DrawnArenas(), _scripts->CameraArena(camera.Position), camera.Position);
+        _view->Draw(_scripts->DrawnArenas(), *_scripts->AnimatedTextures, bands);
+        _view->DrawEnd(_scripts->EndLevel.get(), bands);
+        DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands);
         DrawBoard(camera.Position, eye.Forward);
-        _ropes->Draw(_scripts->Objects, *_blend, cameraArena);
+        _ropes->Draw(_scripts->Objects, *_blend, bands);
         _sniper->Draw(*_kurt, *_scripts, *_blend, elapsed);
-        _effects->Draw(*_scripts, camera, _blend->Tick(), cameraArena);
+        _effects->Draw(*_scripts, camera, _blend->Tick(), bands);
         _sprite->Draw(*_kurt, _blend->Feet, camera.Position, eye.Forward, eye.Up, eye.FieldOfView, *_space);
 
         _hud->Messages->Update(elapsed);
@@ -1054,7 +1054,7 @@ namespace Mdk::Game
     }
 
     void Viewer::DrawObjects(Renderer& renderer, ObjectView& view, ScriptRuntime& scripts, LevelData& level, Looks& looks, FrameBlend& blend,
-        const std::string& camera)
+        const Level::ArenaBand& bands)
     {
         for (const auto& obj : scripts.Objects)
         {
@@ -1063,7 +1063,7 @@ namespace Mdk::Game
                 continue;
             }
 
-            renderer.Band = Level::ArenaBand::Of(obj->Arena, camera);
+            renderer.Band = bands.Of(obj->Arena, obj->Position);
             view.Draw(*obj, ObjectLook(level, looks, obj->Arena), blend.TransformOf(*obj), blend.PoseOf(*obj));
         }
 

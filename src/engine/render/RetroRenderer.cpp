@@ -29,6 +29,12 @@ namespace Mdk::Engine::Render
         //   sky ─► solid ─► double-sided ─► mirrors ─► glass ─► on top ─► canvas
         enum Queue : int { SolidQueue = -900, DoubleSidedQueue, MirrorQueue, BlendedQueue, OnTopQueue };
 
+        // The back band has the same queues earlier; then its depth is forgotten, so whatever the
+        // front band draws covers it:
+        //   sky ─► back: solid ... glass ─► far depth ─► front: solid ... glass ─► on top
+        constexpr int BackQueues = -50;
+        constexpr int FarQueue = SolidQueue - 1;
+
         // The panorama's texture and its palette.
         constexpr uint PanoramaTextures = 2;
 
@@ -184,6 +190,17 @@ namespace Mdk::Engine::Render
             }
         }
 
+        // The state in a depth band. What ignores depth shows over both bands.
+        Retro::RenderState BandOf(Retro::RenderState state, DepthBand band)
+        {
+            if (band == DepthBand::Back && state.queue < OnTopQueue)
+            {
+                state.queue += BackQueues;
+            }
+
+            return state;
+        }
+
         // A box around the origin, two triangles a face.
         std::vector<Retro::Vertex> BoxVertices(float half)
         {
@@ -234,6 +251,7 @@ namespace Mdk::Engine::Render
         // Texture 0, what an id never set names: one empty pixel.
         CreateRgbaTexture(1, 1, std::array<byte, sizeof(uint)>{});
 
+        _farShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_far", 0, false), &Shaders);
         const auto box = BoxVertices(SkyBoxHalf);
         _skyBox = _engine->create_mesh(box.data(), box.size());
     }
@@ -330,13 +348,14 @@ namespace Mdk::Engine::Render
         {
             auto mirror = PanoramaMaterial(*Panorama, Panorama->MirrorSky, _mirrorShader, material.RowShift);
             mirror.depth_layer = material.DepthLayer;
+            mirror.state = BandOf(mirror.state, Band);
             return mirror;
         }
 
         // Flat colours have no palette either.
         const auto palette = material.Texture == Material::None ? Material::None : material.Palette;
         return {TextureOf(material.Texture), TextureOf(palette), ToVec(material.Colour), material.FrameCount,
-            StateOf(material.Pass, material.Blend), Retro::Shading::Original, material.DepthLayer};
+            BandOf(StateOf(material.Pass, material.Blend), Band), Retro::Shading::Original, material.DepthLayer};
     }
 
     Retro::Material Renderer::PanoramaMaterial(const Render::Panorama& panorama, int texture, int shader, float rowShift) const
@@ -380,11 +399,13 @@ namespace Mdk::Engine::Render
             return;
         }
 
+        _hasBack |= Band == DepthBand::Back;
         _engine->draw(MeshOf(mesh), firstVertex, vertexCount, Translate(material), frame, ToMat(world));
     }
 
     void Renderer::DrawLines(int mesh, int firstVertex, int vertexCount, const Material& material)
     {
+        _hasBack |= Band == DepthBand::Back;
         _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Translate(material));
     }
 
@@ -441,6 +462,19 @@ namespace Mdk::Engine::Render
         _engine->draw(_skyBox, 0, SkyBoxVertices, material);
     }
 
+    void Renderer::QueueFar()
+    {
+        if (!_hasBack)
+        {
+            return;
+        }
+
+        Retro::Material material;
+        material.shader = _farShader;
+        material.state = {FarQueue, Retro::Cull::None, Retro::Blend::Alpha, Retro::Depth::Write, Retro::Winding::Default, true};
+        _engine->draw(_skyBox, 0, SkyBoxVertices, material);
+    }
+
     void Renderer::ApplySettings()
     {
         _engine->set_hidden_size({HiddenSize.Width, HiddenSize.Height});
@@ -461,8 +495,10 @@ namespace Mdk::Engine::Render
         EndInset();
         ApplySettings();
         QueueSky();
+        QueueFar();
         _engine->present(ToView(view), ToVec(clearColour), screenshot);
         Band = DepthBand::Front;
+        _hasBack = false;
         if (!_engine->presented())
         {
             return;

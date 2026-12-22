@@ -13,6 +13,7 @@
 #include "engine/render/DepthBands.h"
 #include "engine/render/Renderer.h"
 #include "formats/Palette.h"
+#include "game/level/ArenaBand.h"
 #include "game/level/LevelData.h"
 #include "game/level/MaterialResolver.h"
 #include "game/objects/ObjectView.h"
@@ -41,8 +42,8 @@ namespace Mdk::Game::Objects
             Engine::Render::Shading sprites);
 
         // Queues everything for camera, the pieces and effects tick of the way from the last
-        // tick's start to now (0-1), each in its arena's band (cameraArena: the camera's).
-        void Draw(Scripts::ScriptRuntime& scripts, const Engine::Render::View& camera, float tick, const std::string& cameraArena);
+        // tick's start to now (0-1), each in its band.
+        void Draw(Scripts::ScriptRuntime& scripts, const Engine::Render::View& camera, float tick, const Level::ArenaBand& bands);
 
     private:
         // Vertices drawn at most per frame (the rest is dropped).
@@ -96,7 +97,7 @@ namespace Mdk::Game::Objects
         std::vector<Scripts::Ribbon::Corner> _ribbon;
 
         // Pieces' triangles batched by surface; sparks' by palette colour.
-        void AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const std::string& cameraArena);
+        void AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const Level::ArenaBand& bands);
 
         // The vertex list of a surface's batch this frame (a kept list, emptied).
         std::vector<Engine::Render::Vertex>& PieceBatch(const Engine::Render::Material& material, Engine::Render::DepthBand band);

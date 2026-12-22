@@ -66,7 +66,7 @@ namespace Mdk::Game::Level
         }
     }
 
-    void LevelView::Draw(std::span<const std::string> arenas, Scripts::AnimatedTextures& frames, const std::string& camera)
+    void LevelView::Draw(std::span<const std::string> arenas, Scripts::AnimatedTextures& frames, const ArenaBand& bands)
     {
         if (arenas.empty())
         {
@@ -81,42 +81,127 @@ namespace Mdk::Game::Level
             return;
         }
 
-        for (size_t i = 0; i < arenas.size(); i++)
+        // The camera's arena last: of two surfaces in one plane the later drawn shows.
+        for (const auto& arena : arenas)
         {
-            if (auto* view = _arenas.Find(arenas[i]))
+            if (auto* view = _arenas.Find(arena); view != nullptr && arena != bands.Camera())
             {
-                _renderer.Band = ArenaBand::Of(arenas[i], camera);
+                _renderer.Band = DepthBand::Back;
                 Draw(**view, frames);
             }
         }
 
+        if (auto* view = _arenas.Find(bands.Camera()))
+        {
+            DrawSplit(**view, frames, bands);
+        }
+
         _renderer.Band = DepthBand::Front;
+    }
+
+    bool LevelView::IsHidden(const ArenaView& view, int number) const
+    {
+        return (_groups->Get(view.Arena->Name, number)->State & TriangleGroups::State::Hidden) != TriangleGroups::State::None;
     }
 
     void LevelView::Draw(ArenaView& view, Scripts::AnimatedTextures& frames)
     {
         for (const auto& [number, mesh] : view.Groups)
         {
-            if (mesh == nullptr || (_groups->Get(view.Arena->Name, number)->State & TriangleGroups::State::Hidden) != TriangleGroups::State::None)
+            if (mesh != nullptr && !IsHidden(view, number))
             {
-                continue;
-            }
-
-            for (const auto& batch : mesh->Batches)
-            {
-                if (batch.Primitive == Primitive::Lines)
-                {
-                    _renderer.DrawLines(mesh->Mesh, batch.First, batch.Count, batch.Material);
-                    continue;
-                }
-
-                auto frame = batch.Animated.has_value() ? frames.FrameOf(view.Arena->Name, *batch.Animated) : 0;
-                _renderer.Draw(mesh->Mesh, batch.First, batch.Count, batch.Material, frame);
+                DrawBatches(view.Arena->Name, mesh->Mesh, mesh->Batches, frames);
             }
         }
     }
 
-    void LevelView::DrawEnd(Scripts::EndLevel* end, const std::string& camera)
+    void LevelView::DrawSplit(ArenaView& view, Scripts::AnimatedTextures& frames, const ArenaBand& bands)
+    {
+        _renderer.Band = DepthBand::Front;
+        if (!bands.Doorway().has_value())
+        {
+            Draw(view, frames);
+            return;
+        }
+
+        const auto& arena = view.Arena->Name;
+        for (const auto& [number, mesh] : view.Groups)
+        {
+            if (mesh == nullptr || IsHidden(view, number))
+            {
+                continue;
+            }
+
+            // Torn by the level's end, its triangles change every frame: whole.
+            _renderer.Band = DepthBand::Front;
+            if (mesh->Dynamic)
+            {
+                DrawBatches(arena, mesh->Mesh, mesh->Batches, frames);
+                continue;
+            }
+
+            const auto& split = SplitOf(*mesh, bands.Other(), *bands.Doorway());
+            DrawBatches(arena, split.Mesh, split.Before, frames);
+            _renderer.Band = DepthBand::Back;
+            DrawBatches(arena, split.Mesh, split.Past, frames);
+        }
+    }
+
+    void LevelView::DrawBatches(const std::string& arena, int mesh, std::span<const Batch> batches, Scripts::AnimatedTextures& frames)
+    {
+        for (const auto& batch : batches)
+        {
+            if (batch.Primitive == Primitive::Lines)
+            {
+                _renderer.DrawLines(mesh, batch.First, batch.Count, batch.Material);
+                continue;
+            }
+
+            auto frame = batch.Animated.has_value() ? frames.FrameOf(arena, *batch.Animated) : 0;
+            _renderer.Draw(mesh, batch.First, batch.Count, batch.Material, frame);
+        }
+    }
+
+    const LevelView::SplitMesh& LevelView::SplitOf(GroupMesh& mesh, const std::string& to, const DoorwayPlane& doorway)
+    {
+        if (const auto made = mesh.Splits.find(to); made != mesh.Splits.end())
+        {
+            return made->second;
+        }
+
+        std::vector<Vertex> vertices;
+        std::vector<Batch> before;
+        std::vector<Batch> past;
+        const auto add = [&vertices](std::vector<Batch>& half, Batch batch, const std::vector<Vertex>& part)
+        {
+            if (part.empty())
+            {
+                return;
+            }
+
+            batch.First = static_cast<int>(vertices.size());
+            batch.Count = static_cast<int>(part.size());
+            half.push_back(batch);
+            vertices.insert(vertices.end(), part.begin(), part.end());
+        };
+        for (const auto& batch : mesh.Batches)
+        {
+            const auto halves = doorway.Split(std::span<const Vertex>(mesh.Vertices).subspan(batch.First, batch.Count), batch.Primitive);
+            add(before, batch, halves.Before);
+
+            // Both arenas may have the same wall past the doorway (LEVEL6 COLYM_4): the camera's shows.
+            auto over = batch;
+            over.Material.DepthLayer++;
+            add(past, over, halves.Past);
+        }
+
+        // All on one side: the vertices are the group's, in its order.
+        const auto isWhole = before.empty() || past.empty();
+        const auto split = isWhole ? mesh.Mesh : _renderer.CreateMesh(vertices);
+        return mesh.Splits[to] = SplitMesh{split, std::move(before), std::move(past)};
+    }
+
+    void LevelView::DrawEnd(Scripts::EndLevel* end, const ArenaBand& bands)
     {
         if (end == nullptr)
         {
@@ -131,7 +216,7 @@ namespace Mdk::Game::Level
         }
 
         Tear(**view, end->Torn());
-        _renderer.Band = ArenaBand::Of(arena, camera);
+        _renderer.Band = arena == bands.Camera() ? DepthBand::Front : DepthBand::Back;
         DrawPieces(**view, end->Pieces());
         _renderer.Band = DepthBand::Front;
     }

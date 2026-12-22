@@ -173,9 +173,12 @@ logcat (tag `MDK`, `Logcat.cpp`). SDL_GPU uses Vulkan with the SPIR-V shaders.
 - Coplanar details (`level/Layers.cpp`): a triangle overlapping bigger ones of its plane is a layer
   above them; layers and outlines are drawn pulled towards the eye (`DepthPull`), the same place on
   screen, nearer in depth: no flicker, no cracks. The original draws back to front, without depth.
-- Two drawn arenas (`DepthBands`, `ArenaBand`): the camera's arena, its objects, Kurt and his board
-  take the front half of the depth range (viewport min/max depth), the other arena the back half,
-  so the camera's covers it as in the original (0x41df35). The screen passes map depth back.
+- Two drawn arenas (`ArenaBand`, `DoorwayPlane`): what lies of the camera's arena before the doorway
+  between them, Kurt and his board are in the front band, over everything, as in the original
+  (0x41df35). The other arena and what lies past the doorway are in the back band, told apart by
+  depth: walls there hide what is behind them. `LevelView` cuts the arena's meshes at the doorway
+  when first drawn. RetroEng draws the back band first, then forgets its depth (`mdk_far.hlsl`);
+  the port's own renderer gives each band half the depth range (`DepthBands`).
 - Vertex colours (white unless given) multiply the surface, Gouraud-blended: the stream's tube.
 - Glass (`GLASS1-4`) blends after the opaque surfaces; mirrors show the panorama where the sky
   behind them would be (shifted by MIRRLOW...MIRRHIGH).

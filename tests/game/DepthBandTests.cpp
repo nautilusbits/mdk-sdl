@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <doctest.h>
 
@@ -98,10 +99,23 @@ TEST_CASE("DepthBandTests.FrontIsNearerThanBack")
     CHECK(1.f == back.Max);
 }
 
-TEST_CASE("DepthBandTests.CameraArenaIsInFront")
+// Before the doorway the camera's arena is over the other one; past it depth decides.
+DATA_TEST_CASE("DepthBandTests.CameraArenaIsInFront")
 {
-    CHECK(DepthBand::Front == ArenaBand::Of(Tube, Tube));
-    CHECK(DepthBand::Back == ArenaBand::Of(Shell, Tube));
+    const LevelData level(*GameData::Data(), Level);
+    const std::vector<std::string> drawn{Tube, Shell};
+    constexpr float Past = 100.f;
+
+    const ArenaBand bands(*level.Dti, drawn, Tube, Camera);
+    REQUIRE(bands.Doorway().has_value());
+    CHECK(std::string(Shell) == bands.Other());
+    CHECK(DepthBand::Front == bands.Of(Tube, Feet));
+    CHECK(DepthBand::Back == bands.Of(Tube, Feet + Vector3(0.f, Past, 0.f)));
+    CHECK(DepthBand::Back == bands.Of(Shell, Feet));
+
+    // One arena drawn, or the eye past the doorway: the camera's whole in front.
+    CHECK(DepthBand::Front == ArenaBand(*level.Dti, std::vector<std::string>{Tube}, Tube, Camera).Of(Tube, Feet + Vector3(0.f, Past, 0.f)));
+    CHECK(DepthBand::Front == ArenaBand(*level.Dti, drawn, Tube, Camera + Vector3(0.f, Past, 0.f)).Of(Tube, Feet + Vector3(0.f, Past, 0.f)));
 }
 
 DATA_TEST_CASE("DepthBandTests.TubeCoversTheShell")

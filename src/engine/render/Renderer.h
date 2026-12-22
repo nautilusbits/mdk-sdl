@@ -575,7 +575,10 @@ namespace Mdk::Engine::Render
         // The game's shaders (shaders/retroeng) and the sky's box around the eye.
         int _skyShader = 0;
         int _mirrorShader = 0;
+        int _farShader = 0;
         retroeng::render::MeshHandle _skyBox;
+        // Whether the frame has draws in the back band.
+        bool _hasBack = false;
 
         uint _targetWidth = 0;
         uint _targetHeight = 0;
@@ -606,6 +609,8 @@ namespace Mdk::Engine::Render
 
         void QueueSky();
         void DrawSky();
+        // Between the bands: the back one's depth is forgotten.
+        void QueueFar();
         void ApplySettings();
 #else
         // ---- Renderer.cs ----

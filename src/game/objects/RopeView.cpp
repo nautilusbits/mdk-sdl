@@ -63,7 +63,7 @@ namespace Mdk::Game::Objects
         }
     }
 
-    void RopeView::Draw(std::span<const std::shared_ptr<MdkObject>> objects, FrameBlend& blend, const std::string& camera)
+    void RopeView::Draw(std::span<const std::shared_ptr<MdkObject>> objects, FrameBlend& blend, const Level::ArenaBand& bands)
     {
         _vertices.clear();
         _draws.clear();
@@ -82,7 +82,7 @@ namespace Mdk::Game::Objects
                 continue;
             }
 
-            _draws.push_back(Queued{static_cast<int>(_vertices.size()), static_cast<int>(lines.size()), Material::Flat(Colour(obj->Arena, obj->RopeColor), Pass::Solid), Level::ArenaBand::Of(obj->Arena, camera)});
+            _draws.push_back(Queued{static_cast<int>(_vertices.size()), static_cast<int>(lines.size()), Material::Flat(Colour(obj->Arena, obj->RopeColor), Pass::Solid), bands.Of(obj->Arena, obj->Position)});
             for (const auto& point : lines)
             {
                 _vertices.push_back(Vertex(point, Vector2::Zero()));

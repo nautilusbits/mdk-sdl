@@ -8,6 +8,7 @@
 
 #include "core/Numerics.h"
 #include "engine/render/DepthBands.h"
+#include "game/level/ArenaBand.h"
 #include "engine/render/Renderer.h"
 #include "formats/Palette.h"
 #include "game/level/LevelData.h"
@@ -40,9 +41,8 @@ namespace Mdk::Game::Objects
         // The line ends as blend's frame draws them: the ends on the object move with it.
         static std::vector<Vector3> LinesOf(MdkObject& obj, FrameBlend& blend);
 
-        // Queues the ropes of the drawn objects, as blend's frame draws them, in their arenas'
-        // bands (camera: the camera's arena).
-        void Draw(std::span<const std::shared_ptr<MdkObject>> objects, FrameBlend& blend, const std::string& camera);
+        // Queues the ropes of the drawn objects, as blend's frame draws them, in their bands.
+        void Draw(std::span<const std::shared_ptr<MdkObject>> objects, FrameBlend& blend, const Level::ArenaBand& bands);
 
     private:
         static constexpr int Pairs = 2;

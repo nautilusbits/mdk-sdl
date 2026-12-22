@@ -17,6 +17,8 @@
 #include "formats/Palette.h"
 #include "formats/Texture.h"
 #include "formats/TextureArchive.h"
+#include "game/level/ArenaBand.h"
+#include "game/level/DoorwayPlane.h"
 #include "game/level/LevelData.h"
 #include "game/level/MaterialResolver.h"
 #include "game/level/Outlines.h"
@@ -55,12 +57,13 @@ namespace Mdk::Game::Level
 
         // Queues the visible groups of arenas (the original draws Kurt's arena and the active
         // second one, 0x41e344), or of every reachable arena when empty, animated textures at
-        // their frames; the camera's arena over the others (ArenaBand).
-        void Draw(std::span<const std::string> arenas, Scripts::AnimatedTextures& frames, const std::string& camera);
+        // their frames; the camera's arena over the others, what lies past their
+        // doorway by depth (ArenaBand).
+        void Draw(std::span<const std::string> arenas, Scripts::AnimatedTextures& frames, const ArenaBand& bands);
 
         // The end of a level: the torn triangles vanish from the arena and fly as pieces, in
-        // its band (camera: the camera's arena).
-        void DrawEnd(Scripts::EndLevel* end, const std::string& camera);
+        // its band.
+        void DrawEnd(Scripts::EndLevel* end, const ArenaBand& bands);
 
     private:
         // Triangles (or outlines) of one surface; Animated names a texture whose frame the
@@ -76,6 +79,15 @@ namespace Mdk::Game::Level
             bool operator==(const Batch&) const = default;
         };
 
+        // A group cut at a doorway: its batches before it, then those past it (the group's own
+        // mesh when it's all on one side).
+        struct SplitMesh
+        {
+            int Mesh = 0;
+            std::vector<Batch> Before;
+            std::vector<Batch> Past;
+        };
+
         struct GroupMesh
         {
             GroupMesh(int mesh, std::vector<Batch> batches, std::vector<Engine::Render::Vertex> vertices)
@@ -85,6 +97,8 @@ namespace Mdk::Game::Level
             std::vector<Batch> Batches;
             std::vector<Engine::Render::Vertex> Vertices;
             bool Dynamic = false;
+            // By the arena the doorway leads to, made when first drawn.
+            std::unordered_map<std::string, SplitMesh> Splits;
         };
 
         // Where a triangle is drawn: its group, first vertex, surface and UV scale.
@@ -133,6 +147,15 @@ namespace Mdk::Game::Level
         std::vector<Engine::Render::Vertex> _pieceVertices;
 
         void Draw(ArenaView& view, Scripts::AnimatedTextures& frames);
+
+        bool IsHidden(const ArenaView& view, int number) const;
+
+        // The camera's arena, cut at the doorway to the other one.
+        void DrawSplit(ArenaView& view, Scripts::AnimatedTextures& frames, const ArenaBand& bands);
+
+        void DrawBatches(const std::string& arena, int mesh, std::span<const Batch> batches, Scripts::AnimatedTextures& frames);
+
+        const SplitMesh& SplitOf(GroupMesh& mesh, const std::string& to, const DoorwayPlane& doorway);
 
         // Collapses the newly torn triangles in their groups' meshes (made dynamic).
         void Tear(ArenaView& view, std::span<const int> torn);
