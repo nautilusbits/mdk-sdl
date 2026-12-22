@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <vector>
 
 using namespace Mdk;
@@ -103,4 +104,24 @@ TEST_CASE("PointLightsTests.DarkOrPointlessLightsAreSkipped")
     lights.Add(PointLight{Vector3::Zero(), Warm, 0.0f});
 
     CHECK(lights.Count() == 0);
+}
+
+TEST_CASE("PointLightsTests.LightsNowhereAreDropped")
+{
+    // A broken position or reach has no distance to sort by.
+    constexpr auto Nowhere = std::numeric_limits<float>::quiet_NaN();
+    PointLights lights;
+    lights.Add(At(Nowhere));
+    lights.Add(At(1.0f, std::numeric_limits<float>::infinity()));
+
+    CHECK(lights.Count() == 0);
+}
+
+TEST_CASE("PointLightsTests.ACameraNowherePacksNone")
+{
+    PointLights lights;
+    lights.Add(At(1.0f));
+    std::array<PointLight, PointLights::Shown> packed{};
+
+    CHECK(lights.Pack(Vector3(std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f), packed) == 0);
 }

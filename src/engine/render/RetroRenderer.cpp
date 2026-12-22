@@ -1,5 +1,7 @@
 #include "engine/render/Renderer.h"
 
+#include "core/Console.h"
+#include "core/DotNet.h"
 #include "core/Embedded.h"
 #include "engine/platform/Window.h"
 
@@ -9,8 +11,10 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <format>
 #include <stdexcept>
 #include <string>
 
@@ -18,7 +22,7 @@ namespace Mdk::Engine::Render
 {
     // The renderer's seam over RetroEng: the game's calls, ids and materials as the engine's.
     //   game ──► Renderer (ids, passes, panorama) ──► RetroEng (handles, render states, shaders)
-    // The original look only: Lighting, the HD textures and stereo aren't passed on yet.
+    // Looks: Lighting unset is the original, set the enhanced one; two eyes are the engine's stereo.
 
     namespace Retro = retroeng::render;
 
@@ -34,6 +38,26 @@ namespace Mdk::Engine::Render
         //   sky ─► back: solid ... glass ─► far depth ─► front: solid ... glass ─► on top
         constexpr int BackQueues = -50;
         constexpr int FarQueue = SolidQueue - 1;
+
+        // The enhanced look's queues. Only those from the engine's opaque one on cast shadows and
+        // are in the depth the ambient occlusion reads. The engine sorts a queue's draws, so each
+        // blended one gets a queue of its own to keep the call order:
+        //   0 back: solid, double-sided, mirrors, glass, glass ... ─► far depth ─► 500 front: the same
+        constexpr int LitBand = 500;
+        constexpr int LitFarQueue = LitBand - 1;
+        constexpr int MostBlended = 400;
+
+        // A light's energy per unit of reach: fitted, the engine's falloff then meets the port's half way.
+        constexpr float EnergyPerReach = 0.32f;
+
+        // The glow's strength: the engine blurs light before the tone curve, brighter than the port's
+        // own (0.8), and a lit red floor would tint the walls by it.
+        constexpr float GlowIntensity = 0.25f;
+        // Light above this shines: white after the tone curve is about 2 before it.
+        constexpr float GlowThreshold = 1.5f;
+
+        // Where parallel eyes (convergence 0) meet: far enough to be infinity.
+        constexpr float ParallelDepth = 1e6f;
 
         // The panorama's texture and its palette.
         constexpr uint PanoramaTextures = 2;
@@ -81,11 +105,6 @@ namespace Mdk::Engine::Render
             retroeng::Mat4 result;
             std::memcpy(&result, &matrix, sizeof(result));
             return result;
-        }
-
-        Retro::View ToView(const View& view)
-        {
-            return {ToMat(view.ViewProjection), ToMat(view.ClipToDirection), ToVec(view.Position)};
         }
 
         Retro::GpuBackend ToEngine(GpuBackend backend)
@@ -157,6 +176,19 @@ namespace Mdk::Engine::Render
             }
         }
 
+        Retro::Shading ToEngine(Shading shading)
+        {
+            switch (shading)
+            {
+            case Shading::Lit:
+                return Retro::Shading::Lit;
+            case Shading::Sprite:
+                return Retro::Shading::Sprite;
+            default:
+                return Retro::Shading::Original;
+            }
+        }
+
         // A pass's queue, faces, blending and depth.
         Retro::RenderState StateOf(Pass pass, Blend blend)
         {
@@ -199,6 +231,137 @@ namespace Mdk::Engine::Render
             }
 
             return state;
+        }
+
+        // The state's queue in the enhanced look, in a depth band; blended counts the frame's
+        // blended draws.
+        Retro::RenderState LitOf(Retro::RenderState state, DepthBand band, int& blended)
+        {
+            const auto isBlended = state.queue == BlendedQueue;
+            state.queue += (band == DepthBand::Front ? LitBand : 0) - SolidQueue;
+            if (isBlended)
+            {
+                state.queue += Math::Min(blended++, MostBlended);
+            }
+
+            return state;
+        }
+
+        // Glass in the enhanced look. The original mixed sRGB, a c + (1 - a) d; the engine mixes linear
+        // light, where no single alpha gives that: tints fade over a bright background or fog a dark
+        // one. Two draws come close, channel by channel: what is behind multiplied, then light added.
+        //   linear(a c + (1 - a) d) ≈ Added + Multiplied × linear(d), exact at d = 0 and Middle
+        struct GlassLight
+        {
+            Retro::Vec4 Multiplied;
+            Retro::Vec4 Added;
+        };
+
+        GlassLight LightOf(Vector4 colour)
+        {
+            constexpr float Gamma = 2.2f;
+            constexpr float Middle = 0.75f;
+            const auto cover = Math::Clamp(colour.W, 0.0f, 1.0f);
+            const auto factor = [cover](float c)
+            {
+                const auto black = MathF::Pow(cover * c, Gamma);
+                const auto middle = MathF::Pow(cover * c + (1.0f - cover) * Middle, Gamma);
+                // sRGB, as the engine takes its colours.
+                return MathF::Pow((middle - black) / MathF::Pow(Middle, Gamma), 1.0f / Gamma);
+            };
+            return {{factor(colour.X), factor(colour.Y), factor(colour.Z), 1.0f},
+                {cover * colour.X, cover * colour.Y, cover * colour.Z, 1.0f}};
+        }
+
+        // The light as the engine takes it. The exposure goes into the light: the engine's own
+        // would brighten the sky and the sprites too.
+        Retro::Lighting ToEngine(const Lighting& lighting, EffectQuality quality)
+        {
+            const auto shadows = lighting.Shadows == Shadows::Off ? Retro::ShadowQuality::Off
+                : quality == EffectQuality::Full ? Retro::ShadowQuality::High : Retro::ShadowQuality::Low;
+            const auto exposed = [&lighting](Vector3 light) { return ToVec(light * lighting.Exposure); };
+            Retro::Lighting result(ToVec(lighting.SunDirection), exposed(lighting.Sun), exposed(lighting.Sky), exposed(lighting.Ground), shadows,
+                lighting.ShadowDistance, lighting.Glow, ToVec(lighting.HazeColour), lighting.HazeDensity);
+            result.glow_intensity = GlowIntensity;
+            result.glow_threshold = GlowThreshold;
+            return result;
+        }
+
+        Matrix4x4 WorldToView(const View& view)
+        {
+            return Matrix4x4::CreateLookAt(view.Position, view.Position + view.Camera->Forward, view.Camera->Up);
+        }
+
+        // The camera as the point lights' grid sees it: its frustum, widened to hold an off-centre one.
+        Retro::Lens LensOf(const View& view)
+        {
+            const auto& projection = view.Camera->Projection;
+            const auto across = (1.0f + MathF::Abs(projection.M31)) / projection.M11;
+            const auto upwards = (1.0f + MathF::Abs(projection.M32)) / projection.M22;
+            // The far plane, from M33 = f / (n - f) and M43 = n f / (n - f).
+            const auto farZ = projection.M43 / (projection.M33 + 1.0f);
+            return {ToMat(WorldToView(view)), 2.0f * std::atan(upwards), across / upwards, view.Camera->Near, farZ};
+        }
+
+        Retro::View ToView(const View& view)
+        {
+            Retro::View result(ToMat(view.ViewProjection), ToMat(view.ClipToDirection), ToVec(view.Position));
+            if (view.Camera.has_value())
+            {
+                result.lens = LensOf(view);
+            }
+
+            return result;
+        }
+
+        Retro::StereoOutput ToEngine(Stereo mode)
+        {
+            using Layout = Retro::StereoLayout;
+            switch (mode)
+            {
+            case Stereo::Sbs:
+                return Retro::StereoOutput{Layout::SideBySide};
+            case Stereo::SbsFull:
+                return Retro::StereoOutput{Layout::SideBySideFull};
+            case Stereo::CrossView:
+                return Retro::StereoOutput{Layout::SideBySideFull, true};
+            case Stereo::Interlaced:
+                return Retro::StereoOutput{Layout::Interlaced};
+            case Stereo::InterlacedReversed:
+                return Retro::StereoOutput{Layout::Interlaced, true};
+            case Stereo::Tab:
+                return Retro::StereoOutput{Layout::TopBottom};
+            case Stereo::TabReversed:
+                return Retro::StereoOutput{Layout::TopBottom, true};
+            case Stereo::Vr:
+                return Retro::StereoOutput{Layout::Viewer, false, Retro::LensProfile::generic()};
+            default:
+                return Retro::StereoOutput::mono();
+            }
+        }
+
+        // Whether the engine takes an image of this size as a replacement (it throws at bigger ones):
+        // its layers, each with every mip. A mod's image too big is left out, the game's own stays.
+        bool Replaceable(int width, int height, int layers)
+        {
+            constexpr long long BytesPerTexel = 4;
+            auto bytes = 0LL;
+            for (auto w = width, h = height;; w = Math::Max(w / 2, 1), h = Math::Max(h / 2, 1))
+            {
+                bytes += BytesPerTexel * w * h * layers;
+                if (w <= 1 && h <= 1)
+                {
+                    break;
+                }
+            }
+
+            if (bytes <= Retro::Renderer::max_replaced_bytes)
+            {
+                return true;
+            }
+
+            Console::Error().WriteLine(std::format("Image {}x{}: too big for a texture, the game's own is kept", width, height));
+            return false;
         }
 
         // A box around the origin, two triangles a face.
@@ -348,14 +511,31 @@ namespace Mdk::Engine::Render
         {
             auto mirror = PanoramaMaterial(*Panorama, Panorama->MirrorSky, _mirrorShader, material.RowShift);
             mirror.depth_layer = material.DepthLayer;
-            mirror.state = BandOf(mirror.state, Band);
             return mirror;
         }
 
         // Flat colours have no palette either.
         const auto palette = material.Texture == Material::None ? Material::None : material.Palette;
         return {TextureOf(material.Texture), TextureOf(palette), ToVec(material.Colour), material.FrameCount,
-            BandOf(StateOf(material.Pass, material.Blend), Band), Retro::Shading::Original, material.DepthLayer};
+            StateOf(material.Pass, material.Blend), ToEngine(material.Shading), material.DepthLayer};
+    }
+
+    Retro::Material Renderer::Placed(const Material& material)
+    {
+        auto placed = Translate(material);
+        if (placed.state.canvas())
+        {
+            return placed;
+        }
+
+        if (!Lighting.has_value())
+        {
+            placed.state = BandOf(placed.state, Band);
+            return placed;
+        }
+
+        placed.state = LitOf(placed.state, Band, _blended);
+        return placed;
     }
 
     Retro::Material Renderer::PanoramaMaterial(const Render::Panorama& panorama, int texture, int shader, float rowShift) const
@@ -400,13 +580,30 @@ namespace Mdk::Engine::Render
         }
 
         _hasBack |= Band == DepthBand::Back;
-        _engine->draw(MeshOf(mesh), firstVertex, vertexCount, Translate(material), frame, ToMat(world));
+        const auto isGlass = Lighting.has_value() && material.Pass == Pass::Blended && material.Blend == Blend::Alpha
+            && material.Texture == Material::None;
+        if (!isGlass)
+        {
+            _engine->draw(MeshOf(mesh), firstVertex, vertexCount, Placed(material), frame, ToMat(world));
+            return;
+        }
+
+        const auto light = LightOf(material.Colour);
+        auto glass = Placed(material);
+        glass.colour = light.Multiplied;
+        glass.state.blend = Retro::Blend::Multiply;
+        _engine->draw(MeshOf(mesh), firstVertex, vertexCount, glass, frame, ToMat(world));
+
+        glass = Placed(material);
+        glass.colour = light.Added;
+        glass.state.blend = Retro::Blend::Add;
+        _engine->draw(MeshOf(mesh), firstVertex, vertexCount, glass, frame, ToMat(world));
     }
 
     void Renderer::DrawLines(int mesh, int firstVertex, int vertexCount, const Material& material)
     {
         _hasBack |= Band == DepthBand::Back;
-        _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Translate(material));
+        _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Placed(material));
     }
 
     void Renderer::DrawImage(int texture, int palette, Vector2 textureSize, RectangleF source, RectangleF target, Vector4 tint)
@@ -471,7 +668,7 @@ namespace Mdk::Engine::Render
 
         Retro::Material material;
         material.shader = _farShader;
-        material.state = {FarQueue, Retro::Cull::None, Retro::Blend::Alpha, Retro::Depth::Write, Retro::Winding::Default, true};
+        material.state = {Lighting.has_value() ? LitFarQueue : FarQueue, Retro::Cull::None, Retro::Blend::Alpha, Retro::Depth::Write, Retro::Winding::Default, true};
         _engine->draw(_skyBox, 0, SkyBoxVertices, material);
     }
 
@@ -483,6 +680,56 @@ namespace Mdk::Engine::Render
         _engine->set_gamma(Gamma);
         _engine->set_sync(Sync == GpuSync::Wait ? Retro::GpuSync::Wait : Retro::GpuSync::Async);
         _engine->set_canvas_sampling(CanvasSampling == Sampling::Linear ? Retro::Sampling::Linear : Retro::Sampling::Nearest);
+        _engine->set_canvas_output(ToEngine(StereoMode));
+        ApplyLight();
+    }
+
+    void Renderer::ApplyLight()
+    {
+        // The depth pass knows no bands: where the front band covers a nearer back one its depth
+        // isn't the scene's, so the scene tests its own.
+        _engine->set_depth_sharing(_hasBack ? Retro::DepthSharing::Off : Retro::DepthSharing::On);
+        if (!Lighting.has_value())
+        {
+            _engine->set_lighting(std::nullopt);
+            _engine->set_lights(nullptr, 0);
+            return;
+        }
+
+        _engine->set_lighting(ToEngine(*Lighting, _quality));
+
+        std::array<PointLight, PointLights::Gathered> nearest;
+        std::array<Retro::PointLight, PointLights::Gathered> lights;
+        const auto count = _lights.Pack(_eye, nearest);
+        for (int i = 0; i < count; i++)
+        {
+            const auto& light = nearest[i];
+            lights[i] = {ToVec(light.Position), ToVec(light.Colour), light.Radius, light.Radius * EnergyPerReach * Lighting->Exposure};
+        }
+
+        _engine->set_lights(lights.data(), static_cast<size_t>(count));
+    }
+
+    Retro::FrameViews Renderer::Views(const View& view) const
+    {
+        const auto output = ToEngine(StereoMode);
+        if (!output.is_stereo())
+        {
+            return Retro::FrameViews::mono(ToView(view));
+        }
+
+        // A 2D screen has no camera: the same picture in both eyes.
+        if (!view.Camera.has_value())
+        {
+            const Retro::EyeView eye(ToView(view), {});
+            return {ToView(view), eye, eye, output};
+        }
+
+        // The command line's numbers aren't checked, and the rig throws at endless ones.
+        const auto separation = std::isfinite(StereoSeparation) ? StereoSeparation : 0.0f;
+        const auto meets = std::isfinite(StereoConvergence) && StereoConvergence > 0.0f;
+        const Retro::StereoRig rig(separation, meets ? StereoConvergence : ParallelDepth);
+        return rig.views(ToMat(WorldToView(view)), ToMat(view.Camera->Projection), ToVec(view.Position), output, LensOf(view));
     }
 
     void Renderer::Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot)
@@ -493,12 +740,14 @@ namespace Mdk::Engine::Render
         }
 
         EndInset();
+        _eye = view.Position;
         ApplySettings();
         QueueSky();
         QueueFar();
-        _engine->present(ToView(view), ToVec(clearColour), screenshot);
+        _engine->present(Views(view), ToVec(clearColour), screenshot);
         Band = DepthBand::Front;
         _hasBack = false;
+        _blended = 0;
         if (!_engine->presented())
         {
             return;
@@ -518,15 +767,33 @@ namespace Mdk::Engine::Render
         _vsync = FromEngine(_engine->vsync());
     }
 
-    // ---- The enhanced look: not passed on yet ----
+    // ---- The enhanced look ----
 
     void Renderer::SetQuality(EffectQuality value) { _quality = value; }
 
-    void Renderer::Prepare(const Material&) {}
+    void Renderer::Prepare(const Material& material) { _engine->prepare(Translate(material)); }
 
-    void Renderer::Replace(const Material&, int, int, std::vector<byte>) {}
+    void Renderer::Replace(const Material& material, int width, int height, std::vector<byte> rgba)
+    {
+        // The engine keeps a layer more than the material's frames.
+        const auto translated = Translate(material);
+        if (!Replaceable(width, height, Math::Max(translated.frame_count, 1) + 1))
+        {
+            return;
+        }
 
-    void Renderer::ReplaceImage(int, int, int, int, std::vector<byte>) {}
+        _engine->replace(translated, width, height, rgba.data(), rgba.size());
+    }
 
-    long long Renderer::ColourBytes() const { return 0; }
+    void Renderer::ReplaceImage(int texture, int palette, int width, int height, std::vector<byte> rgba)
+    {
+        if (!Replaceable(width, height, 1))
+        {
+            return;
+        }
+
+        _engine->replace_image(TextureOf(texture), TextureOf(palette), width, height, rgba.data(), rgba.size());
+    }
+
+    long long Renderer::ColourBytes() const { return _engine->colour_bytes(); }
 }

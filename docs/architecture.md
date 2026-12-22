@@ -243,6 +243,26 @@ light, exposure, shadows, glow, haze in the colour below the sky panorama) and t
   2880 x 1800 the occlusion is half the GPU's time (its samples spread over more pixels), the
   camera's depth pass 2.5 ms, post 1, the scene 1.5, shadows 0.5, mips 0.3.
 
+With RetroEng (`RetroRenderer.cpp`) the engine draws all this from the same `Lighting`,
+`PointLights` and colour textures; its passes are its own (docs of its SDK). What the port decides:
+
+```
+ queues: 0 back band ... glass ─► 499 far depth ─► 500 front band ... glass ─► canvas
+```
+
+- Queues from 0 on: only those cast shadows and are in the ambient occlusion's depth. The engine
+  sorts a queue's draws, so each blended draw gets its own queue (call order).
+- That depth knows no bands: where the front band covers something nearer of the back one, the
+  occlusion is the hidden surface's. The scene tests its own depth (`DepthSharing::Off`) then.
+- The exposure is multiplied into the lights: the engine's own would brighten the sky and sprites.
+- Glass: the engine mixes linear light, so a pane is two draws (`LightOf`): what is behind it
+  multiplied by its tint, then its light added. One alpha would fog dark rooms or lose the tint.
+- The panoramas undo the engine's tone curve (`panorama_colour`): white snow stays white.
+- Shadows reach 4000 units, not 300. Up to 64 point lights, their energy fitted to the port's
+  falloff.
+- A mod's image too big for the engine is left out (a warning), the game's own stays.
+- Stereo: `StereoRig`'s eyes from the view's `ViewCamera`; insets lie at the canvas's depth.
+
 ## HD textures
 
 The enhanced look's textures and 2D images upscaled by Real-ESRGAN, made on the player's computer

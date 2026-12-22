@@ -45,7 +45,7 @@ namespace Mdk::Engine::Render
         std::array<bool, Gathered> _taken{};
         int _count = 0;
 
-        // The untaken light whose reach comes nearest the camera.
+        // The untaken light whose reach comes nearest the camera; -1 when the camera is nowhere.
         int Nearest(Vector3 camera);
     };
 }

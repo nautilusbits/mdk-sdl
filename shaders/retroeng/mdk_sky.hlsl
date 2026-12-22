@@ -51,8 +51,8 @@ float4 ps_main(VertexOut input) : SV_Target
         float2 f = frac(position);
         float3 top = lerp(sky_pixel(cell.x, cell.y), sky_pixel(cell.x + 1, cell.y), f.x);
         float3 bottom = lerp(sky_pixel(cell.x, cell.y + 1), sky_pixel(cell.x + 1, cell.y + 1), f.x);
-        return scene_colour(float4(lerp(top, bottom, f.y), 1.0));
+        return panorama_colour(lerp(top, bottom, f.y));
     }
 
-    return scene_colour(float4(sky_pixel(int(position.x), int(floor(position.y))), 1.0));
+    return panorama_colour(sky_pixel(int(position.x), int(floor(position.y))));
 }

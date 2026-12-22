@@ -108,6 +108,23 @@ shot "$ZIPPED" "$OUT_DIR/both.bmp" --enhanced --console="mods"; check "screensho
 expect "the folder wins" "^Mod swap: the folder wins over swap.zip"
 expect "console: the folder" "^Folder (swap) on"
 
+echo "huge image"
+# A PNG the decoder takes and the GPU's texture limit doesn't: the game goes on with its own texture.
+HUGE="$OUT_DIR/huge"
+mkdir -p "$HUGE/mods/huge/textures/LEVEL3"
+printf 'name=Huge\n' > "$HUGE/mods/huge/mod.txt"
+"${PYTHON:-python3}" - "$HUGE/mods/huge/textures/LEVEL3/H1_FLR.png" << 'EOF'
+import struct, sys, zlib
+SIDE = 8192
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+header = struct.pack(">IIBBBBB", SIDE, SIDE, 8, 6, 0, 0, 0)
+rows = zlib.compress(bytes((SIDE * 4 + 1) * SIDE), 1)
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", rows) + chunk(b"IEND", b""))
+EOF
+check "a huge PNG" $?
+shot "$HUGE" "$OUT_DIR/huge.bmp" --enhanced; check "screenshot" $?
+
 [ $FAILED = 0 ] && echo PASSED && exit 0
 echo FAILED
 exit 1

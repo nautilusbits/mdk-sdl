@@ -38,6 +38,7 @@ namespace Mdk::Engine::Platform
 namespace retroeng::render
 {
     class Renderer;
+    struct FrameViews;
     struct Material;
 }
 #endif
@@ -579,6 +580,10 @@ namespace Mdk::Engine::Render
         retroeng::render::MeshHandle _skyBox;
         // Whether the frame has draws in the back band.
         bool _hasBack = false;
+        // The frame's blended draws so far (the enhanced look's queues).
+        int _blended = 0;
+        // Where the frame is seen from: which point lights come first.
+        Vector3 _eye;
 
         uint _targetWidth = 0;
         uint _targetHeight = 0;
@@ -603,6 +608,8 @@ namespace Mdk::Engine::Render
 
         // The engine's material of a surface.
         retroeng::render::Material Translate(const Material& material) const;
+        // The same in its queue: the look's and the depth band's.
+        retroeng::render::Material Placed(const Material& material);
 
         // A material showing a panorama's texture through one of the game's shaders.
         retroeng::render::Material PanoramaMaterial(const Render::Panorama& panorama, int texture, int shader, float rowShift) const;
@@ -612,6 +619,9 @@ namespace Mdk::Engine::Render
         // Between the bands: the back one's depth is forgotten.
         void QueueFar();
         void ApplySettings();
+        void ApplyLight();
+        // The frame's one view, or its two eyes.
+        retroeng::render::FrameViews Views(const View& view) const;
 #else
         // ---- Renderer.cs ----
 

@@ -4,12 +4,25 @@
 
 #include <SDL3/SDL.h>
 
+#if defined(MDK_RETROENG)
+#include <retroeng/render/renderer.h>
+#endif
+
 namespace Mdk::Engine::Render
 {
     // The canvas and the frame's size: the same whichever renderer draws them.
 
     Vector2 Renderer::CanvasPoint(float x, float y) const
     {
+#if defined(MDK_RETROENG)
+        // The eye's half the point falls in, the viewer's lens undone.
+        if (StereoMode != Stereo::Off)
+        {
+            const auto point = _engine->canvas_point(x, y);
+            return Vector2(point.x, point.y);
+        }
+#endif
+
         int width = 0;
         int height = 0;
         SDL_GetWindowSize(_window.Handle(), &width, &height);

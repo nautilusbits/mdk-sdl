@@ -22,5 +22,5 @@ float4 ps_main(VertexOut input) : SV_Target
     float2 position = panorama_position(normalize(input.surface - camera_position.xyz));
     float row = fmod(fmod(floor(position.y) + ROW_SHIFT, PANORAMA_HEIGHT) + PANORAMA_HEIGHT, PANORAMA_HEIGHT);
     int index = panorama_index(int(position.x), int(row));
-    return scene_colour(float4(palette_texture.Load(int3(index, 0, 0)).rgb, 1.0));
+    return panorama_colour(palette_texture.Load(int3(index, 0, 0)).rgb);
 }

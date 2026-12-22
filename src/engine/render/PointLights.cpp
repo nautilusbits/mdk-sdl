@@ -1,6 +1,7 @@
 #include "engine/render/PointLights.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace Mdk::Engine::Render
@@ -8,6 +9,12 @@ namespace Mdk::Engine::Render
     void PointLights::Add(const PointLight& light)
     {
         if (_count == Gathered || light.Radius <= 0.0f || light.Colour == Vector3::Zero())
+        {
+            return;
+        }
+
+        // A broken object's light: no distance to sort by.
+        if (!std::isfinite(light.Position.LengthSquared()) || !std::isfinite(light.Radius))
         {
             return;
         }
@@ -22,6 +29,11 @@ namespace Mdk::Engine::Render
         while (packed < static_cast<int>(into.size()) && packed < _count)
         {
             const auto best = Nearest(camera);
+            if (best < 0)
+            {
+                break;
+            }
+
             _taken[best] = true;
             into[packed++] = _lights[best];
         }

@@ -23,6 +23,28 @@ COMBINED_SAMPLER(0) SamplerState panorama_sampler : register(s0, space2);
 COMBINED_SAMPLER(1) Texture2D<float4> palette_texture : register(t1, space2);
 COMBINED_SAMPLER(1) SamplerState palette_sampler : register(s1, space2);
 
+// The engine's tone curve: light up to the knee is kept, brighter rolled off.
+#define KNEE 0.6
+// The brightest the curve is undone for (white itself would take endless light).
+#define NEAR_WHITE 0.99
+
+// A panorama's sRGB colour for the scene. The enhanced look's scene goes through the tone curve,
+// which would grey the white of the sky and of the snow in it: undone here, white stays white.
+float4 panorama_colour(float3 srgb)
+{
+    float4 colour = scene_colour(float4(srgb, 1.0));
+    if (material_frame.z == 0)
+    {
+        return colour;
+    }
+
+    float room = 1.0 - KNEE;
+    float3 light = min(colour.rgb, NEAR_WHITE);
+    float3 undone = KNEE - room * log((1.0 - light) / room);
+    return float4(light.r > KNEE ? undone.r : light.r, light.g > KNEE ? undone.g : light.g,
+        light.b > KNEE ? undone.b : light.b, 1.0);
+}
+
 // Where in the panorama a direction looks (columns and rows, not rounded).
 float2 panorama_position(float3 direction)
 {
