@@ -70,7 +70,18 @@ target_include_directories(headers_tp INTERFACE ${TP}/nlohmann ${TP}/doctest)
 
 option(MDK_STATIC_SDL "Link SDL3 statically, built from third_party/SDL (OFF: the prebuilt library)" ON)
 
-if(MDK_STATIC_SDL)
+# The engine the port moves to. Its SDK brings its own static SDL3 (the same commit, patched),
+# so the game must not link a second one. Build with the SDK's toolchain (zig.cmake).
+#   mdk_engine ──► RetroEng::render ──► RetroEng::platform ──► SDL3
+set(MDK_RETROENG_SDK "" CACHE PATH "An unpacked RetroEng SDK (empty: the port's own engine)")
+
+if(MDK_RETROENG_SDK)
+  find_package(RetroEng 1.1 CONFIG REQUIRED PATHS "${MDK_RETROENG_SDK}/lib/cmake/RetroEng"
+    NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+  add_library(SDL3 INTERFACE)
+  target_link_libraries(SDL3 INTERFACE RetroEng::render)
+  target_compile_definitions(SDL3 INTERFACE MDK_STATIC_SDL MDK_RETROENG)
+elseif(MDK_STATIC_SDL)
   # SDL 3.5.0 a8591d9 (the prebuilt's commit) from source, inside the program: nothing to ship.
   set(SDL_SHARED OFF CACHE BOOL "" FORCE)
   set(SDL_STATIC ON CACHE BOOL "" FORCE)
