@@ -128,6 +128,14 @@ set(DXC /work/.toolchain/dxc/bin/dxc CACHE FILEPATH "dxc (DXIL and SPIR-V)")
 set(SPIRV_CROSS /work/.toolchain/vulkansdk/spirv-cross CACHE FILEPATH "spirv-cross (MSL)")
 file(GLOB SHADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsl)
 file(GLOB SHADER_INCLUDES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsli)
+set(DXC_INCLUDES)
+if(MDK_RETROENG_SDK)
+  # The engine embeds its own; the game's follow its draw.hlsli.
+  set(ENGINE_SHADERS ${MDK_RETROENG_SDK}/share/RetroEng/shaders)
+  file(GLOB SHADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/retroeng/*.hlsl)
+  file(GLOB SHADER_INCLUDES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/retroeng/*.hlsli ${ENGINE_SHADERS}/*.hlsli)
+  set(DXC_INCLUDES -I ${ENGINE_SHADERS})
+endif()
 set(SHADER_OUT ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_OUT})
 
@@ -151,10 +159,10 @@ foreach(src ${SHADERS})
     set(dxil ${SHADER_OUT}/${name}.${stage}.dxil)
     set(msl ${SHADER_OUT}/${name}.${stage}.msl)
     add_custom_command(OUTPUT ${spv}
-      COMMAND ${DXC} -nologo -spirv -T ${stage}_6_0 -E ${stage}_main -Fo ${spv} ${src}
+      COMMAND ${DXC} -nologo ${DXC_INCLUDES} -spirv -T ${stage}_6_0 -E ${stage}_main -Fo ${spv} ${src}
       DEPENDS ${src} ${SHADER_INCLUDES} VERBATIM)
     add_custom_command(OUTPUT ${dxil}
-      COMMAND ${DXC} -nologo -T ${stage}_6_0 -E ${stage}_main -Fo ${dxil} ${src}
+      COMMAND ${DXC} -nologo ${DXC_INCLUDES} -T ${stage}_6_0 -E ${stage}_main -Fo ${dxil} ${src}
       DEPENDS ${src} ${SHADER_INCLUDES} VERBATIM)
     add_custom_command(OUTPUT ${msl}
       COMMAND ${SPIRV_CROSS} ${spv} --msl --msl-decoration-binding --output ${msl}
@@ -176,6 +184,12 @@ add_custom_command(OUTPUT ${EMBED_CPP}
 # mdk_layer(<target> <folder under src/> [extra sources])
 function(mdk_layer name dir)
   file(GLOB_RECURSE srcs CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/${dir}/*.cpp)
+  # One renderer: RetroEng's, or the port's own (Renderer.cpp and its parts; Canvas is shared).
+  if(MDK_RETROENG_SDK)
+    list(FILTER srcs EXCLUDE REGEX "/Renderer([.](Colours|Enhanced|Gamma|Insets|SamplerHeap|Stereo))?[.]cpp$")
+  else()
+    list(FILTER srcs EXCLUDE REGEX "/RetroRenderer[.]cpp$")
+  endif()
   add_library(${name} STATIC ${srcs} ${ARGN})
   target_include_directories(${name} PUBLIC ${CMAKE_SOURCE_DIR}/src)
   target_compile_options(${name} PRIVATE ${MDK_FLAGS} ${MDK_WARNINGS})

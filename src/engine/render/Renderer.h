@@ -9,7 +9,11 @@
 #include "engine/render/GpuBackend.h"
 #include "engine/render/PointLights.h"
 
+#if defined(MDK_RETROENG)
+#include <retroeng/render/handles.h>
+#else
 #include <SDL3/SDL_gpu.h>
+#endif
 
 #include <array>
 #include <functional>
@@ -30,6 +34,14 @@ namespace Mdk::Engine::Platform
     class Window;
 }
 
+#if defined(MDK_RETROENG)
+namespace retroeng::render
+{
+    class Renderer;
+    struct Material;
+}
+#endif
+
 namespace Mdk::Engine::Render
 {
     // A corner of a triangle: position (MDK coordinates, Z up), texture coordinates (0-1
@@ -43,6 +55,8 @@ namespace Mdk::Engine::Render
         Vector2 Uv;
         // C#'s default(Vertex) is all zero; the constructors give White.
         uint Colour = 0;
+        // Packed, 0: none. RetroEng's vertex layout: meshes and the stream go to it as they are.
+        uint Normal = 0;
 
         constexpr Vertex() = default;
         constexpr Vertex(Vector3 position, Vector2 uv) : Position(position), Uv(uv), Colour(White) {}
@@ -517,7 +531,7 @@ namespace Mdk::Engine::Render
         // EndInset go into it.
         void BeginInset(const View& view, RectangleF area, InsetContent content, InsetLayer layer);
 
-        void EndInset() { _open = nullptr; }
+        void EndInset();
 
         // ---- Renderer.Colours.cs ----
 
@@ -540,6 +554,60 @@ namespace Mdk::Engine::Render
         long long ColourBytes() const;
 
     private:
+#if defined(MDK_RETROENG)
+        // ---- RetroRenderer.cpp: the seam over RetroEng's renderer ----
+
+        // Auto's frame: about a 1920 x 1080's pixels, at least half the window's sides.
+        static constexpr float AutoPixels = 1920.0f * 1080.0f;
+        static constexpr int MinAutoScale = 50;
+        // The sky's box: 6 faces of 2 triangles.
+        static constexpr int SkyBoxVertices = 36;
+        // The stream's id: no mesh the game made.
+        static constexpr int StreamMesh = -1;
+
+        Platform::Window& _window;
+        std::unique_ptr<retroeng::render::Renderer> _engine;
+        // The engine's handles by the ids the game holds.
+        std::vector<retroeng::render::TextureHandle> _textures;
+        std::vector<retroeng::render::MeshHandle> _buffers;
+        retroeng::render::MeshHandle _streamHandle;
+
+        // The game's shaders (shaders/retroeng) and the sky's box around the eye.
+        int _skyShader = 0;
+        int _mirrorShader = 0;
+        retroeng::render::MeshHandle _skyBox;
+
+        uint _targetWidth = 0;
+        uint _targetHeight = 0;
+        uint _samples = 1;
+        GpuBackend _requested = GpuBackend::Auto;
+        GpuInfo _gpu;
+        std::string _swapchainFormat;
+        std::string _depthFormatName;
+        RenderStats _stats;
+        Render::VSync _vsync = Render::VSync::On;
+        PointLights _lights;
+#if defined(__ANDROID__)
+        EffectQuality _quality = EffectQuality::Mobile;
+#else
+        EffectQuality _quality = EffectQuality::Full;
+#endif
+
+        int AddTexture(retroeng::render::TextureHandle texture);
+        int AddMesh(retroeng::render::MeshHandle mesh);
+        retroeng::render::TextureHandle TextureOf(int texture) const;
+        retroeng::render::MeshHandle MeshOf(int mesh) const;
+
+        // The engine's material of a surface.
+        retroeng::render::Material Translate(const Material& material) const;
+
+        // A material showing a panorama's texture through one of the game's shaders.
+        retroeng::render::Material PanoramaMaterial(const Render::Panorama& panorama, int texture, int shader, float rowShift) const;
+
+        void QueueSky();
+        void DrawSky();
+        void ApplySettings();
+#else
         // ---- Renderer.cs ----
 
         static constexpr SDL_GPUTextureFormat ColourFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -1251,5 +1319,6 @@ namespace Mdk::Engine::Render
         SDL_GPUTexture* ColoursOf(const Render::Material& material) const;
 
         void DisposeColours();
+#endif
     };
 }

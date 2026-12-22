@@ -26,6 +26,8 @@ namespace Mdk::Engine::Render
         _insets.push_back(_open);
     }
 
+    void Renderer::EndInset() { _open = nullptr; }
+
     void Renderer::ClearInsets()
     {
         for (auto* inset : _insets)

@@ -11,6 +11,8 @@ LOOK=${1:-original}
 OUT=${OUT:-${TMPDIR:-/tmp}/mdk_parity}/$LOOK
 JOBS=${JOBS:-3}
 LIMIT=${LIMIT:-0.05}
+# The panorama at texel edges, seen in many mirrors at once.
+MIRROR_LIMIT=${MIRROR_LIMIT:-0.4}
 PYTHON=${PYTHON:-python}
 rm -rf "$OUT"
 mkdir -p "$OUT/user"
@@ -46,6 +48,11 @@ for LEVEL in 3 4 5 6 7 8; do
 done
 queue corridor --level=3 --at=-19,654,108 --wait=2
 queue keep --level=3 --delay=0.5 --teleport=HMO_3,-49,1420,-965 --wait=2
+# Glass drawn after mirrors; mirrors lying on black walls.
+queue glass --level=3 --delay=0.3 --teleport=HMO_9,-139,2892,-289.5 --wait=0.5
+queue mirrors --level=6 --delay=0.3 --teleport=OLYM_7,-2190.3,2867,-2857 --wait=0.5
+# A bullet's camera shows the sky where the main view's background is black.
+queue bullet --level=6 --at=-1840,-82,-623,180 --sniper=1,0 --sniper-fire --wait=2.2
 wait
 
 FAILED=0
@@ -57,7 +64,9 @@ for REF in "$OUT"/*.ref.bmp; do
 		FAILED=1
 	else
 		DIFF=$("$PYTHON" tools/parity.py "$REF" "$NEW") || DIFF=100
-		if awk "BEGIN { exit !($DIFF <= $LIMIT) }"; then
+		ALLOWED=$LIMIT
+		[ "$NAME" = mirrors ] && ALLOWED=$MIRROR_LIMIT
+		if awk "BEGIN { exit !($DIFF <= $ALLOWED) }"; then
 			echo "  $NAME: ok ($DIFF %)"
 		else
 			echo "  $NAME: differs ($DIFF %)"
