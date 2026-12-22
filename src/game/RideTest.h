@@ -28,11 +28,15 @@ namespace Mdk::Game
     {
         std::string Arena;
         Vector3 Position;
+        float Yaw = DefaultYaw;
 
         bool operator==(const TeleportTarget&) const = default;
 
-        // From ARENA,x,y,z.
+        // From ARENA,x,y,z[,yaw].
         static TeleportTarget Parse(const std::string& text);
+
+    private:
+        static constexpr float DefaultYaw = 90.f;
     };
 
     // How the tests' --bomber ends: on the XE, or also dropping a bomb.
@@ -60,7 +64,6 @@ namespace Mdk::Game
         static constexpr float BomberCallDelay = 1.f;
         static constexpr float AboveXe = 1.f;
         static constexpr int FireSteps = 2;
-        static constexpr float TeleportYaw = 90.f;
 
         const ViewerOptions& _options;
         bool _started = false;

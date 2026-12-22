@@ -49,7 +49,7 @@
 //   --zoom=seconds          hold "zoom in" in sniper mode (tests)
 //   --sniper-fire           fire one sniper round once the clip is loaded (tests)
 //   --strike[=dive]         Bones' full-screen strike after 1 second (dive: the plane only; tests)
-//   --teleport=ARENA,x,y,z  teleport Kurt there after the delay (tests)
+//   --teleport=ARENA,x,y,z[,yaw]  teleport Kurt there after the delay (tests)
 //   --kill=TYPE             kill the first object of that type after the delay (tests)
 //   --ride=TYPE             put Kurt on the first walker of that type after the delay (tests)
 //   --bomber[=drop]         LEVEL7: call the XE of DANT_5 after the delay, board it (drop: and drop a bomb; tests)

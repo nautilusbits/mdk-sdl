@@ -1,6 +1,7 @@
 #include "game/RideTest.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <vector>
 
@@ -21,14 +22,32 @@ namespace Mdk::Game
 
     TeleportTarget TeleportTarget::Parse(const std::string& text)
     {
+        // The arena and x, y, z; the yaw may follow.
+        constexpr size_t PlaceParts = 4;
+        constexpr size_t YawPart = PlaceParts;
         auto parts = Str::Split(text, ',');
+        if (parts.size() < PlaceParts || parts.size() > YawPart + 1)
+        {
+            throw FormatException("--teleport=ARENA,x,y,z[,yaw]: " + text);
+        }
+
         std::vector<float> v;
         for (size_t i = 1; i < parts.size(); i++)
         {
             v.push_back(Str::ParseFloat(parts[i]));
+            if (!std::isfinite(v.back()))
+            {
+                throw FormatException("--teleport: " + parts[i]);
+            }
         }
 
-        return TeleportTarget{ parts[0], Vector3(v[0], v[1], v[2]) };
+        auto target = TeleportTarget{ parts[0], Vector3(v[0], v[1], v[2]) };
+        if (parts.size() > YawPart)
+        {
+            target.Yaw = v.back();
+        }
+
+        return target;
     }
 
     void RideTest::Step(Kurt::Kurt& kurt, ScriptRuntime& scripts, Input& input, float time)
@@ -68,7 +87,7 @@ namespace Mdk::Game
     {
         if (_options.Teleport.has_value())
         {
-            scripts.TeleportKurt(_options.Teleport->Arena, _options.Teleport->Position, TeleportYaw);
+            scripts.TeleportKurt(_options.Teleport->Arena, _options.Teleport->Position, _options.Teleport->Yaw);
         }
 
         if (_options.Kill.has_value())
