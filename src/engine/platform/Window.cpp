@@ -4,6 +4,10 @@
 
 #include <SDL3/SDL.h>
 
+#if defined(MDK_RETROENG)
+#include "retroeng/platform/window.h"
+#endif
+
 #include "core/Console.h"
 #include "engine/platform/AppIcon.h"
 #include "engine/platform/Gamepads.h"
@@ -68,10 +72,24 @@ namespace Mdk::Engine::Platform
         SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
         // Phones play sideways, either way up.
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#if defined(MDK_RETROENG)
+        // The engine starts SDL and makes the window.
+        retroeng::platform::WindowOptions options;
+        options.visibility = visibility == Platform::Visibility::Hidden ? retroeng::platform::Visibility::Hidden
+                                                                       : retroeng::platform::Visibility::Shown;
+        _engine = std::make_unique<retroeng::platform::Window>();
+        if (!_engine->create(title, width, height, options))
+        {
+            throw InvalidOperationException(std::format("Window: {}", SDL_GetError()));
+        }
+
+        _handle = _engine->handle();
+#else
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
         {
             throw InvalidOperationException(std::format("SDL_Init: {}", SDL_GetError()));
         }
+#endif
 
         // Gamepads are optional: without SDL's gamepad support the keyboard and mouse still play.
         if (visibility == Platform::Visibility::Shown && SDL_InitSubSystem(SDL_INIT_GAMEPAD))
@@ -79,6 +97,7 @@ namespace Mdk::Engine::Platform
             _gamepads = std::make_unique<Gamepads>();
         }
 
+#if !defined(MDK_RETROENG)
         SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
         if (visibility == Platform::Visibility::Hidden)
         {
@@ -90,6 +109,7 @@ namespace Mdk::Engine::Platform
         {
             throw InvalidOperationException(std::format("SDL_CreateWindow: {}", SDL_GetError()));
         }
+#endif
 
         SetIcon();
 
@@ -462,7 +482,11 @@ namespace Mdk::Engine::Platform
 
         _gamepads.reset();
         _head.reset();
+#if defined(MDK_RETROENG)
+        _engine.reset();
+#else
         SDL_DestroyWindow(_handle);
         SDL_Quit();
+#endif
     }
 }
