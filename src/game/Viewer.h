@@ -425,7 +425,7 @@ namespace Mdk::Game
         void OnDied();
 
         // What the HUD shows of Kurt and the object he shoots at.
-        static Hud::HudState HudStateOf(Kurt::Kurt& kurt, Scripts::ScriptRuntime& scripts, std::vector<Hud::HudSlot>& slots);
+        static Hud::HudState HudStateOf(Kurt::Kurt& kurt, Scripts::ScriptRuntime& scripts, std::vector<Hud::HudSlot>& slots, float step);
 
         // Lays out the models before they're drawn: each arena's own, and those of the objects
         // there at the start. (Every level model in every arena would make the enhanced look's colour

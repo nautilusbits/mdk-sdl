@@ -48,6 +48,7 @@ namespace Mdk::Game::Scripts
         Subject->Model = model;
         Subject->Arena = arena;
         Subject->Animation = _animation;
+        _frames = _animation->Bake(*model);
         Subject->HiddenParts = plane == Plane::Only ? HiddenParts(*model) : 0;
         Active = true;
         Show();
@@ -106,11 +107,34 @@ namespace Mdk::Game::Scripts
         Subject->Yaw = _yaw;
     }
 
+    int StrikeScene::NextFrame() const
+    {
+        return Math::Min(Subject->AnimationFrame + 1, _animation->FrameCount - 1);
+    }
+
+    const MdkObject::Parts& StrikeScene::Pose()
+    {
+        const auto& from = _frames[Subject->AnimationFrame];
+        const auto& to = _frames[NextFrame()];
+        _pose.resize(to.size());
+        for (size_t p = 0; p < to.size(); p++)
+        {
+            _pose[p].resize(to[p].size());
+            for (size_t v = 0; v < to[p].size(); v++)
+            {
+                _pose[p][v] = Vector3::Lerp(from[p][v], to[p][v], Share());
+            }
+        }
+
+        return _pose;
+    }
+
     Vector3 StrikeScene::ReferencePoint(int index) const
     {
         if (_animation != nullptr && index < static_cast<int>(_animation->ReferencePoints.size()))
         {
-            return _animation->ReferencePoints[index][Math::Min(ToInt(_frame), _animation->FrameCount - 1)];
+            const auto& places = _animation->ReferencePoints[index];
+            return Vector3::Lerp(places[Subject->AnimationFrame], places[NextFrame()], Share());
         }
 
         return Subject->Model != nullptr ? Subject->Model->ReferencePoints[index] : Vector3::Zero();

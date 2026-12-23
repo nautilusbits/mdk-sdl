@@ -173,7 +173,7 @@ namespace Mdk::Game
 
         auto [eye, target] = strike->Camera();
         auto forward = Vector3::Normalize(target - eye);
-        _objects.Draw(*strike->Subject, LookOf(strike->Subject->Arena));
+        _objects.Draw(*strike->Subject, LookOf(strike->Subject->Arena), strike->Subject->Transform(), strike->Pose());
         return CameraMath::View(eye, forward, FollowCamera::UpOf(forward), CameraMath::KeepWidth(StrikeScene::FieldOfView, _renderer.AspectRatio()),
             _renderer.AspectRatio(), RoundNear, Far);
     }

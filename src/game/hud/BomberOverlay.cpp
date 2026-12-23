@@ -50,7 +50,7 @@ namespace Mdk::Game::Hud
     {
         auto origin = Vector2(canvasWidth / 2.f - ViewCentre.X, 0.f);
         DrawImage(_target, origin + ViewCentre);
-        DrawImage(_cross, origin + Vector2(MathF::Round(sight.Cursor.X), MathF::Round(sight.Cursor.Y)));
+        DrawImage(_cross, origin + sight.Cursor);
         auto digits = std::to_string(sight.Bombs);
         auto text = std::span<const byte>(reinterpret_cast<const byte*>(digits.data()), digits.size());
         _font->Draw(text, origin.X + CountRight - _font->Width(text), origin.Y + CountBaseline);

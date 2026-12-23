@@ -125,13 +125,14 @@ namespace Mdk::Game::Kurt
         static constexpr float ShakeMin = 1.f;
         static constexpr float ViewHeight = 360.f;
 
-        // The pitch but the mouse's (degrees), the pivot and the roll of the last two steps,
+        // The pitch but the mouse's (degrees), the pivot, the roll and the shake of the last two steps,
         // for frames between them (Blend).
         struct Aim
         {
             float Pitch = 0;
             float Pivot = 0;
             float Roll = 0;
+            Vector2 Shake{};
 
             bool operator==(const Aim&) const = default;
         };
@@ -142,6 +143,9 @@ namespace Mdk::Game::Kurt
         float _airPitch = 0;
         float _airTime = 0;
         float _climb = 0;
+        // The climb and the shake a tick ago: frames draw them on the way (30 a second jumped).
+        float _climbWas = 0;
+        Vector2 _shakeWas{};
         std::optional<float> _lastFeetZ;
         float _climbTime = 0;
         float _shake = 0;

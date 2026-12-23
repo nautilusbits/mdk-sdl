@@ -4,18 +4,15 @@
 #include <functional>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "core/Numerics.h"
+#include "game/objects/MdkObject.h"
 
 namespace Mdk::Formats
 {
     class Model;
     class ModelAnimation;
-}
-
-namespace Mdk::Game::Objects
-{
-    class MdkObject;
 }
 
 namespace Mdk::Game::Scripts
@@ -58,6 +55,9 @@ namespace Mdk::Game::Scripts
 
         bool Active = false;
 
+        // The model's pose between its frames (30 a second).
+        const std::vector<std::vector<Vector3>>& Pose();
+
         // The camera: its place and the point it looks at.
         View Camera() const;
 
@@ -83,12 +83,19 @@ namespace Mdk::Game::Scripts
         std::shared_ptr<Formats::ModelAnimation> _animation;
         float _frame = 0.0f;
         float _yaw = 0.0f;
+        // The animation's poses, and the one drawn.
+        std::vector<std::vector<std::vector<Vector3>>> _frames;
+        std::vector<std::vector<Vector3>> _pose;
 
         static int HiddenParts(const Formats::Model& model);
 
         void Show();
 
-        // A reference point in the current frame: the animation moves them.
+        // The frame after the shown one (the last: itself), and the share of it drawn.
+        int NextFrame() const;
+        float Share() const { return _frame - static_cast<float>(Subject->AnimationFrame); }
+
+        // A reference point as drawn: the animation moves them.
         Vector3 ReferencePoint(int index) const;
     };
 }

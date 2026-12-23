@@ -337,3 +337,48 @@ TEST_CASE("FrameBlendTests.EffectsAreDrawnBetweenTicks")
     CHECK(drop->PositionAt(Half) == Vector3(Half, 0.f, 0.f));
     CHECK(drop->PositionAt(1.f) == drop->Position);
 }
+
+namespace
+{
+    // How many frames of four a step moved the view on from the one before, over a second.
+    int MovingFrames(KurtPlayer& kurt, FollowCamera& camera, float risePerStep)
+    {
+        Input input;
+        int moved = 0;
+        auto last = camera.Forward;
+        for (int step = 0; step < 60; step++)
+        {
+            kurt.Feet.Z += risePerStep;
+            camera.Update(kurt, 4.f, input, Step);
+            for (float alpha : {0.25f, 0.5f, 0.75f, 1.f})
+            {
+                camera.Blend(kurt, kurt.Feet, kurt.Yaw, alpha);
+                moved += camera.Forward != last ? 1 : 0;
+                last = camera.Forward;
+            }
+        }
+
+        return moved;
+    }
+}
+
+TEST_CASE("FrameBlendTests.TheShakeMovesEveryFrame")
+{
+    // Issue #48: the view jumped 30 times a second.
+    Rig rig;
+    FollowCamera camera;
+    Input input;
+    camera.Update(*rig.Kurt, 4.f, input, Step);
+    camera.RaiseShake(20.f);
+    CHECK(MovingFrames(*rig.Kurt, camera, 0.f) > 200);
+}
+
+TEST_CASE("FrameBlendTests.ClimbingTiltsTheViewEveryFrame")
+{
+    // Issue #48: on a slope the pitch moved 30 times a second.
+    Rig rig;
+    FollowCamera camera;
+    Input input;
+    camera.Update(*rig.Kurt, 4.f, input, Step);
+    CHECK(MovingFrames(*rig.Kurt, camera, 0.1f) > 200);
+}

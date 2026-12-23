@@ -54,7 +54,9 @@ namespace Mdk::Game::Kurt
         UpdateShake(delta);
         Turn(ShakeOffset * DegreesToRadians(FieldOfView) / ViewHeight, DegreesToRadians(kurt.CameraRoll->Roll));
 
-        Aim aim{autoPitch, kurt.CameraPivot, kurt.CameraRoll->Roll};
+        float drawnClimb = MathF::Lerp(_climbWas, _climb, _climbTime);
+        Aim aim{autoPitch + ClimbPitch * (_climb - drawnClimb), kurt.CameraPivot, kurt.CameraRoll->Roll,
+            Vector2::Lerp(_shakeWas, ShakeOffset, _shakeTime)};
         _previousAim = !_previousAim.has_value() ? aim : _aim;
         _aim = aim;
     }
@@ -111,8 +113,9 @@ namespace Mdk::Game::Kurt
         const Aim& from = *_previousAim;
         float pitch = ViewPitch(FrameBlend::Lerp(from.Pitch, _aim.Pitch, alpha) + _lookOffset);
         Position = Point(feet, facing, pitch, FrameBlend::Lerp(from.Pivot, _aim.Pivot, alpha));
+        Vector2 shake = Vector2::Lerp(from.Shake, _aim.Shake, alpha);
         Orient(facing, pitch);
-        Turn(ShakeOffset * DegreesToRadians(FieldOfView) / ViewHeight, DegreesToRadians(FrameBlend::Lerp(from.Roll, _aim.Roll, alpha)));
+        Turn(shake * DegreesToRadians(FieldOfView) / ViewHeight, DegreesToRadians(FrameBlend::Lerp(from.Roll, _aim.Roll, alpha)));
     }
 
     // Turns the view by the shake (radians across and up), then rolls it: a positive roll
@@ -143,6 +146,7 @@ namespace Mdk::Game::Kurt
         if (_shake <= 0.f)
         {
             ShakeOffset = Vector2::Zero();
+            _shakeWas = Vector2::Zero();
             return;
         }
 
@@ -150,6 +154,7 @@ namespace Mdk::Game::Kurt
         while (_shakeTime >= 1.f)
         {
             _shakeTime -= 1.f;
+            _shakeWas = ShakeOffset;
             ShakeOffset = Vector2::Zero();
             if (_shake > ShakeMin)
             {
@@ -288,6 +293,7 @@ namespace Mdk::Game::Kurt
         _climbTime -= ticks;
         float rise = Math::Clamp((feetZ - *_lastFeetZ) / ticks, -ClimbClamp, ClimbClamp);
         _lastFeetZ = feetZ;
+        _climbWas = _climb;
         _climb = Climb(_climb, rise, ticks);
     }
 

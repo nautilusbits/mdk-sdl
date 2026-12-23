@@ -45,6 +45,7 @@ namespace Mdk::Game
     void FrameBlend::Update(Kurt::Kurt& kurt, float step, float tick)
     {
         _tick = tick;
+        _step = step;
         std::tie(Feet, Yaw) = _blending == Blending::Off || !_previous.has_value()
             ? std::pair<Vector3, float>(kurt.Feet, kurt.Yaw)
             : KurtAt(*_previous, _current, step, tick);

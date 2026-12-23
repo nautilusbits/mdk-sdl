@@ -2,6 +2,7 @@
 
 #include "core/DotNet.h"
 #include "game/Angles.h"
+#include "game/FrameBlend.h"
 #include "game/audio/SoundMixer.h"
 #include "game/kurt/Kurt.h"
 #include "game/scripts/Items.h"
@@ -25,14 +26,14 @@ namespace Mdk::Game::Scripts
         return (_xe->Flags & Rides::FlagLocked) != 0;
     }
 
-    std::optional<Hud::BomberSight> Bomber::Shown() const
+    std::optional<Hud::BomberSight> Bomber::Shown(float step) const
     {
         if (Locked())
         {
             return std::nullopt;
         }
 
-        return Hud::BomberSight{Cursor, BombsLeft};
+        return Hud::BomberSight{FrameBlend::Lerp(_cursorWas, Cursor, step), BombsLeft};
     }
 
     void Bomber::Update(Input& input, float delta)
@@ -48,6 +49,7 @@ namespace Mdk::Game::Scripts
             _xe->Flags |= MdkObject::FlagNotSolid;
         }
 
+        _cursorWas = Cursor;
         auto fire = input.IsDown(Key::Fire);
         if (Locked())
         {

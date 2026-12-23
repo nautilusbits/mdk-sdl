@@ -51,6 +51,9 @@ namespace Mdk::Game
         // How far a frame is from the last tick to the next (0-1; tests: 1, the tick).
         float Tick() const { return _blending == Blending::Off ? 1.f : _tick; }
 
+        // How far a frame is from the last step to the next (0-1; tests: 1, the step).
+        float Step() const { return _blending == Blending::Off ? 1.f : _step; }
+
         // The scope's zoom, tilt and clip timer as drawn.
         float Zoom = 1.f;
         float ScopePitch = 0;
@@ -84,6 +87,7 @@ namespace Mdk::Game
         Vector3 Carried(Objects::MdkObject& obj, Vector3 point);
 
         // From `from` to `to` by `t`; 1 gives `to` exactly.
+        static Vector2 Lerp(Vector2 from, Vector2 to, float t) { return t >= 1.f ? to : Vector2::Lerp(from, to, t); }
         static Vector3 Lerp(Vector3 from, Vector3 to, float t) { return t >= 1.f ? to : Vector3::Lerp(from, to, t); }
         static float Lerp(float from, float to, float t) { return t >= 1.f ? to : MathF::Lerp(from, to, t); }
 
@@ -136,6 +140,7 @@ namespace Mdk::Game
         Sight _sightWas;
         Sight _sight;
         float _tick = 1.f;
+        float _step = 1.f;
         // The scripts' tick count at the last step.
         int _ticks = 0;
         // What Kurt rides that follows him (drawn moved with him).

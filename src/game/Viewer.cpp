@@ -653,7 +653,7 @@ namespace Mdk::Game
 
             if (MathF::Floor(_time * Kurt::Kurt::Ticks) > MathF::Floor((_time - Step) * Kurt::Kurt::Ticks))
             {
-                _hud->Tick(HudStateOf(*_kurt, *_scripts, _hudSlots));
+                _hud->Tick(HudStateOf(*_kurt, *_scripts, _hudSlots, _blend->Step()));
             }
 
             if (options.Profile && MathF::Floor(_time) > MathF::Floor(_time - Step))
@@ -849,7 +849,7 @@ namespace Mdk::Game
 
         Zone zone("HUD");
         _hud->Messages->Update(elapsed);
-        _hud->Draw(HudStateOf(*_kurt, *_scripts, _hudSlots));
+        _hud->Draw(HudStateOf(*_kurt, *_scripts, _hudSlots, _blend->Step()));
         return camera;
     }
 
@@ -1052,7 +1052,7 @@ namespace Mdk::Game
         _ui.Window().CaptureMouse(Capture::Off);
     }
 
-    HudState Viewer::HudStateOf(Kurt::Kurt& kurt, ScriptRuntime& scripts, std::vector<HudSlot>& slots)
+    HudState Viewer::HudStateOf(Kurt::Kurt& kurt, ScriptRuntime& scripts, std::vector<HudSlot>& slots, float step)
     {
         auto& inventory = *kurt.Inventory;
         slots.clear();
@@ -1064,7 +1064,7 @@ namespace Mdk::Game
         auto [barHealth, barMax] = scripts.GetBar();
         auto bomber = scripts.Rides->Bomber;
         return HudState{ kurt.Health, kurt.HurtFlash, kurt.WhiteFlash, kurt.Current == KurtState::Dead, slots, inventory.Selected,
-            inventory.SuperChainGun, barHealth, barMax, bomber != nullptr ? std::optional(bomber->Shown()) : std::nullopt, scripts.TownTimeLeft() };
+            inventory.SuperChainGun, barHealth, barMax, bomber != nullptr ? std::optional(bomber->Shown(step)) : std::nullopt, scripts.TownTimeLeft() };
     }
 
     void Viewer::PreloadModels(LevelData& level)

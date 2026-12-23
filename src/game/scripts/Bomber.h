@@ -65,6 +65,8 @@ namespace Mdk::Game::Scripts
         Vector2 _speed;
         float _refill = RefillTime;
         bool _fireHeld = false;
+        // The cursor a step ago.
+        Vector2 _cursorWas = CursorCentre;
 
     public:
         // Height of the view above Kurt.
@@ -78,8 +80,8 @@ namespace Mdk::Game::Scripts
         // Whether the view is inside the XE, which then isn't drawn.
         bool HidesXe() const { return ViewHeight == 0.0f; }
 
-        // The HUD's sight, or null while locked.
-        std::optional<Hud::BomberSight> Shown() const;
+        // The HUD's sight, `step` of the way from the last step's cursor to this one's; null while locked.
+        std::optional<Hud::BomberSight> Shown(float step) const;
 
         // Each step (Kurt's ride): Kurt goes with the XE, the view sinks, the cursor moves and drops bombs.
         void Update(Engine::Platform::Input& input, float delta);
