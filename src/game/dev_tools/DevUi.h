@@ -86,8 +86,6 @@ namespace Mdk::Game::DevTools
         // The overlay's text is made again this often (seconds): its numbers are averages, and
         // making it every frame would make garbage every frame.
         static constexpr double Refresh = 0.25;
-        // With the enemies marked the table is smaller, off the view's centre.
-        static constexpr float WorldShare = 0.45f;
 
         Engine::Render::Renderer& _renderer;
         // ConsoleView draws through it (C#: captured by its constructor).

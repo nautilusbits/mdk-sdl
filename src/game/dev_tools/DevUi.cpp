@@ -67,7 +67,6 @@ namespace Mdk::Game::DevTools
             _panel.Top = ConsoleView::Bottom(dev.Console());
             _panel.Side = level != DebugLevel::Off ? DebugSide::Left : DebugSide::Right;
             _panel.Graphs = level >= DebugLevel::Graphs ? DebugGraphs::On : DebugGraphs::Off;
-            _panel.Share = level >= DebugLevel::World ? WorldShare : 1.f;
             MarkEnemies(level >= DebugLevel::World ? screen.Enemies() : std::vector<EnemyTag>());
             _renderer.ShowDebug(_panel);
         }

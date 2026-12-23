@@ -44,8 +44,6 @@ namespace Mdk::Engine::Render
         std::vector<DebugTag> Tags;
         // Where it starts, in canvas units (under the console).
         float Top = 0;
-        // The most of the window's width the lines may take when they can be smaller.
-        float Share = 1;
     };
 
     // Text of a fixed width, so nothing moves when a value grows.
