@@ -8,4 +8,3 @@ set(CMAKE_CXX_COMPILER ${CMAKE_CURRENT_LIST_DIR}/../bin/aarch64-apple-darwin-cla
 set(CMAKE_AR /work/.toolchain/mingw/bin/llvm-ar CACHE FILEPATH "")
 set(CMAKE_RANLIB /work/.toolchain/mingw/bin/llvm-ranlib CACHE FILEPATH "")
 set(CMAKE_INSTALL_NAME_TOOL /work/.toolchain/mingw/bin/llvm-install-name-tool CACHE FILEPATH "")
-set(MDK_PLATFORM osx-arm64)

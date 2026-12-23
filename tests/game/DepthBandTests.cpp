@@ -25,7 +25,6 @@ using namespace Mdk;
 using Mdk::Engine::Audio::AudioDevice;
 using Mdk::Engine::Audio::Output;
 using Mdk::Engine::Render::DepthBand;
-using Mdk::Engine::Render::DepthBands;
 using Mdk::Formats::Bni;
 using Mdk::Formats::Cmi;
 using Mdk::Game::Audio::SoundMixer;
@@ -88,15 +87,6 @@ namespace
     {
         return std::find(names.begin(), names.end(), name) != names.end();
     }
-}
-
-TEST_CASE("DepthBandTests.FrontIsNearerThanBack")
-{
-    auto front = DepthBands::Of(DepthBand::Front);
-    auto back = DepthBands::Of(DepthBand::Back);
-    CHECK(0.f == front.Min);
-    CHECK(front.Max <= back.Min);
-    CHECK(1.f == back.Max);
 }
 
 // Before the doorway the camera's arena is over the other one; past it depth decides.

@@ -85,11 +85,6 @@ namespace Mdk::Game::DevTools
             return Usage(DebugUsage);
         }
 
-        if (level == DebugLevel::Graphs && !Engine::Render::Renderer::HasDebugTools)
-        {
-            return NeedsRetroEng;
-        }
-
         return std::format("debug {}", Levels[static_cast<int>(target.SetDebug(level))]);
     }
 
@@ -120,11 +115,6 @@ namespace Mdk::Game::DevTools
             }
 
             view = view | found->second;
-        }
-
-        if (!Engine::Render::Renderer::HasDebugTools)
-        {
-            return NeedsRetroEng;
         }
 
         target.SetView(view);

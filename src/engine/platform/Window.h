@@ -12,12 +12,10 @@
 
 struct SDL_Window;
 
-#if defined(MDK_RETROENG)
 namespace retroeng::platform
 {
     class Window;
 }
-#endif
 struct SDL_Cursor;
 union SDL_Event;
 
@@ -60,11 +58,9 @@ namespace Mdk::Engine::Platform
 
         SDL_Window* Handle() const { return _handle; }
 
-#if defined(MDK_RETROENG)
         // The engine's window, which its renderer draws to. Its events stay unread: PumpEvents
         // takes them from SDL for the game's own Input.
         retroeng::platform::Window& Engine() const { return *_engine; }
-#endif
 
         // A hidden window (tests) is never shown nor focused: frames are drawn off screen.
         Platform::Visibility Visibility() const { return _visibility; }
@@ -165,10 +161,8 @@ namespace Mdk::Engine::Platform
 
         SDL_Window* _handle = nullptr;
 
-#if defined(MDK_RETROENG)
         // Owns SDL and _handle.
         std::unique_ptr<retroeng::platform::Window> _engine;
-#endif
 
         // The mouse cursor set by SetCursor, or null for the system's.
         SDL_Cursor* _cursor = nullptr;

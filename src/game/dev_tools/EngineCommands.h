@@ -22,9 +22,6 @@ namespace Mdk::Game::DevTools
     private:
         using Args = std::vector<std::string>;
 
-        // Debug tools the port's own renderer lacks.
-        static constexpr const char* NeedsRetroEng = "Needs a build with RetroEng";
-
         static std::string VSync(ICommandTarget& target, const Args& args);
 
         static std::string FrameLimit(ICommandTarget& target, const Args& args);

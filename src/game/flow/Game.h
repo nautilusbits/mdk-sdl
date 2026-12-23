@@ -115,8 +115,6 @@ namespace Mdk::Game::Flow
         std::optional<std::string> Gpu;
         // A hidden window's frame size instead of 1280 x 960 (--size; tests, videos).
         std::optional<Engine::Platform::Resolution> HiddenSize;
-        // A hidden window's frames through its swapchain too (--swapchain; tests).
-        Engine::Render::HiddenFrames HiddenFrames{};
         // The sound mixed from the start saved as this WAV (--record-audio; with --mute, in step with --frames).
         std::optional<std::string> RecordAudio;
         // The platform's import of the game files again (Android: the folder picked again,

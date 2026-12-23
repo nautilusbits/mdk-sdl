@@ -18,7 +18,7 @@ namespace Mdk::Game::Level
     //   sticker   ──         layer 2
     struct Layers
     {
-        // The highest layer: the pull towards the eye stays small (DepthPull).
+        // The highest layer: the pull towards the eye stays small.
         static constexpr int Highest = 3;
 
         static std::vector<int> Of(const Formats::Arena& arena);

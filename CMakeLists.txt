@@ -3,7 +3,7 @@ project(MdkCpp VERSION 2.0.0 LANGUAGES C CXX)
 
 # C++ port of mdk-sdl (C# / SDL3). Layers (each talks only to the one below):
 #
-#   app / android head ──► game ──► engine ──► SDL3
+#   app / android head ──► game ──► engine ──► RetroEng (SDL3 inside)
 #                                  │             │
 #                            └──► formats ──► core (.NET semantics, numerics)
 
@@ -16,21 +16,6 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(MDK_BUILD_TESTS "Build the unit tests" ON)
-
-if(NOT MDK_PLATFORM)
-  if(ANDROID)
-    # The prebuilt SDL's folders are named by .NET runtime identifier.
-    if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
-      set(MDK_PLATFORM android-arm64)
-    elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
-      set(MDK_PLATFORM android-x64)
-    else()
-      set(MDK_PLATFORM android-${CMAKE_ANDROID_ARCH_ABI})
-    endif()
-  else()
-    set(MDK_PLATFORM linux-x64)
-  endif()
-endif()
 
 # C# semantics: wrapping int overflow, no FMA contraction (RyuJIT doesn't fuse), no
 # strict-aliasing surprises from the ported byte reinterpretation.
@@ -68,63 +53,23 @@ target_compile_options(libdeflate PRIVATE -w)
 add_library(headers_tp INTERFACE)
 target_include_directories(headers_tp INTERFACE ${TP}/nlohmann ${TP}/doctest)
 
-option(MDK_STATIC_SDL "Link SDL3 statically, built from third_party/SDL (OFF: the prebuilt library)" ON)
-
-# The engine the port moves to. Its SDK brings its own static SDL3 (the same commit, patched),
-# so the game must not link a second one. Build with the SDK's toolchain (zig.cmake).
+# The engine draws and brings its own static SDL3. Build with the SDK's toolchain (zig.cmake).
+# It isn't public: without it only mdk_core, mdk_formats and their tests build.
 #   mdk_engine ──► RetroEng::render ──► RetroEng::platform ──► SDL3
-set(MDK_RETROENG_SDK "" CACHE PATH "An unpacked RetroEng SDK (empty: the port's own engine)")
+set(MDK_RETROENG_SDK "" CACHE PATH "An unpacked RetroEng SDK (empty: no engine, no game)")
 
 if(MDK_RETROENG_SDK)
   find_package(RetroEng 1.1 CONFIG REQUIRED PATHS "${MDK_RETROENG_SDK}/lib/cmake/RetroEng"
     NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
-  add_library(SDL3 INTERFACE)
-  target_link_libraries(SDL3 INTERFACE RetroEng::render)
-  target_compile_definitions(SDL3 INTERFACE MDK_STATIC_SDL MDK_RETROENG)
-elseif(MDK_STATIC_SDL)
-  # SDL 3.5.0 a8591d9 (the prebuilt's commit) from source, inside the program: nothing to ship.
-  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-  set(SDL_STATIC ON CACHE BOOL "" FORCE)
-  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-  set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-  set(SDL_ANDROID_JAR OFF CACHE BOOL "" FORCE)
-  add_subdirectory(${TP}/SDL ${CMAKE_BINARY_DIR}/SDL EXCLUDE_FROM_ALL)
-  set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  target_compile_options(SDL3-static PRIVATE -w)
-  add_library(SDL3 INTERFACE)
-  target_link_libraries(SDL3 INTERFACE SDL3::SDL3-static)
-  target_compile_definitions(SDL3 INTERFACE MDK_STATIC_SDL)
-  if(APPLE)
-    # SDL's @available needs compiler-rt's version check, which this toolchain lacks.
-    add_library(version_check STATIC cmake/apple/version_check.c)
-    target_link_libraries(SDL3 INTERFACE version_check)
-  endif()
 else()
-# SDL3: the prebuilt library of ppy.SDL3-CS 2026.722.0 (SDL 3.5.0 a8591d9) and its headers.
-set(SDL_BIN ${TP}/sdl-bin/${MDK_PLATFORM})
-add_library(SDL3 SHARED IMPORTED GLOBAL)
-target_include_directories(SDL3 INTERFACE ${TP}/SDL/include)
-if(WIN32)
-  set_target_properties(SDL3 PROPERTIES IMPORTED_LOCATION ${SDL_BIN}/SDL3.dll IMPORTED_IMPLIB ${SDL_BIN}/SDL3.dll)
-  set(SDL_RUNTIME ${SDL_BIN}/SDL3.dll)
-elseif(APPLE)
-  set_target_properties(SDL3 PROPERTIES IMPORTED_LOCATION ${SDL_BIN}/libSDL3.dylib)
-  set(SDL_RUNTIME ${SDL_BIN}/libSDL3.dylib)
-else()
-  # Its soname is libSDL3.so.0: the loader looks for that name next to the program.
-  set_target_properties(SDL3 PROPERTIES IMPORTED_LOCATION ${SDL_BIN}/libSDL3.so)
-  set(SDL_RUNTIME ${SDL_BIN}/libSDL3.so)
-  set(SDL_RUNTIME_ALIAS libSDL3.so.0)
-endif()
+  message(STATUS "No MDK_RETROENG_SDK: only the core and formats layers are built")
 endif()
 
 # ---- Shaders: HLSL -> DXIL, SPIR-V (dxc), MSL (spirv-cross), embedded ----
 
 set(DXC /work/.toolchain/dxc/bin/dxc CACHE FILEPATH "dxc (DXIL and SPIR-V)")
 set(SPIRV_CROSS /work/.toolchain/vulkansdk/spirv-cross CACHE FILEPATH "spirv-cross (MSL)")
-file(GLOB SHADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsl)
-file(GLOB SHADER_INCLUDES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*.hlsli)
-set(DXC_INCLUDES)
+set(SHADERS)
 if(MDK_RETROENG_SDK)
   # The engine embeds its own; the game's follow its draw.hlsli.
   set(ENGINE_SHADERS ${MDK_RETROENG_SDK}/share/RetroEng/shaders)
@@ -180,12 +125,6 @@ add_custom_command(OUTPUT ${EMBED_CPP}
 # mdk_layer(<target> <folder under src/> [extra sources])
 function(mdk_layer name dir)
   file(GLOB_RECURSE srcs CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/${dir}/*.cpp)
-  # One renderer: RetroEng's, or the port's own (Renderer.cpp and its parts; Canvas is shared).
-  if(MDK_RETROENG_SDK)
-    list(FILTER srcs EXCLUDE REGEX "/Renderer([.](Colours|Enhanced|Gamma|Insets|SamplerHeap|Stereo))?[.]cpp$")
-  else()
-    list(FILTER srcs EXCLUDE REGEX "/Retro(Renderer|Stats)[.]cpp$")
-  endif()
   add_library(${name} STATIC ${srcs} ${ARGN})
   target_include_directories(${name} PUBLIC ${CMAKE_SOURCE_DIR}/src)
   target_compile_options(${name} PRIVATE ${MDK_FLAGS} ${MDK_WARNINGS})
@@ -205,39 +144,21 @@ if(FORMATS_SRCS)
 endif()
 
 file(GLOB_RECURSE ENGINE_SRCS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/engine/*.cpp)
-if(ENGINE_SRCS)
+if(ENGINE_SRCS AND MDK_RETROENG_SDK)
   mdk_layer(mdk_engine engine)
-  target_link_libraries(mdk_engine PUBLIC mdk_core SDL3)
+  target_link_libraries(mdk_engine PUBLIC mdk_core RetroEng::render)
   if(WIN32)
     target_link_libraries(mdk_engine PUBLIC winhttp)
   endif()
 endif()
 
 file(GLOB_RECURSE GAME_SRCS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/game/*.cpp)
-if(GAME_SRCS)
+if(GAME_SRCS AND TARGET mdk_engine)
   mdk_layer(mdk_game game)
   target_link_libraries(mdk_game PUBLIC mdk_formats mdk_engine)
 endif()
 
 # ---- Executable ----
-
-function(mdk_runtime target)
-  if(MDK_STATIC_SDL)
-    return()
-  endif()
-  add_custom_command(TARGET ${target} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL_RUNTIME} $<TARGET_FILE_DIR:${target}>)
-  if(SDL_RUNTIME_ALIAS)
-    add_custom_command(TARGET ${target} POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL_RUNTIME} $<TARGET_FILE_DIR:${target}>/${SDL_RUNTIME_ALIAS})
-  endif()
-  if(APPLE)
-    set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "@executable_path")
-  elseif(UNIX)
-    # Only $ORIGIN (SDL is copied next to it), not the build machine's SDL folder.
-    set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
-  endif()
-endfunction()
 
 file(GLOB_RECURSE APP_SRCS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/app/*.cpp)
 if(APP_SRCS AND TARGET mdk_game AND NOT ANDROID)
@@ -250,7 +171,6 @@ if(APP_SRCS AND TARGET mdk_game AND NOT ANDROID)
   target_link_libraries(mdk PRIVATE mdk_game)
   # Not "mdk": the original game's MDK.EXE may sit in the same folder.
   set_target_properties(mdk PROPERTIES OUTPUT_NAME mdk-sdl)
-  mdk_runtime(mdk)
 endif()
 
 if(ANDROID)
@@ -267,7 +187,7 @@ if(MDK_BUILD_TESTS AND NOT ANDROID)
   foreach(dir formats game core)
     set(suite mdk_${dir}_tests)
     file(GLOB_RECURSE probe CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/${dir}/*.cpp)
-    if(probe)
+    if(probe AND (NOT dir STREQUAL game OR TARGET mdk_game))
       file(GLOB_RECURSE tsrcs CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/${dir}/*.cpp)
       if(NOT suite STREQUAL mdk_core_tests)
         file(GLOB shared CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/shared/*.cpp)
@@ -277,13 +197,7 @@ if(MDK_BUILD_TESTS AND NOT ANDROID)
       target_include_directories(${suite} PRIVATE ${CMAKE_SOURCE_DIR}/tests)
       target_compile_options(${suite} PRIVATE ${MDK_FLAGS} ${MDK_WARNINGS})
       if(suite STREQUAL mdk_game_tests)
-        # Until mdk_game exists, the Engine-only tests link the Engine (and Formats when built).
-        if(TARGET mdk_game)
-          target_link_libraries(${suite} PRIVATE mdk_game)
-        else()
-          target_link_libraries(${suite} PRIVATE mdk_engine $<$<TARGET_EXISTS:mdk_formats>:mdk_formats>)
-        endif()
-        mdk_runtime(${suite})
+        target_link_libraries(${suite} PRIVATE mdk_game)
         if(WIN32)
           target_link_libraries(${suite} PRIVATE ws2_32)
         endif()

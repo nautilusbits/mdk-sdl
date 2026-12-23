@@ -9,23 +9,15 @@
 #include "engine/render/GpuBackend.h"
 #include "engine/render/PointLights.h"
 
-#if defined(MDK_RETROENG)
 #include <retroeng/render/handles.h>
-#else
-#include <SDL3/SDL_gpu.h>
-#endif
 
 #include <array>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <span>
-#include <stack>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -34,7 +26,6 @@ namespace Mdk::Engine::Platform
     class Window;
 }
 
-#if defined(MDK_RETROENG)
 namespace Mdk::Engine::Render
 {
     class RetroStats;
@@ -46,7 +37,6 @@ namespace retroeng::render
     struct FrameViews;
     struct Material;
 }
-#endif
 
 namespace Mdk::Engine::Render
 {
@@ -213,14 +203,6 @@ namespace Mdk::Engine::Render
         float Near = 0;
 
         bool operator==(const ViewCamera&) const = default;
-
-        // Clip space to world directions for the sky, built from the camera's axes and its
-        // projection: (x, y, 1, 1) goes to forward + right·x′ + up·y′, on one plane. sky.hlsl
-        // blends its screen triangle's corners across the pixels, which is right only for corners in one
-        // plane: inverting rotation × projection in float32 (near 0.5, far 20000) put them off it at clip
-        // depth 1, by an error that changed with the camera's angle, and the sky shook by several pixels
-        // when turning while the world stayed still.
-        Matrix4x4 SkyDirections() const;
     };
 
     // The camera: its view-projection, the inverse of its rotation and projection (clip space
@@ -233,12 +215,6 @@ namespace Mdk::Engine::Render
         std::optional<ViewCamera> Camera;
 
         bool operator==(const View&) const = default;
-
-        // The view from an eye side (−1 the left, +1 the right; 0 the view
-        // itself): the eyes are separation apart, parallel, and their images converge
-        // at convergence (0 or less: at infinity). A view without a camera (the 2D
-        // screens) stays as it is.
-        View Eye(float side, float separation, float convergence) const;
     };
 
     // What the last frame drew: its GPU draw calls and triangles (lines count none), and the
@@ -279,10 +255,6 @@ namespace Mdk::Engine::Render
     // Whether a frame returns once submitted, or waits until the GPU has drawn it (measures).
     enum class GpuSync { Async, Wait };
 
-    // Where a hidden window's frames go: off screen only, or also through its swapchain as a
-    // shown window's do (tests).
-    enum class HiddenFrames { Offscreen, Swapchain };
-
     // What an inset shows: the frame's scene again through its own camera, or only what was
     // drawn between Renderer::BeginInset and Renderer::EndInset.
     enum class InsetContent { Scene, Own };
@@ -312,7 +284,7 @@ namespace Mdk::Engine::Render
         // Top and bottom with the halves exchanged: the right eye's image in the top half.
         TabReversed,
         // A phone in a VR viewer: full side by side, each half bent against the lens
-        // (barrel), the HUD and the menus kept to the middle (StereoModes::CanvasZoom).
+        // (barrel), the HUD and the menus kept to the middle.
         Vr,
     };
 
@@ -338,24 +310,14 @@ namespace Mdk::Engine::Render
         {
             return stereo == Stereo::SbsFull || stereo == Stereo::CrossView || stereo == Stereo::Vr ? aspect / 2.0f : aspect;
         }
-
-        // The canvas' size in an eye's view: smaller in the VR viewer, whose lenses blur the edges.
-        static float CanvasZoom(Stereo stereo) { return stereo == Stereo::Vr ? VrCanvas : 1.0f; }
-
-    private:
-        // The VR viewer's canvas: the share of an eye's view the HUD and the menus take.
-        static constexpr float VrCanvas = 0.7f;
     };
 
-    // Draws paletted triangle meshes with SDL_GPU.
-    //  game ──► Renderer ──► offscreen colour + depth ──blit──► swapchain
-    //              │                    └─download──► screenshot (BMP)
-    //              └ meshes, index textures, palettes (GPU resources by id)
+    // Draws paletted triangle meshes with RetroEng.
+    //  game ──► Renderer ──► RetroEng's renderer ──► window, screenshot (BMP)
+    //              └ meshes, index textures, palettes (the engine's handles by id)
     class Renderer
     {
     public:
-        // ---- Renderer.cs ----
-
         // The 2D canvas: CanvasHeight units high like the original's view, as
         // wide as the window's aspect makes it; quads collected each frame into one dynamic mesh.
         static constexpr float CanvasHeight = 360.0f;
@@ -426,7 +388,7 @@ namespace Mdk::Engine::Render
         // The device's backend, name and driver.
         const GpuInfo& Gpu() const { return _gpu; }
 
-        // The backends of this OS whose shaders are embedded and whose driver SDL has.
+        // The backends of this OS the engine can draw with.
         static std::vector<GpuBackend> Backends();
 
         // An 8-bit index texture; frames of animated ones stacked vertically.
@@ -481,13 +443,7 @@ namespace Mdk::Engine::Render
         // The last presented frame's draws (the debug overlay).
         RenderStats Stats() const { return _stats; }
 
-        // ---- RetroEng's debug tools (the port's own renderer has none) ----
-
-#if defined(MDK_RETROENG)
-        static constexpr bool HasDebugTools = true;
-#else
-        static constexpr bool HasDebugTools = false;
-#endif
+        // ---- RetroEng's debug tools ----
 
         SceneView DebugView = SceneView::Normal;
         SceneStyle Style = SceneStyle::Normal;
@@ -521,13 +477,10 @@ namespace Mdk::Engine::Render
         // The frame size of a hidden window (--size; tests, videos).
         Platform::Resolution HiddenSize = DefaultHiddenSize;
 
-        // A hidden window's frames through its swapchain too (--swapchain; tests).
-        Render::HiddenFrames HiddenFrames = Render::HiddenFrames::Offscreen;
-
         // The cameras' and the canvas' aspect: the frame's, or an eye's half in full side by side.
         float AspectRatio() const;
 
-        // ---- Renderer.Stereo.cs ----
+        // ---- Stereo ----
 
         // How the frame holds the two eyes; Stereo::Off without stereo.
         Stereo StereoMode = Stereo::Off;
@@ -537,16 +490,12 @@ namespace Mdk::Engine::Render
         float StereoSeparation = 0.25f;
         float StereoConvergence = 10.0f;
 
-        // ---- Renderer.Enhanced.cs ----
+        // ---- Enhanced ----
 
         // The enhanced look's cost (Android's default: Mobile); a change makes the shadow map
         // and the occlusion's target again.
         EffectQuality Quality() const { return _quality; }
         void SetQuality(EffectQuality value);
-
-        // The occlusion target's side for a frame's: whole texels of step
-        // pixels, the last one partly off the frame (1801 / 2 ─► 901).
-        static uint OcclusionSide(uint side, uint step) { return (side + step - 1) / step; }
 
         // The enhanced look's light for the scene; null: the original look.
         std::optional<Render::Lighting> Lighting;
@@ -559,7 +508,7 @@ namespace Mdk::Engine::Render
 
         Render::AntiAliasing AntiAliasing = Render::AntiAliasing::Off;
 
-        // ---- Renderer.Gamma.cs ----
+        // ---- Gamma ----
 
         static constexpr float MinGamma = 0.5f;
         static constexpr float MaxGamma = 2.0f;
@@ -568,7 +517,7 @@ namespace Mdk::Engine::Render
         // Above 1 brighter (the darks lifted), below 1 darker.
         float Gamma = DefaultGamma;
 
-        // ---- Renderer.Insets.cs ----
+        // ---- Insets ----
 
         // Starts an inset in area (canvas units) seen through
         // view; with InsetContent::Own, draws until
@@ -577,7 +526,7 @@ namespace Mdk::Engine::Render
 
         void EndInset();
 
-        // ---- Renderer.Colours.cs ----
+        // ---- Colours ----
 
         // Asks for a material's colour texture (the enhanced look's surfaces and sprites; nothing
         // for the others): those of a level's load are all made in one copy pass before its first frame.
@@ -598,9 +547,6 @@ namespace Mdk::Engine::Render
         long long ColourBytes() const;
 
     private:
-#if defined(MDK_RETROENG)
-        // ---- RetroRenderer.cpp: the seam over RetroEng's renderer ----
-
         // Auto's frame: about a 1920 x 1080's pixels, at least half the window's sides.
         static constexpr float AutoPixels = 1920.0f * 1080.0f;
         static constexpr int MinAutoScale = 50;
@@ -667,718 +613,5 @@ namespace Mdk::Engine::Render
         void ApplyLight();
         // The frame's one view, or its two eyes.
         retroeng::render::FrameViews Views(const View& view) const;
-#else
-        // ---- Renderer.cs ----
-
-        static constexpr SDL_GPUTextureFormat ColourFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        static constexpr int BytesPerPixel = 4;
-        static constexpr int PaletteSize = 256;
-
-        // ---- Renderer.Enhanced.cs (constants) ----
-
-        static constexpr uint ShadowSize = 2048;
-        static constexpr uint MobileShadowSize = 1024;
-        // The ambient occlusion's pixels per side of one of its texels, by quality.
-        static constexpr uint FullOcclusion = 1;
-        static constexpr uint MobileOcclusion = 2;
-        // Shadow acne: the sun's depth is pushed back by the surface's slope, the receiver's
-        // point moved off its surface, and compared a little nearer (units).
-        static constexpr float ShadowSlopeBias = 2.0f;
-        static constexpr float ShadowNormalOffset = 0.5f;
-        static constexpr float ShadowDepthBias = 0.5f;
-        // Ambient occlusion: the disc's radius (units) and how dark it gets.
-        static constexpr float OcclusionRadius = 12.0f;
-        static constexpr float OcclusionStrength = 1.5f;
-        // The glow: colours above the threshold shine; the mips blurred for it (the first of two).
-        static constexpr float GlowThreshold = 0.8f;
-        static constexpr float GlowIntensity = 0.8f;
-        static constexpr float GlowMip = 3.0f;
-        static constexpr uint SceneMips = 6;
-        static constexpr float AllMips = 1000.0f;
-        static constexpr int EnhancedSamplers = 4;
-        static constexpr int DepthSamplers = 1;
-        static constexpr int DefaultSamplers = 2;
-        static constexpr int PostSamplers = 3;
-        // The enhanced fragment shader's uniform buffers: the draw's, then the frame's point
-        // lights (pushed once per frame, kept by the command buffer for every pass).
-        static constexpr uint EnhancedUniformBuffers = 2;
-        static constexpr uint LightSlot = 1;
-        // Per point light: its position and radius, then its colour.
-        static constexpr int LightVectors = 2;
-        static constexpr SDL_GPUTextureUsageFlags SampledDepthUsage =
-            SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-
-        // ---- Renderer.Stereo.cs / Gamma.cs / SamplerHeap.cs / Colours.cs (constants) ----
-
-        static constexpr uint StereoEyes = 2;
-        static constexpr uint GammaSamplers = 1;
-        static constexpr int SamplerHeap = 2048;
-        // A draw's most samplers (the enhanced shader's).
-        static constexpr int DrawSamplers = EnhancedSamplers;
-        // The frame's samplers outside the passes' draw loops: sky, post, gamma, stereo,
-        // mipmaps, blits (about 30 with stereo and insets).
-        static constexpr int OtherSamplers = 64;
-        static constexpr float MaxAnisotropy = 16.0f;
-        // The scratch's size for a chunk of textures (a larger texture gets a chunk of its own).
-        static constexpr int ChainChunk = 4 << 20;
-
-        struct FragmentUniforms
-        {
-            Vector4 Colour;
-            int Textured = 0;
-            int FrameCount = 0;
-            int Frame = 0;
-            int Unused = 0;
-        };
-
-        struct PanoramaUniforms
-        {
-            float WrapWidth = 0;
-            float HorizonRow = 0;
-            float Offset = 0;
-            float Height = 0;
-            int TopColour = 0;
-            int BottomColour = 0;
-            float RowShift = 0;
-            Render::Sampling Sampling = Render::Sampling::Nearest;
-            Vector4 Camera;
-        };
-
-        // Whether a pipeline reads vertex buffers and the depth buffer (the sky does neither;
-        // the enhanced look's post-processing has no depth buffer).
-        enum class Geometry { Mesh, Screen, Post };
-
-        // What a pipeline writes: colour (and depth), or depth alone: the camera's (the enhanced
-        // look's ambient occlusion) or the sun's (its shadows, biased).
-        enum class Output { Colour, Depth, Shadow };
-
-        // A vertex's position, texture coordinates and colour.
-        static constexpr uint VertexAttributes = 3;
-
-        struct PipelineKey
-        {
-            std::string Program;
-            Render::Pass Pass = Render::Pass::Solid;
-            Render::Primitive Primitive = Render::Primitive::Triangles;
-            Renderer::Geometry Geometry = Renderer::Geometry::Mesh;
-            uint Samples = 1;
-            Renderer::Output Output = Renderer::Output::Colour;
-            Render::Blend Blend = Render::Blend::Alpha;
-
-            bool operator==(const PipelineKey&) const = default;
-        };
-
-        struct PipelineKeyHash
-        {
-            size_t operator()(const PipelineKey& key) const;
-        };
-
-        // A shader format and the extension of its embedded programs (shaders/palette.vs.dxil).
-        struct ShaderFormat
-        {
-            SDL_GPUShaderFormat Format = SDL_GPU_SHADERFORMAT_INVALID;
-            std::string_view Extension;
-        };
-
-        // The formats in the order tried: Direct3D 12, Metal, Vulkan. The build embeds those its
-        // tools could compile (CMakeLists.txt).
-        static constexpr std::array<ShaderFormat, 3> ShaderFormats{{
-            {SDL_GPU_SHADERFORMAT_DXIL, ".dxil"},
-            {SDL_GPU_SHADERFORMAT_MSL, ".msl"},
-            {SDL_GPU_SHADERFORMAT_SPIRV, ".spv"},
-        }};
-
-        // The program whose resource tells whether a format is embedded.
-        static constexpr std::string_view ShaderProbe = "shaders/palette.vs";
-
-        struct DrawCommand
-        {
-            int Mesh = 0;
-            int First = 0;
-            int Count = 0;
-            Render::Material Material;
-            int Frame = 0;
-            Matrix4x4 World;
-            Render::Primitive Primitive = Render::Primitive::Triangles;
-            DepthBand Band = DepthBand::Front;
-        };
-
-        // C#'s (int First, int Count, Material Material) tuple.
-        struct CanvasCommand
-        {
-            int First = 0;
-            int Count = 0;
-            Render::Material Material;
-        };
-
-        static constexpr int CanvasQuads = 4096;
-        static constexpr int QuadVertices = 6;
-        int _canvasMesh = 0;
-        // The frame's streamed vertices (Stream), uploaded once before it's drawn.
-        static constexpr int StreamVertices = 1 << 18;
-        int _streamMesh = 0;
-        std::vector<Vertex> _stream;
-        std::vector<Vertex> _canvasVertices;
-        std::vector<CanvasCommand> _canvasCommands;
-
-        Platform::Window& _window;
-        SDL_GPUDevice* _device = nullptr;
-        ShaderFormat _shaderFormat;
-        SDL_GPUTextureFormat _depthFormat = SDL_GPU_TEXTUREFORMAT_INVALID;
-        std::unordered_map<PipelineKey, SDL_GPUGraphicsPipeline*, PipelineKeyHash> _pipelines;
-        SDL_GPUSampler* _repeatSampler = nullptr;
-        SDL_GPUSampler* _clampSampler = nullptr;
-        std::vector<SDL_GPUTexture*> _textures;
-        std::vector<SDL_GPUBuffer*> _buffers;
-        std::vector<DrawCommand> _commands;
-        // A dynamic mesh's upload buffer and the bytes to copy before the next frame.
-        struct DynamicMesh
-        {
-            SDL_GPUTransferBuffer* Transfer = nullptr;
-            uint Pending = 0;
-        };
-
-        std::map<int, DynamicMesh> _dynamic;
-        // The passes in their drawing order.
-        static constexpr std::array<Render::Pass, 6> Passes{
-            Render::Pass::Solid, Render::Pass::DoubleSided, Render::Pass::Mirror, Render::Pass::Blended, Render::Pass::OnTop, Render::Pass::Overlay};
-
-        SDL_GPUTexture* _target = nullptr;
-        SDL_GPUTexture* _depth = nullptr;
-        uint _targetWidth = 0;
-        uint _targetHeight = 0;
-
-        GpuBackend _requested = GpuBackend::Auto;
-        GpuInfo _gpu;
-        std::string _swapchainFormat;
-        std::string _depthFormatName;
-
-        void AddQuad(RectangleF target, Vector2 uv0, Vector2 uv1, const Render::Material& material);
-
-        static void Check(bool ok, const std::string& what);
-
-        // The device for the backend asked for, else (failing, or not on this OS: a warning)
-        // SDL's choice.
-        static SDL_GPUDevice* CreateDevice(GpuBackend backend, ShaderFormat& format);
-
-        // The shader format each backend takes.
-        static ShaderFormat FormatOf(GpuBackend backend);
-
-        static bool Embedded(ShaderFormat format);
-
-        // A device of one backend (SDL_CreateGPUDeviceWithProperties with its driver name), or null.
-        static SDL_GPUDevice* CreateFor(GpuBackend backend, ShaderFormat& format);
-
-        // SDL's GPU validation (the D3D12 debug layer, Vulkan's validation layers, where
-        // installed): on by default in SDL, kept to Debug builds (its cost, its debug breaks).
-#if defined(NDEBUG)
-        static constexpr bool GpuValidation = false;
-#else
-        static constexpr bool GpuValidation = true;
-#endif
-
-        // A device of an SDL driver (null: SDL's choice) taking a shader format, or null. It asks
-        // for neither depth clamping nor clip distances: no pipeline uses them, and some GPUs (Mali-G52)
-        // lack them, which would leave them no device at all.
-        static SDL_GPUDevice* CreateWith(const std::optional<std::string>& driver, SDL_GPUShaderFormat format);
-
-        GpuInfo ReadGpuInfo();
-
-        // A device for the first embedded shader format a GPU driver takes (SDL_GPU_DRIVER can
-        // choose the driver, e.g. vulkan on Windows), or null.
-        static SDL_GPUDevice* CreateAuto(ShaderFormat& format);
-
-        SDL_GPUSampler* CreateSampler(SDL_GPUSamplerAddressMode mode, Sampling sampling = Sampling::Nearest);
-
-        SDL_GPUShader* LoadShader(const std::string& name, SDL_GPUShaderStage stage, uint samplers);
-
-        // A pipeline, created the first time it's asked for.
-        SDL_GPUGraphicsPipeline* Pipeline(const PipelineKey& key);
-
-        SDL_GPUGraphicsPipeline* CreatePipeline(const PipelineKey& key);
-
-        // The frame's streamed vertices go to their buffer.
-        void QueueStream();
-
-        // The canvas's quads become draws in screen space, after the scene.
-        void QueueCanvas();
-
-        // Copies the pending dynamic meshes into their buffers.
-        void UploadDynamic(SDL_GPUCommandBuffer* commands);
-
-        // What keeps the CPU at most a frame ahead of the GPU: the swapchain (a shown window),
-        // or the last frame's fence (a hidden one: frames would pile up, and their memory).
-        enum class Pacing { Swapchain, Fence };
-
-        SDL_GPUFence* _lastFrame = nullptr;
-
-        // Submits the frame; with GpuSync::Wait, returns once the GPU has drawn it,
-        // hidden, once it has drawn the one before (the time waited).
-        TimeSpan Submit(SDL_GPUCommandBuffer* commands, Pacing pacing);
-
-        // Waits until the GPU passes a fence (none: at once) and releases it.
-        void WaitFor(SDL_GPUFence* fence);
-
-        RenderStats _stats;
-
-        // The sky and the post pass draw one screen-filling triangle.
-        static constexpr int ScreenTriangle = 3;
-        static constexpr int TriangleVertices = 3;
-        int _drawCalls = 0;
-        int _triangles = 0;
-
-        // Draws vertices of the bound buffer, counted in Stats.
-        void DrawPrimitives(SDL_GPURenderPass* pass, int count, int first, Render::Primitive primitive);
-
-        // Auto's frame: about a 1920 x 1080's pixels, at least half the window's sides.
-        static constexpr float AutoPixels = 1920.0f * 1080.0f;
-        static constexpr int MinAutoScale = 50;
-        // The largest texture side every backend takes.
-        static constexpr uint MaxTargetSide = 16384;
-
-        uint Scaled(uint side, int percent) const;
-
-        // The render scale (%) for a window of this size.
-        int PercentFor(uint width, uint height) const { return RenderScale == AutoScale ? AutoPercent(width, height) : RenderScale; }
-
-        // The present mode in use (SDL starts with VSync).
-        Render::VSync _vsync = Render::VSync::On;
-
-        static SDL_GPUPresentMode PresentMode(Render::VSync mode);
-
-        static std::string FormatName(SDL_GPUTextureFormat format);
-
-        void RenderScene(SDL_GPUCommandBuffer*& commands, const View& view, Vector4 clearColour);
-
-        // The panorama behind everything: one screen-filling triangle.
-        void DrawSky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, const View& view, const Render::Panorama& panorama);
-
-        void BindPanorama(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, const Render::Panorama& panorama, int texture, float rowShift, Vector3 camera);
-
-        // Draws the commands of one pass, in their order.
-        void DrawPass(SDL_GPUCommandBuffer*& commands, SDL_GPURenderPass*& pass, const std::vector<DrawCommand>& source, Render::Pass order, const View& view);
-
-        // The open pass's depth band (null: the whole range, as a pass begins).
-        std::optional<DepthBand> _band;
-
-        // Depth tested within band's range: the viewport's area kept (the
-        // frame's, or an inset's).
-        void UseBand(SDL_GPURenderPass* pass, DepthBand band);
-
-        void DrawOne(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, const DrawCommand& command, const View& view);
-
-        void Blit(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* swapchain, uint width, uint height);
-
-        // Downloads the frame and writes it as a 32-bit BMP.
-        void Save(SDL_GPUCommandBuffer* commands, const std::string& path);
-
-        void EnsureTargets(uint width, uint height);
-
-        SDL_GPUTexture* CreateTexture(SDL_GPUTextureFormat format, uint width, uint height, SDL_GPUTextureUsageFlags usage,
-            uint levels = 1, uint samples = 1);
-
-        SDL_GPUTransferBuffer* CreateTransfer(uint size, SDL_GPUTransferBufferUsage usage);
-
-        // Uploads up to this size go through one kept buffer, grown to the largest (cycled:
-        // uploads still pending keep theirs); larger ones (a level's first frame) through a buffer of
-        // their own, released by the caller when temporary.
-        static constexpr int StagingKeep = 4 << 20;
-
-        // An upload buffer of size bytes, mapped (the caller unmaps it).
-        std::span<byte> MapStaging(int size, SDL_GPUTransferBuffer*& transfer, bool& temporary);
-
-        SDL_GPUTransferBuffer* _staging = nullptr;
-        uint _stagingSize = 0;
-
-        void Upload(SDL_GPUTexture* texture, uint width, uint height, std::span<const byte> pixels);
-
-        // Texture and mesh uploads share one command buffer and one upload buffer, submitted
-        // when it's full and before each frame. A level's thousands of uploads, each submitted on its
-        // own (a fence) through a cycled buffer (a copy of it), outran the GPU and ran out of memory
-        // (Vulkan on NVIDIA: VK_ERROR_OUT_OF_HOST_MEMORY).
-        //   Upload ─► [batch: copy, copy, …] ──full / frame──► submit, wait for the batch before
-        static constexpr uint UploadBatchSize = 4 << 20;
-        // Uploads start at multiples of this (D3D12's texture placement alignment).
-        static constexpr uint UploadAlignment = 512;
-
-        SDL_GPUTransferBuffer* _uploadBuffer = nullptr;
-        SDL_GPUCommandBuffer* _uploadCommands = nullptr;
-        SDL_GPUCopyPass* _uploadCopy = nullptr;
-        uint _uploadUsed = 0;
-        SDL_GPUFence* _uploadFence = nullptr;
-
-        // The batch's copy pass, data copied to transfer
-        // at offset; a larger upload gets a buffer of its own, freed once done.
-        SDL_GPUCopyPass* UploadPass(std::span<const byte> data, SDL_GPUTransferBuffer*& transfer, uint& offset);
-
-        // Submits the batch, then waits for the one before: at most two on the GPU.
-        void FlushUploads();
-
-        // ---- Renderer.Stereo.cs ----
-
-        struct StereoUniforms
-        {
-            // x: 0 side by side, 1 interlaced, 2 top and bottom, 3 the VR viewer; y: 1 the eyes
-            // exchanged (crossview, the reversed interlaced and top and bottom); z: an eye's aspect.
-            Vector4 Mode;
-        };
-
-        // The eyes of a stereo frame, the frame's size (the same as the frame's targets).
-        std::array<SDL_GPUTexture*, StereoEyes> _eyes{};
-
-        // Where the scene draws: the frame's target, or the eye being rendered.
-        SDL_GPUTexture* _frame = nullptr;
-
-        // The eye being drawn (−1 the left, +1 the right, 0: no stereo; the insets).
-        float _eyeSide = 0.0f;
-
-        // The eye targets of the frame's size, made (or freed) when stereo is switched.
-        void EnsureEyes();
-
-        void ReleaseEyes();
-
-        // Draws one eye's whole frame through its view into its target.
-        void RenderEye(SDL_GPUCommandBuffer*& commands, const View& view, Vector4 clearColour, int eye, float side);
-
-        // The two eyes into the frame: side by side or top and bottom (an eye a half;
-        // crossview and the reversed top and bottom: exchanged), or interlaced (an eye the even rows;
-        // reversed: the odd ones).
-        void CompositeStereo(SDL_GPUCommandBuffer* commands);
-
-        // ---- Renderer.Enhanced.cs ----
-
-        // The enhanced shader's modes (shaders/enhanced.hlsl).
-        enum class Mode { Lit = 1, Sprite = 2, Canvas = 3, Image = 4 };
-
-        struct EnhancedVertexUniforms
-        {
-            Matrix4x4 Transform;
-            Matrix4x4 World;
-        };
-
-        struct EnhancedUniforms
-        {
-            Vector4 Colour;
-            int Textured = 0;
-            int FrameCount = 0;
-            int Frame = 0;
-            Renderer::Mode Mode = Renderer::Mode::Lit;
-            Matrix4x4 SunMatrix;
-            Vector4 Sun;
-            Vector4 SunColour;
-            Vector4 Sky;
-            Vector4 Ground;
-            Vector4 Camera;
-            Vector4 Haze;
-            Vector4 Shadow;
-        };
-
-        using LightArray = std::array<Vector4, PointLights::Shown * LightVectors>;
-
-        struct LightUniforms
-        {
-            // x: how many lights.
-            Vector4 Count;
-            LightArray Lights{};
-        };
-
-        struct PostUniforms
-        {
-            Matrix4x4 ClipToView;
-            Matrix4x4 ViewToClip;
-            Vector4 Screen;
-            Vector4 Occlusion;
-            Vector4 Glow;
-        };
-
-#if defined(__ANDROID__)
-        EffectQuality _quality = EffectQuality::Mobile;
-#else
-        EffectQuality _quality = EffectQuality::Full;
-#endif
-
-        uint ShadowSide() const { return _quality == EffectQuality::Mobile ? MobileShadowSize : ShadowSize; }
-        uint OcclusionStep() const { return _quality == EffectQuality::Mobile ? MobileOcclusion : FullOcclusion; }
-
-        SDL_GPUTextureFormat _sampledDepthFormat = SDL_GPU_TEXTUREFORMAT_INVALID;
-        SDL_GPUSampler* _mipSampler = nullptr;
-        // Samples per pixel of the scene's targets, and of the render pass being drawn.
-        uint _samples = 1;
-        uint _passSamples = 1;
-        SDL_GPUTexture* _msaaColour = nullptr;
-        SDL_GPUTexture* _msaaDepth = nullptr;
-        SDL_GPUTexture* _scene = nullptr;
-        SDL_GPUTexture* _viewDepth = nullptr;
-        // The ambient occlusion before its blur (occlusion.hlsl).
-        SDL_GPUTexture* _occlusion = nullptr;
-        SDL_GPUTexture* _shadowMap = nullptr;
-        // This frame's shadow map matrix, while there is one.
-        std::optional<Matrix4x4> _sunMatrix;
-
-        PointLights _lights;
-
-        static uint SamplerCount(const std::string& program);
-
-        // A shader's uniform buffers (its name: program.vs or program.ps).
-        static uint UniformBuffers(const std::string& shader) { return shader == "enhanced.ps" ? EnhancedUniformBuffers : 1u; }
-
-        // The point lights nearest the camera into the enhanced shader's light buffer (none
-        // in the original look).
-        void PushLights(SDL_GPUCommandBuffer* commands, const View& view);
-
-        static SDL_GPUSampleCount SampleCount(uint samples);
-
-        // The samples AntiAliasing asks for, fewer if the GPU can't.
-        uint SupportedSamples();
-
-        void CreateMultisampled(uint width, uint height);
-
-        // Frees the targets of the frame's size (multisampled, the enhanced look's).
-        void ReleaseSizedTargets();
-
-        void ReleaseShadowMap();
-
-        // The scene's colour target: texture, or the multisampled one
-        // resolved into it. Its content is kept for Backdrop::Keep.
-        SDL_GPUColorTargetInfo SceneColour(SDL_GPUTexture* texture, Vector4 clearColour) const;
-
-        SDL_GPUDepthStencilTargetInfo SceneDepth() const;
-
-        // The enhanced shader's mode for a draw, or null for the original shaders. Lines have
-        // no plane to light; the canvas follows CanvasSampling.
-        std::optional<Renderer::Mode> ModeOf(const DrawCommand& command) const;
-
-        // Opaque triangles: in the camera's depth, and in the sun's when lit.
-        static bool Opaque(const DrawCommand& command);
-
-        static bool CastsShadow(const DrawCommand& command);
-
-        void EnsureEnhanced();
-
-        void RenderEnhanced(SDL_GPUCommandBuffer*& commands, const View& view, Vector4 clearColour, const Render::Lighting& lighting);
-
-        // A depth pass: the sun's (the shadow casters) or the camera's (the opaque triangles).
-        void RenderDepth(SDL_GPUCommandBuffer*& commands, SDL_GPUTexture* target, const Matrix4x4& viewProjection, Renderer::Output output);
-
-        void DrawDepth(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, const DrawCommand& command, const Matrix4x4& viewProjection, Renderer::Output output);
-
-        // A draw through the enhanced shader (its pipeline and vertex buffer bound).
-        void DrawEnhanced(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass, const DrawCommand& command, const Matrix4x4& transform, Renderer::Mode mode, const View& view);
-
-        // Ambient occlusion (noisy, into its own target), then blurred with the glow from the
-        // scene into the frame.
-        void RenderPost(SDL_GPUCommandBuffer* commands, const View& view, const Render::Lighting& lighting);
-
-        // A screen-filling triangle of program into target.
-        void ScreenPass(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, const std::string& program,
-            const SDL_GPUTextureSamplerBinding* samplers, uint count, const PostUniforms& uniforms);
-
-        // ---- Renderer.Gamma.cs ----
-
-        struct GammaUniforms
-        {
-            // x: 1 / gamma.
-            Vector4 Inverse;
-        };
-
-        // The frame after the gamma, the frame's size; made when the gamma isn't 1.
-        SDL_GPUTexture* _graded = nullptr;
-
-        // The frame shown and saved: the target, or the graded one.
-        SDL_GPUTexture* _shown = nullptr;
-
-        // The frame through the gamma into _graded (at 1: the target as it is).
-        void ApplyGamma(SDL_GPUCommandBuffer* commands);
-
-        void ReleaseGraded();
-
-        // ---- Renderer.Insets.cs ----
-
-        struct Inset
-        {
-            Render::View View;
-            RectangleF Area;
-            InsetContent Content = InsetContent::Scene;
-            InsetLayer Layer = InsetLayer::UnderCanvas;
-            std::vector<DrawCommand> Commands;
-        };
-
-        // Owns every inset made (C#'s garbage collector); _insets and _spareInsets point into it.
-        std::vector<std::unique_ptr<Inset>> _insetStore;
-        std::vector<Inset*> _insets;
-        // Insets of earlier frames, reused.
-        std::stack<Inset*> _spareInsets;
-        Inset* _open = nullptr;
-
-        // Where draws go: the open inset's own list, or the scene's.
-        std::vector<DrawCommand>& Queue() { return _open != nullptr ? _open->Commands : _commands; }
-
-        void ClearInsets();
-
-        void RenderInsets(SDL_GPUCommandBuffer*& commands);
-
-        void RenderInsets(SDL_GPUCommandBuffer*& commands, InsetLayer layer);
-
-        void RenderInset(SDL_GPUCommandBuffer*& commands, const Inset& inset);
-
-        void RenderCanvas(SDL_GPUCommandBuffer*& commands);
-
-        // A render pass over the frame drawn so far, its depth cleared.
-        SDL_GPURenderPass* BeginOver(SDL_GPUCommandBuffer* commands);
-
-        // ---- Renderer.SamplerHeap.cs ----
-
-        // An open pass's targets (loaded) and area: where it goes on in a new command buffer.
-        struct OpenPass
-        {
-            SDL_GPUColorTargetInfo Colour{};
-            bool Coloured = false;
-            SDL_GPUDepthStencilTargetInfo Depth{};
-            SDL_GPUViewport Viewport{};
-            SDL_Rect Scissor{};
-            bool Clipped = false;
-        };
-
-        OpenPass _openPass;
-        // The samplers the command buffer's draw loops may have bound (a draw's most each).
-        int _samplersBound = 0;
-        // The frame's point lights, pushed again into a new command buffer.
-        LightUniforms _lightUniforms;
-        // The frame's command buffer holding the swapchain texture (null: none): presents at its submit.
-        SDL_GPUCommandBuffer* _presenting = nullptr;
-
-        // Only Direct3D 12 has the bug.
-        bool HeapBound() const { return _gpu.Backend == GpuBackend::Direct3D12; }
-
-        // Kept for the next command buffer when a pass may go on there (Direct3D 12).
-        SDL_GPUStoreOp DepthStore() const { return HeapBound() ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE; }
-
-        // Begins a pass that Reserve can resume.
-        SDL_GPURenderPass* BeginPass(SDL_GPUCommandBuffer* commands, const SDL_GPUColorTargetInfo* colour, const SDL_GPUDepthStencilTargetInfo* depth);
-
-        // The open pass's viewport and scissor, set again when it's resumed.
-        void ClipPass(SDL_GPURenderPass* pass, SDL_GPUViewport viewport, SDL_Rect scissor);
-
-        // Room for a draw's samplers: when the heap would run out, the pass ends, the command
-        // buffer is submitted and the pass goes on in a new one.
-        void Reserve(SDL_GPUCommandBuffer*& commands, SDL_GPURenderPass*& pass);
-
-        // ---- Renderer.Colours.cs ----
-
-        struct ColourKey
-        {
-            int Texture = 0;
-            int Palette = 0;
-            int Frames = 0;
-
-            auto operator<=>(const ColourKey&) const = default;
-        };
-
-        // A texture's size and pixels as last uploaded.
-        struct Pixels
-        {
-            int Width = 0;
-            int Height = 0;
-            std::vector<byte> Data;
-        };
-
-        // C#'s (int Width, int Height) tuple.
-        struct Size
-        {
-            int Width = 0;
-            int Height = 0;
-
-            bool operator==(const Size&) const = default;
-        };
-
-        std::unordered_map<int, Pixels> _indexPixels;
-        std::unordered_map<int, std::vector<byte>> _palettePixels;
-        std::map<ColourKey, SDL_GPUTexture*> _colours;
-        // Colour textures given whole (HD textures) instead of expanded: premultiplied RGBA8,
-        // frames stacked downwards.
-        std::map<ColourKey, Pixels> _replaced;
-        // The canvas's images given whole (ReplaceImage): kept through palette changes.
-        std::set<ColourKey> _images;
-        // This frame's missing colour textures (reused).
-        std::set<ColourKey> _missing;
-        std::vector<ColourKey> _stale;
-        SDL_GPUSampler* _colourSampler = nullptr;
-        // Bound where a draw has no colour texture (flat colours, the canvas).
-        SDL_GPUTexture* _blankColours = nullptr;
-
-        // The trilinear, anisotropic sampler and the blank array.
-        void CreateColourSampler();
-
-        // Whether a material samples a colour texture (ModeOf Lit or Sprite).
-        static bool NeedsColours(const Render::Material& material);
-
-        // Keeps what ColourMips needs of an index texture or a palette (a copy: C# kept the
-        // caller's array, which C++ can't share without changing the API's ownership).
-        void KeepIndices(int texture, int width, int height, std::span<const byte> indices);
-
-        void KeepPalette(int palette, std::span<const byte> rgba);
-
-        // New pixels for a texture: its colour textures are written again, in place.
-        void Changed(int texture, int width, int height, std::span<const byte> pixels);
-
-        // Whether a colour texture still fits its index texture (the size it was made for).
-        bool SameSize(ColourKey key, SDL_GPUTexture* colours) const;
-
-        Size SizeOf(ColourKey key) const;
-
-        std::unordered_map<SDL_GPUTexture*, Size> _colourSizes;
-
-        // Frees the colour textures in _stale.
-        void ReleaseStale();
-
-        // Forgets the textures from first on (a scope released).
-        void ReleaseColoursFrom(int first);
-
-        static ColourKey KeyOf(const Render::Material& material);
-
-        // Whether the pixels to expand are known: the palette, and indices of whole frames.
-        bool CanExpand(ColourKey key) const;
-
-        // Makes the colour textures this frame's enhanced draws need and nobody prepared, in
-        // one copy pass.
-        void PrepareColours(SDL_GPUCommandBuffer* commands);
-
-        void FindMissing(const std::vector<DrawCommand>& commands);
-
-        // The colour textures of a copy pass: each key and its texture (null: a new one).
-        std::vector<std::pair<ColourKey, SDL_GPUTexture*>> _batch;
-        // A colour texture's frames and mips on the CPU, grown to the largest (reused).
-        std::vector<byte> _chain;
-
-        // Bytes of a colour texture: every frame's mip chain.
-        int ColourSize(ColourKey key) const;
-
-        // The _batch's colour textures (new ones made): each frame expanded and
-        // its mips, all through one upload buffer, uploaded in copy.
-        void UploadBatch(SDL_GPUCopyPass* copy);
-
-        // The batch's textures [first, last) expanded into
-        // _chain one after the other; several on every core (a bullet hole's one: no threads).
-        void ExpandChunk(int first, int last);
-
-        // A colour texture's frames through the palette, each with its mips.
-        void Expand(ColourKey key, std::span<byte> target) const;
-
-        // A given colour texture's frames, each with its mips.
-        void Copy(ColourKey key, const Pixels& replaced, std::span<byte> target) const;
-
-        // Uploads a colour texture's layers and mips from transfer at
-        // offset; returns the offset after them.
-        int UploadLayers(SDL_GPUCopyPass* copy, ColourKey key, SDL_GPUTexture* texture, SDL_GPUTransferBuffer* transfer, int offset);
-
-        SDL_GPUTexture* CreateColours(ColourKey key);
-
-        SDL_GPUTexture* CreateColours(int width, int height, int layers, int levels);
-
-        // A draw's colour texture, or the blank one.
-        SDL_GPUTexture* ColoursOf(const Render::Material& material) const;
-
-        void DisposeColours();
-#endif
     };
 }

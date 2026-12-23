@@ -370,22 +370,13 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.DebugTakesALevelOr
     CHECK(Str::StartsWith(Run("debug 1 2"), "Usage"));
 }
 
-// RetroEng's tools; the port's own renderer says it has none.
+// RetroEng's tools.
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GraphsAndViewsAreRetroEngs")
 {
     using Engine::Render::SceneView;
 
     CHECK(Str::StartsWith(Run("view sideways"), "Usage"));
     CHECK("view normal" == Run("view"));
-    if (!Engine::Render::Renderer::HasDebugTools)
-    {
-        CHECK(Str::StartsWith(Run("debug 2"), "Needs"));
-        CHECK(Str::StartsWith(Run("view flat"), "Needs"));
-        CHECK_FALSE(_game.Debug.has_value());
-        CHECK(SceneView::Normal == _game.ViewSet);
-        return;
-    }
-
     CHECK("debug graphs" == Run("debug 2"));
     CHECK("view flat wireframe" == Run("view Flat Wireframe"));
     CHECK((SceneView::Flat | SceneView::Wireframe) == _game.ViewSet);
@@ -512,8 +503,8 @@ TEST_CASE("ConsoleCommandsTests.StyleTakesAColourForAsciiOnly")
     CHECK(Str::StartsWith(registry.Run("style engraving green")[0], "Usage: "));
     CHECK(std::vector<std::string>{"style normal"} == registry.Run("style"));
     registry.Run("style ascii green");
-    CHECK((Renderer::HasDebugTools ? SceneStyle::Ascii : SceneStyle::Normal) == game.SceneStyleSet);
-    CHECK((Renderer::HasDebugTools ? GlyphColour::Green : GlyphColour::Source) == game.Glyphs);
+    CHECK(SceneStyle::Ascii == game.SceneStyleSet);
+    CHECK(GlyphColour::Green == game.Glyphs);
 }
 
 TEST_CASE("ConsoleCommandsTests.KeysRunConsoleLines")

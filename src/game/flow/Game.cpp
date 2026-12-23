@@ -163,7 +163,6 @@ namespace Mdk::Game::Flow
             _renderer->HiddenSize = *_options.HiddenSize;
         }
 
-        _renderer->HiddenFrames = _options.HiddenFrames;
 
         _audio = std::make_unique<Engine::Audio::AudioDevice>(_options.Level.Sound == SoundMode::Muted ? Engine::Audio::Output::Muted : Engine::Audio::Output::Speakers);
         if (_options.RecordAudio.has_value())

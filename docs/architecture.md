@@ -1,12 +1,12 @@
 # Architecture
 
-C++20 and SDL3 port of MDK (1997), following the Godot port
+C++20 port of MDK (1997) on RetroEng and SDL3, following the Godot port
 ([mdk-godot](https://github.com/nautilusbits/mdk-godot)), whose `docs/` hold the reverse-engineering
 notes (formats, engine, script opcodes). Overviews: [formats.md](formats.md),
 [original-engine.md](original-engine.md). Requires the original game data.
 
 2.0.0 rewrote the C# 1.x file by file: same classes, names and behaviour; `.cs` files became
-`.cpp`/`.h` pairs (partial classes: `Renderer.Stereo.cpp`, `Kurt.Ledge.cpp`), folders lower case.
+`.cpp`/`.h` pairs (partial classes: `Kurt.Ledge.cpp`), folders lower case.
 
 ## Layers
 
@@ -25,7 +25,7 @@ Each layer talks only to the one below it; each is a static library (`mdk_<layer
     │         hd_textures/: the enhanced look's upscaled textures (export, generator: a mod)
     │         mods/: mods/ (catalogue, images, models from glTF, the exports)
     │   └──────────────► src/formats  (parsers: DTI, MTO, MTI, SNI, FTI, BNI, models, PNG, glTF binary; the 1996 demo's)
- src/engine   render/ (Renderer: meshes, index textures, palettes, panorama; GPU backends, VSync)
+ src/engine   render/ (Renderer: meshes, index textures, palettes, panorama; over RetroEng)
     │         audio/ (AudioDevice: software mixer of voices, music and effects buses, streamed voices, master limiter)
     │         platform/ (Window and its icon, display modes, frame limiter, Input: game keys (rebindable), menu keys, raw keys, pointer, text, cursor;
     │                    gamepads, head tracking; TouchControls: on-screen stick and buttons of a touch screen;
@@ -36,27 +36,25 @@ Each layer talks only to the one below it; each is a static library (`mdk_<layer
  src/core     what C# had built in: Console, files and paths, FileStream, zip, SHA-256, Uri, processes,
     │         Parallel::For, Dictionary (.NET's order), Numerics, Math (banker's rounding, saturating
     │         casts), .NET's seeded Random, the embedded files
- SDL3         SDL_GPU (Direct3D 12 / Vulkan / Metal), events, audio stream
+ RetroEng     (its SDK, private) the renderer (Direct3D 12 / Vulkan / Metal), the window
+ └► SDL3      (inside the SDK) events, gamepads, audio stream
 ```
 
 - `src/formats` has no dependency but `src/core`: bytes in, data out.
-- `src/engine` hides SDL: the game sees meshes, materials, keys. It also drives the HD textures'
-  upscaler (`upscale/`: download, checksum, process).
+- `src/engine` hides RetroEng and SDL: the game sees meshes, materials, keys. It also drives
+  the HD textures' upscaler (`upscale/`: download, checksum, process).
 - `src/core` keeps the C# version's results bit for bit (rounding, float to int casts, the order
   a dictionary enumerates in, `System.Random`'s sequence): saves, scripts and tests stay the same.
   Compiled with `-fwrapv -ffp-contract=off -fno-strict-aliasing` (C#'s integer and float rules).
-- Shaders (`shaders/*.hlsl`) are compiled at build time and embedded with the icon
-  (`cmake/Embed.cmake` ─► a generated `Embedded.cpp`); the renderer creates its device for the backend asked
-  for (Options, Display; `--gpu`: `SDL_CreateGPUDeviceWithProperties` with its driver name and
-  shader format), else (failing, not on the OS, or Auto) with the first embedded format a GPU
-  driver takes.
+- Shaders (`shaders/retroeng/*.hlsl`: the sky, the mirrors, the far band) are compiled at build time
+  and embedded with the icon (`cmake/Embed.cmake` ─► a generated `Embedded.cpp`); the engine embeds
+  its own. The engine makes the device for the backend asked for (Options, Display; `--gpu`).
 - Display (`platform/Display.cpp`, `Window.Apply`): windowed at a size, fullscreen on the desktop,
   or exclusive (`SDL_SetWindowFullscreenMode` with the display's mode of that size at its highest
   refresh); applied on a change only, never to a hidden window (tests: always 1280 x 960).
-  The renderer draws at the render scale of the swapchain's size and blits (linear when scaled;
-  Auto, Android's default: about 1080p's pixels, 50-100 %, `Renderer.AutoPercent`);
-  VSync is the swapchain's present mode (VSYNC, IMMEDIATE, MAILBOX; falls back to one the window
-  supports); the frame limiter sleeps with `SDL_DelayPrecise`.
+  The engine draws at the render scale of the window's size (Auto, Android's default: about 1080p's
+  pixels, 50-100 %, `Renderer.AutoPercent`) and falls back to a present mode (VSync) the window
+  supports; the frame limiter sleeps with `SDL_DelayPrecise`.
 - `src/formats` finds the game: `MDK_DATA_DIR`, `mdk` in `mdk_paths.cfg` next to the program
   (`LocalPaths`, the Godot port's file), the folders above the program, GOG and Steam folders.
 - `src/formats` finds data files whatever their case (`CaseInsensitivePath`: the GOG installation
@@ -66,8 +64,8 @@ Each layer talks only to the one below it; each is a static library (`mdk_<layer
 
 ```
  main (SDL's on Android) ── Game.Run: input, scripts, physics, the sound mix ─► SDL audio stream, rendering
-   ├─ Parallel::For (a thread per core, joined before it returns): colour textures' expansion
-   │    (Renderer.Colours), arenas' light (LevelLight), mods' PNG decoding (ModImages), HdGenerator's images
+   ├─ Parallel::For (a thread per core, joined before it returns): arenas' light (LevelLight), mods' PNG
+   │    decoding (ModImages), HdGenerator's images
    ├─ HdJob: "Make HD textures" on a detached worker (progress polled by the page; cancellable)
    └─ SDL's own threads (the audio device pulls the mixed stream)
  Android: SetupActivity's worker (Java) finds and imports the game files through JNI
@@ -75,26 +73,22 @@ Each layer talks only to the one below it; each is a static library (`mdk_<layer
 
 ## Platforms
 
-One executable per platform, SDL3 3.5.0 built from `third_party/SDL` and linked in (Android: inside
-`libmain.so`), the shaders embedded. `-DMDK_STATIC_SDL=OFF` uses the prebuilt library in
-`third_party/sdl-bin` instead, copied next to it (`SDL3.dll`, `libSDL3.so.0`, `libSDL3.dylib`).
+One executable per platform, RetroEng and its SDL3 linked in (Android: inside `libmain.so`), the
+shaders embedded. Without the SDK (`MDK_RETROENG_SDK`) only `mdk_core`, `mdk_formats` and their
+tests build: that is what the public CI checks.
 
 ```
- shaders/*.hlsl ──dxc──────────► DXIL ───► Direct3D 12 (Windows)
-        │
-        └──────dxc -spirv──────► SPIR-V ─► Vulkan (Linux, Android; Windows with --gpu=vulkan)
-                                   │
-                                   └──spirv-cross──► MSL ─► Metal (macOS)
+ shaders/retroeng/*.hlsl ──dxc──────────► DXIL ───► Direct3D 12 (Windows)
+                 │
+                 └─────dxc -spirv──────► SPIR-V ─► Vulkan (Linux, Android; Windows with --gpu=vulkan)
+                                           │
+                                           └──spirv-cross──► MSL ─► Metal (macOS)
 ```
 
-- Bindings (SDL_GPU's rules, `shaders/bindings.hlsli`): HLSL registers in spaces 1-3 for DXIL;
-  SPIR-V combines each texture with its sampler at set 2, binding = register; spirv-cross keeps
-  the SPIR-V bindings as Metal indices (`--msl-decoration-binding`).
 - Embedded formats: Windows DXIL and SPIR-V, macOS MSL and SPIR-V, Linux and Android SPIR-V.
-- Toolchains (`cmake/toolchains/`, `./build.sh <platform>`, all cross-compiled from Linux): zig for
-  `linux-x64` and `linux-arm64` (glibc 2.34), llvm-mingw for `win-x64` (static libc++), clang with the MacOSX 15.5
-  SDK and ld64.lld for `osx-arm64` and `osx-x64` (macOS 13.3: `std::format`); Android's NDK through
-  Gradle (`android/`). Release builds are stripped.
+- Toolchains (`./build.sh <platform>`): the SDK's zig for `win-x64` and `linux-x64`, so that the game
+  and the engine share one C++ library; Android's NDK through Gradle (`android/`). Release builds are
+  stripped. `cmake/toolchains/` builds the layers that need no SDK.
 
 ### Android
 
@@ -102,10 +96,10 @@ One executable per platform, SDL3 3.5.0 built from `third_party/SDL` and linked 
 `android/app/src/main/java`), finds the game files on a worker thread through the game's own code
 (`Jni.cpp`: `MdkData`, `StorageChoice`, `TreePaths`, `HdGenerator`, `ModCatalog`; C++ exceptions
 rethrown into Java, `JavaBridge`), then starts `GameActivity.java`, SDL's activity
-(`third_party/SDL/android-project`). SDL calls `SDL_main` (`GameActivity.cpp`), which runs `Game`
+(in the SDK's jar). SDL calls `SDL_main` (`GameActivity.cpp`), which runs `Game`
 on SDL's thread. Options' "Import from folder" and the message why the game stopped show
 `SetupActivity` again while SDL's thread waits (`SetupActivity.cpp`). The output is copied to
-logcat (tag `MDK`, `Logcat.cpp`). SDL_GPU uses Vulkan with the SPIR-V shaders.
+logcat (tag `MDK`, `Logcat.cpp`). The engine uses Vulkan.
 
 `libmain.so`'s `JNI_OnLoad` is SDL's, linked in. The game's own part is bound by
 `NativeLibrary.load` (Java) after the library is loaded: from the setup screen, and from
@@ -168,27 +162,24 @@ logcat (tag `MDK`, `Logcat.cpp`). SDL_GPU uses Vulkan with the SPIR-V shaders.
  Arena triangles ──Layers (depth layers)───► batches per surface ──► Renderer
                                                                      │
  surface = index texture (R8) + palette (256x1) │ flat colour        ▼
-                                                                offscreen colour + depth
-                                                                     │ blit
-                                                                  swapchain
+                                                                  RetroEng
 ```
 
 - Palette index 0 is transparent.
 - Coplanar details (`level/Layers.cpp`): a triangle overlapping bigger ones of its plane is a layer
-  above them; layers and outlines are drawn pulled towards the eye (`DepthPull`), the same place on
+  above them; layers and outlines are drawn pulled towards the eye, the same place on
   screen, nearer in depth: no flicker, no cracks. The original draws back to front, without depth.
 - Two drawn arenas (`ArenaBand`, `DoorwayPlane`): what lies of the camera's arena before the doorway
   between them, Kurt and his board are in the front band, over everything, as in the original
   (0x41df35). The other arena and what lies past the doorway are in the back band, told apart by
   depth: walls there hide what is behind them. `LevelView` cuts the arena's meshes at the doorway
-  when first drawn. RetroEng draws the back band first, then forgets its depth (`mdk_far.hlsl`);
-  the port's own renderer gives each band half the depth range (`DepthBands`).
+  when first drawn. RetroEng draws the back band first, then forgets its depth (`mdk_far.hlsl`).
 - Vertex colours (white unless given) multiply the surface, Gouraud-blended: the stream's tube.
 - Glass (`GLASS1-4`) blends after the opaque surfaces; mirrors show the panorama where the sky
   behind them would be (shifted by MIRRLOW...MIRRHIGH).
-- Insets (`Renderer.Insets.cpp`): 3D views in canvas rectangles, under or over the canvas (sniper
+- Insets (`Renderer.BeginInset`): 3D views in canvas rectangles, under or over the canvas (sniper
   mode's round cameras and clip).
-- The sky is a screen-filling triangle drawn first, scrolled by yaw and pitch like the original's
+- The sky is a box around the eye (`mdk_sky.hlsl`), scrolled by yaw and pitch like the original's
   2D backdrop.
 - Anti-aliasing (`Renderer.AntiAliasing`, 2x or 4x MSAA): the scene is drawn into a multisampled
   target resolved into the frame; off, nothing changes.
@@ -213,42 +204,10 @@ light, exposure, shadows, glow, haze in the colour below the sky panorama) and t
   ones no sun, no shadow map, more light all around. The exposure evens the arena's mean light
   (faces by area, sun on 70% of them) to 1.15: the original's unlit textures, plus the roll-off.
 
-```
- sun's depth (Lit casters) ──► shadow map 2048² ─────────┐
- camera's depth (opaque) ───────────────────────────────┐ │
- scene: filtered sky, enhanced.hlsl (MSAA) ──► scene ───┼─┴─mips─► post.hlsl ─► frame ─► canvas, insets
-                                                        └ ambient occlusion    (occlusion × colour, glow)
-```
-
-- Colour textures (`Renderer.Colours.cpp`, `ColourMips`): surfaces and sprites sample each index
-  texture expanded through its palette to RGBA8 (premultiplied, index 0 clear), with box-filtered
-  mips and a 2D array layer per animated frame, trilinear and 16x anisotropic. Asked for as the
-  level's surfaces resolve (`Renderer.Prepare`) and made together before its first frame (55-75
-  MB a level, expanded on every core, through one upload buffer); rewritten in place when their
-  indices or palette change (bullet holes).
-- `palette_filtered.hlsli` (the canvas): bilinear by hand, each of the four texels through the
-  palette; index 0 transparent; animated textures keep to their frame.
-- `enhanced.hlsl`: flat normals from the world position's screen derivatives (the triangle's
-  plane, turned to the camera); light in linear colour: albedo × exposure × (hemisphere + sun ×
-  N·L × shadow + point lights), tone mapped (`Tonemap`: kept up to linear 0.6, then rolled off
-  towards white), then the haze (1 − e^(−density × distance)), dithered (`dither.hlsli`).
-  Point lights come in a second uniform buffer pushed once per frame; they fade as (1 − d²/r²)².
-  Sprites and explosions: filtered, unlit, edges cut at half cover.
-- Shadows (`SunShadow`): an orthographic view along the sunlight, centred on the camera and
-  snapped to whole texels; 2 × 2 compared texels, slope and normal offsets against acne.
-- `occlusion.hlsl`: Alchemy ambient occlusion from the camera's depth, fading in the haze, 12
-  samples turned in a 4 x 4 ordered pattern, into its own target (`screen.hlsli` shared).
-- `post.hlsl`: the occlusion blurred over 4 x 4 pixels of the same plane (no grain, no shade
-  across edges); glow from the scene's blurred mips, screen-blended; dithered.
-- Cost (`EffectQuality`, Android's Mobile; `--quality`): Mobile draws a 1024² shadow map and the
-  occlusion at half the frame's sides (texel centres snapped to pixels), blurred over 4 x 4 of
-  its texels. Measured (RTX 4050, level 3, HD textures, frame / GPU wait ms): 2880 x 1800 Full
-  11.4 / 5.1, Mobile 7.3 / 3.2; 1814 x 1134 (Auto's 63 %) Full 4.0 / 2.0, Mobile 3.3 / 1.4. At
-  2880 x 1800 the occlusion is half the GPU's time (its samples spread over more pixels), the
-  camera's depth pass 2.5 ms, post 1, the scene 1.5, shadows 0.5, mips 0.3.
-
-With RetroEng (`RetroRenderer.cpp`) the engine draws all this from the same `Lighting`,
-`PointLights` and colour textures; its passes are its own (docs of its SDK). What the port decides:
+RetroEng draws it (`RetroRenderer.cpp`) from the `Lighting`, the `PointLights` and the colour
+textures (index textures expanded through their palettes); its passes (shadows, ambient occlusion,
+glow, haze, tone curve) are described in its SDK. `EffectQuality` (`--quality`, Android's default:
+Mobile) sets their cost. What the port decides:
 
 ```
  queues: 0 back band ... glass ─► 499 far depth ─► 500 front band ... glass ─► canvas
@@ -395,7 +354,6 @@ The console (Grave, the key left of 1 by its scancode), the FPS line (F3) and th
  Renderer.DebugView (`view`) ──► RetroEng's ViewFlags
 ```
 
-- `debug 2` and `view` need RetroEng (`Renderer::HasDebugTools`); the port's own renderer answers so.
 
 - `TechInfo` formats the start's log lines (build, GPU and backend, look) and the display's
   (desktop mode, window, render target, swapchain and depth formats, MSAA, present mode), logged
@@ -531,7 +489,7 @@ None open. Answered (Ghidra): which objects Kurt walks into or stands on
     effects, the HUD; health and pickups go on to the level (`GameState.Carry`). Pickups are only
     tested under their chute, as the original (0x41275c, as fall.gd).
     Approximations: the radar's colours, the smoke trails.
-11. ✅ Enhanced look (`Renderer.Enhanced.cpp`, `shaders/enhanced.hlsl`, `post.hlsl`, `depth.hlsl`):
+11. ✅ Enhanced look (`level/EnhancedLook.cpp`, drawn by RetroEng):
     filtered textures, sky, sprites and 2D screens, each arena lit from its level's sky (sun with
     shadows outdoors, hemisphere light, exposure, tone curve), point lights (muzzle flashes,
     explosions, fires), ambient occlusion, glow, haze, dithering; mipmapped, anisotropic textures;

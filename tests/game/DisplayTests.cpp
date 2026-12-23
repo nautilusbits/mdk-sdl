@@ -157,13 +157,6 @@ TEST_CASE("DisplayTests.UnavailableBackendFallsBack")
     }
 }
 
-TEST_CASE("DisplayTests.BackendAttemptsEndWithAuto")
-{
-    CHECK(std::vector<GpuBackend>{GpuBackend::Vulkan, GpuBackend::Auto} == GpuBackends::Attempts(GpuBackend::Vulkan, Os::Windows));
-    CHECK(std::vector<GpuBackend>{GpuBackend::Auto} == GpuBackends::Attempts(GpuBackend::Auto, Os::Windows));
-    CHECK(std::vector<GpuBackend>{GpuBackend::Auto} == GpuBackends::Attempts(GpuBackend::Metal, Os::Linux));
-}
-
 TEST_CASE("DisplayTests.BackendParses")
 {
     struct Row
@@ -190,38 +183,7 @@ TEST_CASE("DisplayTests.BackendParses")
 TEST_CASE("DisplayTests.BackendNames")
 {
     CHECK_FALSE(GpuBackends::Parse("glide").has_value());
-    CHECK(std::optional<std::string>("direct3d12") == GpuBackends::Driver(GpuBackend::Direct3D12));
-    CHECK(std::optional<std::string>("vulkan") == GpuBackends::Driver(GpuBackend::Vulkan));
-    CHECK(std::optional<std::string>("metal") == GpuBackends::Driver(GpuBackend::Metal));
-    CHECK_FALSE(GpuBackends::Driver(GpuBackend::Auto).has_value());
-    CHECK(GpuBackend::Direct3D12 == GpuBackends::Of("direct3d12"));
     CHECK("Direct3D 12" == GpuBackends::Name(GpuBackend::Direct3D12));
-}
-
-TEST_CASE("DisplayTests.PresentModeFallsBack")
-{
-    struct Row
-    {
-        VSync Wanted;
-        std::vector<VSync> Supported;
-        VSync Used;
-    };
-
-    const Row rows[] = {
-        {VSync::On, {}, VSync::On},
-        {VSync::Off, {VSync::Off}, VSync::Off},
-        {VSync::Off, {VSync::Adaptive}, VSync::Adaptive},
-        {VSync::Off, {}, VSync::On},
-        {VSync::Adaptive, {VSync::Adaptive}, VSync::Adaptive},
-        {VSync::Adaptive, {VSync::Off}, VSync::On},
-    };
-
-    for (const auto& row : rows)
-    {
-        CAPTURE(static_cast<int>(row.Wanted));
-        const auto& supported = row.Supported;
-        CHECK(row.Used == PresentModes::Choose(row.Wanted, [&](VSync mode) { return mode == VSync::On || Contains(supported, mode); }));
-    }
 }
 
 TEST_CASE("DisplayTests.FrameLimiterWaitsTheRest")
@@ -295,29 +257,6 @@ TEST_CASE("DisplayTests.AutoRenderScaleAimsAt1080p")
 
         // A tablet's 5.2 MP drawn as about 2.1 MP; never above the window's, never below half.
         CHECK(row.Percent == Renderer::AutoPercent(row.Width, row.Height));
-    }
-}
-
-TEST_CASE("DisplayTests.MobileOcclusionHasHalfTheSides")
-{
-    struct Row
-    {
-        uint Side, Step, Occlusion;
-    };
-
-    const Row rows[] = {
-        {1800u, 1u, 1800u},
-        {1800u, 2u, 900u},
-        {1801u, 2u, 901u},
-    };
-
-    for (const auto& row : rows)
-    {
-        CAPTURE(row.Side);
-        CAPTURE(row.Step);
-
-        // Whole texels: the last one partly off an odd frame.
-        CHECK(row.Occlusion == Renderer::OcclusionSide(row.Side, row.Step));
     }
 }
 

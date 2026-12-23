@@ -277,7 +277,6 @@ namespace Mdk::Game::Flow
             gameOptions.HiddenSize = hiddenSize;
         }
 
-        gameOptions.HiddenFrames = has("swapchain") ? Engine::Render::HiddenFrames::Swapchain : Engine::Render::HiddenFrames::Offscreen;
         if (auto perf = get("perf"))
         {
             gameOptions.Perf = !perf->empty() ? Str::ParseFloat(*perf) : DefaultWarmup;

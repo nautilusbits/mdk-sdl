@@ -241,11 +241,6 @@ namespace Mdk::Game::DevTools
             return Usage(StyleUsage);
         }
 
-        if (!Renderer::HasDebugTools)
-        {
-            return NeedsRetroEng;
-        }
-
         target.SetStyle(static_cast<SceneStyle>(*style), static_cast<GlyphColour>(*colour));
         return std::format("style {}", Str::ToLower(Str::Join(" ", args)));
     }

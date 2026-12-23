@@ -1,4 +1,4 @@
-# MDK in C++ and SDL3
+# MDK in C++
 
 ![Version: 2.0.0](https://img.shields.io/badge/version-2.0.0-brightgreen)
 [![Release](https://img.shields.io/github/v/release/nautilusbits/mdk-sdl?include_prereleases)](https://github.com/nautilusbits/mdk-sdl/releases)
@@ -8,7 +8,7 @@
 ![Level 3 in the enhanced look with the HD textures mod](docs/media/gameplay.gif)
 
 A port of [MDK](https://en.wikipedia.org/wiki/MDK_(video_game)) (Shiny Entertainment, 1997) to
-C++20 on [SDL3](https://libsdl.org/). It's the successor of the Godot port
+C++20, drawn by RetroEng on [SDL3](https://libsdl.org/). It's the successor of the Godot port
 [mdk-godot](https://github.com/nautilusbits/mdk-godot) and reuses its reverse engineering of the
 original game's data files and executable (`MDKD3D.EXE`). Instead of Godot's renderer and physics
 it renders and collides like the original: Kurt moves through the arenas' BSP trees with the
@@ -139,7 +139,7 @@ How it's built: [docs/architecture.md](docs/architecture.md). How the original w
 
 ## Running
 
-One executable per platform, `mdk-sdl.exe` (Windows) or `mdk-sdl`, with SDL3 linked in:
+One executable per platform, `mdk-sdl.exe` (Windows) or `mdk-sdl`, with the engine and SDL3 linked in:
 
 | Platform | Needs |
 | --- | --- |
@@ -428,58 +428,56 @@ the game files and the saves, not a folder played in place; the first start asks
 
 ## Building
 
-CMake 3.22+ (3.24+ for SDL on Apple) and Ninja, a C++20 compiler, and the shader tools: `dxc`
-(DXIL, SPIR-V) and `spirv-cross` (MSL), CMake's `DXC` and `SPIRV_CROSS`. Every desktop platform
-is cross-compiled from Linux by `./build.sh`, its toolchain in `cmake/toolchains/`:
+The game is drawn by RetroEng, a private engine: **the game builds only with its SDK**
+(`MDK_RETROENG_SDK`, unpacked; SDL3 is inside). Without it `./build.sh` builds the core and formats
+layers and their tests.
+
+CMake 3.22+ and Ninja, a C++20 compiler (`RETROENG_ZIG`: the zig the SDK's toolchain uses), and the
+shader tools: `dxc` (DXIL, SPIR-V) and, for macOS, `spirv-cross` (MSL), CMake's `DXC` and
+`SPIRV_CROSS`:
 
 | Platform | Compiler | GPU API | Shaders |
 | --- | --- | --- | --- |
-| `linux-x64` | zig (glibc 2.34 baseline, bundled libc++) | Vulkan | SPIR-V |
-| `linux-arm64` | zig, with `ZIG_TARGET=aarch64-linux-gnu.2.34` | Vulkan | SPIR-V |
-| `win-x64` | llvm-mingw (static libc++) | Direct3D 12, Vulkan | DXIL, SPIR-V |
-| `osx-arm64`, `osx-x64` | clang against the MacOSX 15.5 SDK, ld64.lld (target 13.3) | Metal | MSL, SPIR-V |
+| `win-x64` | the SDK's zig toolchain | Direct3D 12, Vulkan | DXIL, SPIR-V |
+| `linux-x64` | the SDK's zig toolchain (glibc 2.28 baseline) | Vulkan | SPIR-V |
+| `osx-arm64`, `osx-x64` | Apple's clang (`MDK_NATIVE=1`), untested | Metal | MSL, SPIR-V |
 
-The tools' folders are set in `build.sh` and the toolchain files (`/work/.toolchain`; `MINGW`,
-`MDK_SYSROOT`, `ZIG` override some).
+The tools' folders are set in `build.sh`; `CMAKE`, `NINJA` and `MDK_CMAKE_ARGS` (`-DDXC=...`)
+override them. Without the SDK the toolchains in `cmake/toolchains/` are used (`MINGW`, `ZIG`).
 
 ```
+export MDK_RETROENG_SDK=<unpacked SDK of the platform>
 ./build.sh linux-x64 [targets...]    # output in build/<platform>
 build/linux-x64/mdk-sdl --level=3
-tools/publish.sh [platforms...]       # release archives into build/publish/
+tools/publish.sh linux-x64            # its release archive into build/publish/
 ```
 
 Targets: `mdk` (the game, `mdk-sdl`), the layers `mdk_core`, `mdk_formats`, `mdk_engine`,
 `mdk_game`, and the tests `mdk_core_tests`, `mdk_formats_tests`, `mdk_game_tests`.
 `BUILD_TYPE=Debug` and `MDK_BUILD_DIR` change the configuration and the folder. Release builds
-are stripped. `tools/publish.sh` makes `mdk-linux-x64.tar.gz`, `mdk-win-x64.zip`,
-`mdk-osx-arm64.zip`, `mdk-osx-x64.zip` (the program, and `icon.png` beside it on Linux and macOS)
-and copies the newest APK built in `android/` as `mdk-android.apk`.
+are stripped. `tools/publish.sh` packs the program, RetroEng's licence and notices, and `icon.png`
+beside it on Linux and macOS, and copies the newest APK built in `android/` as `mdk-android.apk`.
 
-SDL 3.5.0 is built from `third_party/SDL` and linked statically. On Linux it still loads X11,
-Wayland and the audio libraries at run time; at build time it needs their headers
-(`MDK_SYSROOT`: extracted Ubuntu packages, or `/` with them installed).
-`-DMDK_STATIC_SDL=OFF` uses the prebuilt shared library in `third_party/sdl-bin` instead, copied
-next to the program (`SDL3.dll`, `libSDL3.so.0`, `libSDL3.dylib`). The shaders
-(`shaders/*.hlsl`) and the icon (`assets/icon.png`) are embedded in the program;
+The shaders (`shaders/retroeng/*.hlsl`) and the icon (`assets/icon.png`) are embedded in the program;
 `assets/icon.ico` is the Windows executable's (`src/app/mdk.rc`).
 
 ### Android APK
 
 The Gradle project in `android/` (AGP 8.13, JDK 17, Android SDK platform 36, NDK 27.0.12077973,
-CMake 3.22.1) builds the root `CMakeLists.txt` into `libmain.so` (the game and SDL) for arm64-v8a
-and x86_64, with SDL's Java activity from `third_party/SDL/android-project`:
+CMake 3.22.1) builds the root `CMakeLists.txt` into `libmain.so` (the game, RetroEng and
+SDL) for one ABI, that of the SDK, with SDL's Java activity from the SDK's jar:
 
 ```
 cd android
-./gradlew assembleStandardRelease    # app/build/outputs/apk/standard/release/
+./gradlew assembleStandardRelease -PretroengSdk=<unpacked android-arm64 SDK>
+                                     # app/build/outputs/apk/standard/release/
 ```
 
 The release APK is signed when `ANDROID_KEYSTORE_FILE` (the keystore's path),
 `ANDROID_KEYSTORE_PASS` and `ANDROID_KEY_ALIAS` (default `mdk`) are set, unsigned otherwise;
 `assembleStandardDebug` gives one signed with the debug key. `-PstoreBuild=true`: the store build
-(the `store` flavour, no All files access). `-PsharedSdl=true`: the prebuilt `libSDL3.so`.
-`-PretroengSdk=<folder>`: RetroEng draws, from its unpacked android-arm64 SDK (one ABI; `-Pabi=x86_64`
-with an SDK for the emulator). `-PcmakeVersion=`: another CMake of the Android SDK.
+(the `store` flavour, no All files access). `-Pabi=x86_64` with that ABI's SDK: for the
+emulator. `-PcmakeVersion=`: another CMake of the Android SDK.
 
 ## Tests
 
@@ -522,8 +520,8 @@ Each layer uses only the one below it ([docs/architecture.md](docs/architecture.
 - `src/core`: the standard library's gaps: text, files, zip, SHA-256, threads, and the C# 1.x's
   semantics the game relies on (rounding, saturating casts, `Random`, dictionary order).
 - `src/formats`: MDK's file formats (`scripts/`: the script decoder and opcode table).
-- `src/engine`: SDL3 behind a small API: `render/` (SDL_GPU; stereo in `Renderer.Stereo.cpp` and
-  `shaders/stereo.hlsl`), `audio/`, `platform/` (window, input, touch, HTTP), `diagnostics/`,
+- `src/engine`: RetroEng and SDL3 behind a small API: `render/` (`RetroRenderer.cpp`), `audio/`,
+  `platform/` (window, input, touch, HTTP), `diagnostics/`,
   `upscale/` (Real-ESRGAN).
 - `src/game`: the game: levels, collisions, Kurt, the camera, the sound mixer's laws, scripts,
   the game's flow (`flow/`: screens, settings, saves, the command line), its menus (`menu/`), the
@@ -531,12 +529,12 @@ Each layer uses only the one below it ([docs/architecture.md](docs/architecture.
 - `src/app`: the desktop program (`Program.cpp`, the Windows resources).
 - `src/android`: the Android head (`libmain.so`: SDL_main, the JNI bridge); `android/`: its Gradle
   project and Java (setup activity, SDL's activity, the game files' import, its dialogs).
-- `shaders/`: HLSL shaders, compiled to DXIL, SPIR-V and MSL at build time (`bindings.hlsli`:
-  SDL_GPU's bindings).
+- `shaders/retroeng/`: the game's own HLSL shaders (sky, mirrors, the far band), compiled to DXIL,
+  SPIR-V and MSL at build time; the rest are the engine's.
 - `tests/`: unit tests (`core/`, `formats/`, `game/`, `shared/`) and the integration scripts.
 - `tools/`: the publish script, test helpers.
 - `cmake/`: toolchains, compiler wrappers, the embedding script.
-- `third_party/`: SDL 3.5.0 (zlib licence), doctest, libdeflate, miniz, nlohmann/json.
+- `third_party/`: doctest, libdeflate, miniz, nlohmann/json.
 - `docs/`: the architecture and roadmap, the formats, the original engine, modding. More about
   MDK itself (formats, engine, scripts, BSP) is in the
   [Godot port's docs](https://github.com/nautilusbits/mdk-godot/tree/main/docs).

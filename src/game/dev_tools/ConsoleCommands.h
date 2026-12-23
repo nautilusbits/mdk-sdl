@@ -27,8 +27,6 @@ namespace Mdk::Game::DevTools
         static constexpr int Coordinates = 3;
         static constexpr float MaxTimeScale = 10.f;
         static constexpr const char* NotInLevel = "Not in a level";
-        // Debug tools the port's own renderer lacks.
-        static constexpr const char* NeedsRetroEng = "Needs a build with RetroEng";
         // God mode, noclip and onehit switched outside a level.
         static constexpr const char* NextLevel = " from the next level";
         // "give all": every item (as many as the slots hold), every sniper round, health.

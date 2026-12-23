@@ -3,16 +3,9 @@
 #include "core/DotNet.h"
 
 #include <algorithm>
-#include <array>
 
 namespace Mdk::Engine::Render
 {
-    namespace
-    {
-        // Enum.GetValues<GpuBackend>().
-        constexpr std::array AllBackends{GpuBackend::Auto, GpuBackend::Direct3D12, GpuBackend::Vulkan, GpuBackend::Metal};
-    }
-
     std::vector<GpuBackend> GpuBackends::On(Platform::Os os)
     {
         switch (os)
@@ -32,45 +25,6 @@ namespace Mdk::Engine::Render
     {
         const auto backends = On(os);
         return std::find(backends.begin(), backends.end(), wanted) != backends.end() ? wanted : backends[0];
-    }
-
-    std::vector<GpuBackend> GpuBackends::Attempts(GpuBackend wanted, Platform::Os os)
-    {
-        const auto backend = Resolve(wanted, os);
-        if (backend != GpuBackend::Auto)
-        {
-            return {backend, GpuBackend::Auto};
-        }
-
-        return {GpuBackend::Auto};
-    }
-
-    std::optional<std::string> GpuBackends::Driver(GpuBackend backend)
-    {
-        switch (backend)
-        {
-        case GpuBackend::Direct3D12:
-            return "direct3d12";
-        case GpuBackend::Vulkan:
-            return "vulkan";
-        case GpuBackend::Metal:
-            return "metal";
-        default:
-            return std::nullopt;
-        }
-    }
-
-    GpuBackend GpuBackends::Of(const std::string& driver)
-    {
-        for (const auto backend : AllBackends)
-        {
-            if (Driver(backend) == driver)
-            {
-                return backend;
-            }
-        }
-
-        return GpuBackend::Auto;
     }
 
     std::optional<GpuBackend> GpuBackends::Parse(const std::string& text)
@@ -113,32 +67,6 @@ namespace Mdk::Engine::Render
         default:
             return "Auto";
         }
-    }
-
-    std::vector<VSync> PresentModes::Order(VSync wanted)
-    {
-        switch (wanted)
-        {
-        case VSync::Off:
-            return {VSync::Off, VSync::Adaptive, VSync::On};
-        case VSync::Adaptive:
-            return {VSync::Adaptive, VSync::On};
-        default:
-            return {VSync::On};
-        }
-    }
-
-    VSync PresentModes::Choose(VSync wanted, const std::function<bool(VSync)>& supported)
-    {
-        for (const auto mode : Order(wanted))
-        {
-            if (supported(mode))
-            {
-                return mode;
-            }
-        }
-
-        return VSync::On;
     }
 
     std::string PresentModes::Name(VSync mode)
