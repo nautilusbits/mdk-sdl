@@ -402,3 +402,45 @@ DATA_TEST_CASE("KurtTests.FlashesFadeWhileFrozen")
     CHECK(kurt->HurtFlash == 0.f);
     CHECK_NEAR(WhiteMax - FlashFadePerTick * KurtPlayer::Ticks, kurt->WhiteFlash, FlashFadePerTick);
 }
+
+// Issue #50: K_STILL is a loop of Kurt breathing, K_IDLE a rare one between (damp_control
+// 0x466368); he played it once and froze on its last frame.
+DATA_TEST_CASE("KurtTests.StandingKurtBreathesAndNowAndThenIdles")
+{
+    auto kurt = Standing();
+    int rounds = 0;
+    int idles = 0;
+    float frame = kurt->AnimationFrame;
+    for (float t = 0.f; t < 60.f; t += Step)
+    {
+        auto was = kurt->Current;
+        Tick(*kurt);
+        CHECK(kurt->AnimationFrame < Frames);
+        rounds += kurt->AnimationFrame < frame ? 1 : 0;
+        idles += kurt->Current == State::Idle && was == State::Still ? 1 : 0;
+        frame = kurt->AnimationFrame;
+    }
+
+    // A round takes 5 frames, 1/6 s; 5 of 100 are K_IDLE.
+    CHECK(rounds > 300);
+    CHECK(idles > 0);
+    CHECK(idles < 40);
+}
+
+// Issue #49: knocked down, held jump slows his fall as in the original (damp_vertical 0x4694bc),
+// but the chute isn't drawn, so it doesn't sound either: CHUTEOUT belongs to K_CHUTE (0x4646a4).
+DATA_TEST_CASE("KurtTests.KnockedDownKurtOpensNoChuteAloud")
+{
+    auto rig = Make(std::make_shared<ArenaSpace>(), Mixer(Silence()), Vector3(0.f, 0.f, 1000.f));
+    rig->KnockDown(Vector2::Zero());
+    rig->VerticalSpeed = -20.f;
+    Input jump;
+    jump.Hold(Key::Jump, Input::State::Down);
+    rig->Update(jump, Step);
+    CHECK(rig->Current == State::Knocked);
+    CHECK_FALSE(rig.Mixer->IsPlaying("CHUTEOUT"));
+
+    // Up again, he hangs under it.
+    Run(*rig, jump, 1.f);
+    CHECK(rig->Current == State::Chute);
+}

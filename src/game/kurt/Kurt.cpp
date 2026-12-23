@@ -327,7 +327,6 @@ namespace Mdk::Game::Kurt
         if (!ChuteOpen && jumpHeld && !_blown && (VerticalSpeed < FallStartSpeed || _pastJumpTop))
         {
             ChuteOpen = true;
-            _mixer.Play("CHUTEOUT");
         }
         else if (ChuteOpen && (_blown || (!jumpHeld && !InUpdraft)))
         {
@@ -546,6 +545,11 @@ namespace Mdk::Game::Kurt
         {
             if (ChuteOpen)
             {
+                if (Current != State::Chute)
+                {
+                    _mixer.Play("CHUTEOUT");
+                }
+
                 SetState(State::Chute);
             }
             else if (Current == State::Chute)
@@ -589,16 +593,16 @@ namespace Mdk::Game::Kurt
         {
             SetState(State::Shot);
         }
-        else if (Current == State::Idle && !done)
-        {
-        }
-        else if (Current == State::Still && StateTime > IdleDelay)
-        {
-            SetState(State::Idle);
-        }
-        else if (Current != State::Still)
+        else if (Current != State::Still && Current != State::Idle)
         {
             SetState(State::Still);
+        }
+        else if (AnimationFrame + Ticks * delta >= _frameCount(Current))
+        {
+            // K_STILL is over: again, or now and then K_IDLE (damp_control 0x466368).
+            StateTime = 0.f;
+            SetState(_idles.Next(100) < IdlePercent ? State::Idle : State::Still);
+            return;
         }
 
         Animate(delta);

@@ -26,12 +26,7 @@ namespace Mdk::Game::Kurt
         }
 
         VerticalSpeed = vz;
-        if (!ChuteOpen)
-        {
-            ChuteOpen = true;
-            _mixer.Play("CHUTEOUT");
-        }
-
+        ChuteOpen = true;
         if (!InUpdraft)
         {
             InUpdraft = true;

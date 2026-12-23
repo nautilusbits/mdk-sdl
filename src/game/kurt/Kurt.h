@@ -422,7 +422,9 @@ namespace Mdk::Game::Kurt
         static constexpr int CrashHoldTick = 8;
         // Kurt dies this far below his arena's lowest point.
         static constexpr float FallOutDepth = -50.f;
-        static constexpr float IdleDelay = 6.f;
+        // How often K_IDLE follows a round of K_STILL (0x466368).
+        static constexpr int IdlePercent = 5;
+        static constexpr int IdleSeed = 1;
         static constexpr float MovingSpeed = 1.f;
         // The turning animation covers 45° of rotation.
         static constexpr float TurnFrameDegrees = 45.f;
@@ -620,6 +622,8 @@ namespace Mdk::Game::Kurt
         int _muzzleTick = -1;
         int _muzzleFrame = 0;
         Mdk::Random _random;
+        // Seeded: the same frames in every test run.
+        Mdk::Random _idles{IdleSeed};
         // Keys held at the previous step, for presses.
         std::unordered_set<Engine::Platform::Key> _held;
 

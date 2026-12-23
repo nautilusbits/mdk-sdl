@@ -41,12 +41,22 @@ queue() {
 	[ $((COUNT % JOBS)) = 0 ] && wait
 }
 
+# Kurt breathes, the reference's stands on K_STILL's last frame: a moment he is on it too, by
+# when he landed (level 3: a long landing).
+breath() {
+	case $1 in
+	3) echo 2.3 ;;
+	5 | 6) echo 2.06 ;;
+	*) echo 2.03 ;;
+	esac
+}
+
 # Each level's start, and places of features the engine lacks: mirrors, glass, a kept background,
 # two arenas at a doorway.
 for LEVEL in 3 4 5 6 7 8; do
-	queue "level$LEVEL" --level=$LEVEL --wait=2
+	queue "level$LEVEL" --level=$LEVEL --wait=$(breath $LEVEL)
 done
-queue corridor --level=3 --at=-19,654,108 --wait=2
+queue corridor --level=3 --at=-19,654,108 --wait=2.09
 queue keep --level=3 --delay=0.5 --teleport=HMO_3,-49,1420,-965 --wait=2
 # Glass drawn after mirrors; mirrors lying on black walls.
 queue glass --level=3 --delay=0.3 --teleport=HMO_9,-139,2892,-289.5 --wait=0.5
