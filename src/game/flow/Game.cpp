@@ -24,7 +24,9 @@
 #include "game/dev_tools/ConsoleView.h"
 #include "game/dev_tools/DevSession.h"
 #include "game/dev_tools/DevUi.h"
+#include "game/dev_tools/EngineCommands.h"
 #include "game/dev_tools/GameCommands.h"
+#include "game/dev_tools/KeyCommands.h"
 #include "game/dev_tools/PerfLog.h"
 #include "game/fall/FallScreen.h"
 #include "game/flow/LevelFlow.h"
@@ -226,11 +228,14 @@ namespace Mdk::Game::Flow
                 auto viewer = std::dynamic_pointer_cast<Viewer>(_screen);
                 return viewer != nullptr ? viewer->Commands() : nullptr;
             });
+        _ui->Dev->Fps = settings.ShowFps ? DevTools::Switch::On : DevTools::Switch::Off;
         auto registry = std::make_shared<DevTools::CommandRegistry>();
         DevTools::ConsoleCommands::Register(*registry, *_commands);
+        DevTools::EngineCommands::Register(*registry, *_commands);
+        DevTools::KeyCommands::Register(*registry, *_commands);
         _dev = std::make_shared<DevTools::DevUi>(
             std::make_shared<DevTools::DevConsole>(registry, _ui->Dev->History, _ui->Dev->Log, [](const std::string& line) { Console::WriteLine(line); }),
-            [this]() { _ui->Dev->ToggleFps(); });
+            [this]() { _commands->SetFps(std::nullopt); });
         auto small = Menu::Fonts(*_renderer, *_ui->Fti, nullptr, _ui->CanvasMods()).Small;
         _devView = std::make_shared<DevTools::DevUiView>(*_renderer, small);
         auto devView = _devView;
@@ -298,7 +303,11 @@ namespace Mdk::Game::Flow
             // The open console has the keys: the screen runs on without them.
             OpenAskedConsole();
             TouchConsole();
-            _dev->Update(_input, elapsed);
+            if (_dev->Update(_input, elapsed) == DevTools::ConsoleState::Closed)
+            {
+                RunBoundKey();
+            }
+
             UpdateTyping();
             auto viewer = dynamic_cast<Viewer*>(_screen.get());
             if (viewer == nullptr || viewer->ConsoleReady())
@@ -307,6 +316,11 @@ namespace Mdk::Game::Flow
             }
 
             auto shot = test && !_levelShot && time >= _options.Wait ? _options.Screenshot : std::nullopt;
+
+            if (!shot.has_value())
+            {
+                shot = AskedShot();
+            }
 
             // --frames of a screen before the level (the fall): the level's own are the viewer's.
             auto frames = _options.Start != Start::Level && time >= _options.Wait ? _options.Level.Frames : std::nullopt;
@@ -333,9 +347,14 @@ namespace Mdk::Game::Flow
                 _perf->Frame(time, _ui->Dev->Profiler, _renderer->Stats());
             }
 
-            if (shot.has_value())
+            // The viewer names a level's own.
+            if (shot.has_value() && (test || dynamic_cast<Viewer*>(_screen.get()) == nullptr))
             {
                 Console::WriteLine(std::format("Saved {}", *shot));
+            }
+
+            if (shot.has_value() && test)
+            {
                 break;
             }
 
@@ -719,6 +738,40 @@ namespace Mdk::Game::Flow
         {
             _dev->Console().Toggle();
         }
+    }
+
+    void Game::RunBoundKey()
+    {
+        // Elsewhere the keys type names, rebind controls and drive the menus.
+        const auto& lines = _ui->Settings().KeyLines;
+        auto viewer = dynamic_cast<Viewer*>(_screen.get());
+        if (lines.empty() || viewer == nullptr || viewer->Paused())
+        {
+            return;
+        }
+
+        auto found = lines.find(_input.LastControl());
+        if (found != lines.end())
+        {
+            _dev->Console().RunBound(std::string(found->second));
+        }
+    }
+
+    std::optional<std::string> Game::AskedShot()
+    {
+        if (!_commands->Shot().has_value())
+        {
+            return std::nullopt;
+        }
+
+        // The console slides away first: the picture is the game's.
+        auto& console = _dev->Console();
+        if (console.State() == DevTools::ConsoleState::Open)
+        {
+            console.Toggle();
+        }
+
+        return console.Slide() > 0.f ? std::nullopt : _commands->TakeShot();
     }
 
     void Game::UpdateTyping()

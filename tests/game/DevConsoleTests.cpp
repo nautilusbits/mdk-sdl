@@ -105,6 +105,27 @@ TEST_CASE("DevConsoleTests.CompletionFindsCommandNames")
     CHECK("give al" == std::get<0>(registry.Complete("give al")));
 }
 
+TEST_CASE("DevConsoleTests.QuotesHoldSeparators")
+{
+    auto commands = CommandText::Parse("bind f5 \"god; pos\"; echo \"a  b\"");
+    CHECK(2 == static_cast<int>(commands.size()));
+    CHECK(Strings{"bind", "f5", "god; pos"} == commands[0]);
+    CHECK(Strings{"echo", "a  b"} == commands[1]);
+}
+
+TEST_CASE("DevConsoleTests.CompletionFindsArguments")
+{
+    CommandRegistry registry;
+    registry.Add({"vsync", "vsync", [](const Strings&) { return ""; }, std::nullopt, "",
+        [](size_t index) { return index == 0 ? Strings{"on", "off", "adaptive"} : Strings{}; }});
+
+    CHECK("vsync adaptive " == std::get<0>(registry.Complete("vsync a")));
+    CHECK("god;vsync adaptive " == std::get<0>(registry.Complete("god;vsync a")));
+    CHECK(Strings{"off", "on"} == std::get<1>(registry.Complete("vsync o")));
+    CHECK("vsync on o" == std::get<0>(registry.Complete("vsync on o")));
+    CHECK("god;vsync " == std::get<0>(registry.Complete("god;vs")));
+}
+
 TEST_CASE("DevConsoleTests.HistoryWalksBackAndForth")
 {
     CommandHistory history;
@@ -149,7 +170,7 @@ TEST_CASE("DevConsoleTests.ConsoleClearsTheLogAndListsCommands")
     auto console = NewConsole(log);
     console->Run("help");
     auto lines = log.Lines();
-    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) { return Str::StartsWith(l, "health"); }));
+    CHECK(std::any_of(lines.begin(), lines.end(), [](const std::string& l) { return Str::Contains(l, "health"); }));
 
     console->Run("clear");
     CHECK(log.Lines().empty());

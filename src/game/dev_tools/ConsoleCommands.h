@@ -68,6 +68,12 @@ namespace Mdk::Game::DevTools
 
         static std::string TimeScale(ICommandTarget& target, const Args& args);
 
+        // "give"'s words.
+        static std::vector<std::string> PickupWords();
+
+        // "fps": the other one; "fps on".
+        static std::string Fps(ICommandTarget& target, const Args& args);
+
         // "debug", "debug 0|1|2" (also off, text, graphs); alone: off, or the last one shown.
         static std::string Debug(ICommandTarget& target, const Args& args);
 

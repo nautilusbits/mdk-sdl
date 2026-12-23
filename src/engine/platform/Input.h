@@ -142,6 +142,13 @@ namespace Mdk::Engine::Platform
         // its other bindings. Returns false for an unknown name.
         bool Bind(Key key, const std::string& control);
 
+        // The name LastControl gives a key or mouse button typed in any case ("f9" ──► "F9");
+        // null for none.
+        static std::optional<std::string> ControlName(const std::string& typed);
+
+        // The game action of a key or mouse button (its name, as LastControl gives it); null for none.
+        std::optional<Key> ActionOf(const std::string& control) const;
+
         // Back to the default bindings.
         void ResetBindings();
 

@@ -1,11 +1,18 @@
 #include "game/dev_tools/GameCommands.h"
 
 #include <array>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <system_error>
 
 #include "core/DotNet.h"
+#include "core/EnumNames.h"
 #include "formats/BetaDemo.h"
 #include "game/dev_tools/DevSession.h"
+#include "game/dev_tools/OverlayText.h"
+#include "game/dev_tools/TechInfo.h"
+#include "game/flow/EnumNames.h"
 #include "game/flow/GameState.h"
 #include "game/flow/SaveGames.h"
 #include "game/flow/Settings.h"
@@ -148,14 +155,92 @@ namespace Mdk::Game::DevTools
         _ui.ApplySettings();
     }
 
-    Switch GameCommands::ToggleFps()
+    Flow::Settings& GameCommands::Settings()
     {
-        return _ui.Dev->ToggleFps();
+        return _ui.Settings();
+    }
+
+    void GameCommands::ApplySettings()
+    {
+        _ui.ApplySettings();
+    }
+
+    Engine::Render::EffectQuality GameCommands::Quality()
+    {
+        return _ui.Renderer().Quality();
+    }
+
+    void GameCommands::SetQuality(Engine::Render::EffectQuality quality)
+    {
+        _ui.Renderer().SetQuality(quality);
+    }
+
+    Engine::Render::SceneStyle GameCommands::Style()
+    {
+        return _ui.Renderer().Style;
+    }
+
+    std::optional<std::string> GameCommands::Screenshot(const std::string& path)
+    {
+        // Tried before the frame: a failed write there would end the game. A file there stays as it is.
+        // A bare name goes to the user's folder, writable on phones too.
+        auto of = [](const std::string& text) { return std::filesystem::path(reinterpret_cast<const char8_t*>(text.c_str())); };
+        auto full = std::filesystem::absolute(of(_ui.UserFolder()) / of(path));
+        std::error_code ignored;
+        auto isNew = !std::filesystem::exists(full, ignored);
+        if (!std::ofstream(full, std::ios::binary | std::ios::app))
+        {
+            return std::nullopt;
+        }
+
+        if (isNew)
+        {
+            std::filesystem::remove(full, ignored);
+        }
+
+        auto name = full.u8string();
+        _shot = std::string(name.begin(), name.end());
+        return _shot;
+    }
+
+    std::string GameCommands::ActionOf(const std::string& control)
+    {
+        auto key = _ui.Input().ActionOf(control);
+        return key ? std::string(EnumNames::Name(*key, Flow::Names::Key)) : "";
+    }
+
+    void GameCommands::SetStyle(Engine::Render::SceneStyle style, Engine::Render::GlyphColour colour)
+    {
+        _ui.Renderer().Style = style;
+        _ui.Renderer().Glyphs = colour;
+    }
+
+    std::string GameCommands::Stats()
+    {
+        return OverlayText::Stats(_ui.Dev->Profiler.LastSecond(), _ui.Renderer().Stats(), MemorySample::Now());
+    }
+
+    std::string GameCommands::Version()
+    {
+        return std::format("{}\n{}", TechInfo::Build(BuildInfo::Current()), TechInfo::Gpu(_ui.Renderer().Gpu()));
+    }
+
+    Switch GameCommands::SetFps(std::optional<Switch> value)
+    {
+        auto shown = _ui.Dev->SetFps(value);
+        _ui.Settings().ShowFps = shown == Switch::On;
+        _ui.ApplySettings();
+        return shown;
     }
 
     DebugLevel GameCommands::SetDebug(std::optional<DebugLevel> level)
     {
         return _ui.Dev->SetDebug(level);
+    }
+
+    Engine::Render::SceneView GameCommands::View()
+    {
+        return _ui.Renderer().DebugView;
     }
 
     void GameCommands::SetView(Engine::Render::SceneView view)

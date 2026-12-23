@@ -815,10 +815,10 @@ namespace Mdk::Game::Menu
                     static_cast<int>(DifficultyNames.size())));
             });
 
-        // The console's fps line, for phones without a keyboard (this session only).
+        // The console's fps line, for phones without a keyboard.
         auto dev = _ui.Dev;
         AddOption([dev] { return std::format("Show FPS: {}", OnOff(dev->Fps == DevTools::Switch::On)); },
-            [dev](int) { dev->ToggleFps(); });
+            [dev, &s](int) { s.ShowFps = dev->SetFps() == DevTools::Switch::On; });
         AddItem("Console", [dev] { dev->ConsoleAsked = true; });
         EndPage(back);
     }

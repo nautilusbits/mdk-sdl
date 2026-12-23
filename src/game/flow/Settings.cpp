@@ -1,6 +1,7 @@
 #include "game/flow/Settings.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 #include "core/Console.h"
@@ -142,6 +143,12 @@ namespace Mdk::Game::Flow
         return settings;
     }
 
+    bool Settings::IsTakenKey(const std::string& control)
+    {
+        static constexpr std::array<std::string_view, 3> Taken{"`", "F3", "Escape"};
+        return std::find(Taken.begin(), Taken.end(), control) != Taken.end();
+    }
+
     std::string Settings::Format() const
     {
         std::vector<std::string> lines{
@@ -165,6 +172,7 @@ namespace Mdk::Game::Flow
             std::format("gamma={}", Str::FromFloat(Gamma)),
             std::format("difficulty={}", EnumNames::Name(Difficulty, Names::Difficulty)),
             std::format("gore={}", BoolText(Gore)),
+            std::format("show_fps={}", BoolText(ShowFps)),
             std::format("graphics={}", EnumNames::Name(Graphics, Names::Graphics)),
             std::format("antialiasing={}", EnumNames::Name(AntiAliasing, Names::AntiAliasing)),
             std::format("stereo={}", EnumNames::Name(Stereo, Names::Stereo)),
@@ -182,6 +190,11 @@ namespace Mdk::Game::Flow
         for (const auto& [key, control] : PadBindings)
         {
             lines.push_back(std::format("{}{}={}", PadPrefix, EnumNames::Name(key, Names::Key), control));
+        }
+
+        for (const auto& [control, line] : KeyLines)
+        {
+            lines.push_back(std::format("{}={}{}{}", KeyLineName, control, KeyLineSeparator, line));
         }
 
         // std::map: already in the keys' order (the mods' case-insensitively).
@@ -252,6 +265,15 @@ namespace Mdk::Game::Flow
         if (name == "master_volume")
         {
             MasterVolume = Volume(value, MasterVolume);
+        }
+        else if (name == KeyLineName)
+        {
+            auto end = value.find(KeyLineSeparator);
+            auto control = end != std::string::npos ? Engine::Platform::Input::ControlName(value.substr(0, end)) : std::nullopt;
+            if (control && !IsTakenKey(*control))
+            {
+                KeyLines[*control] = Str::Trim(value.substr(end + std::char_traits<char>::length(KeyLineSeparator)));
+            }
         }
         else if (name == "music_volume")
         {
@@ -333,6 +355,10 @@ namespace Mdk::Game::Flow
         {
             Kurt::Difficulty difficulty{};
             Difficulty = EnumNames::TryParse(value, Names::Difficulty, difficulty) ? difficulty : Difficulty;
+        }
+        else if (name == "show_fps")
+        {
+            ShowFps = TryParseBool(value, flag) ? flag : ShowFps;
         }
         else if (name == "gore")
         {

@@ -45,19 +45,50 @@ namespace Mdk::Game::DevTools
         return output;
     }
 
+    std::shared_ptr<Command> CommandRegistry::Find(const std::string& name) const
+    {
+        auto found = _byName.find(name);
+        return found != _byName.end() ? found->second : nullptr;
+    }
+
+    std::vector<std::string> CommandRegistry::Candidates(const std::vector<std::string>& before) const
+    {
+        std::vector<std::string> names;
+        if (!before.empty())
+        {
+            auto command = Find(before[0]);
+            return command != nullptr && command->Arguments ? command->Arguments(before.size() - 1) : names;
+        }
+
+        for (const auto& [name, command] : _byName)
+        {
+            names.push_back(name);
+        }
+
+        return names;
+    }
+
     std::tuple<std::string, std::vector<std::string>> CommandRegistry::Complete(const std::string& line)
     {
-        if (Str::Contains(line, " ") || line.empty())
+        // The last word starts after the last separator; the words before it are its command's.
+        auto separator = line.find_last_of(" ;");
+        auto start = separator == std::string::npos ? 0 : separator + 1;
+        auto word = line.substr(start);
+        auto from = line.rfind(';');
+        auto before = line.substr(from == std::string::npos ? 0 : from + 1, start - (from == std::string::npos ? 0 : from + 1));
+        auto commands = CommandText::Parse(before);
+        auto words = commands.empty() ? std::vector<std::string>{} : commands[0];
+        if (words.empty() && word.empty())
         {
             return {line, {}};
         }
 
         std::vector<std::string> matches;
-        for (const auto& [name, command] : _byName)
+        for (const auto& candidate : Candidates(words))
         {
-            if (Str::StartsWithIgnoreCase(name, line))
+            if (Str::StartsWithIgnoreCase(candidate, word))
             {
-                matches.push_back(name);
+                matches.push_back(candidate);
             }
         }
 
@@ -67,9 +98,9 @@ namespace Mdk::Game::DevTools
             case 0:
                 return {line, matches};
             case 1:
-                return {matches[0] + " ", matches};
+                return {line.substr(0, start) + matches[0] + " ", matches};
             default:
-                return {CommonStart(matches), matches};
+                return {line.substr(0, start) + CommonStart(matches), matches};
         }
     }
 

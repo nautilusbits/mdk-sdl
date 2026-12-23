@@ -269,6 +269,13 @@ namespace Mdk::Engine::Render
 
     constexpr bool Has(SceneView views, SceneView view) { return (static_cast<int>(views) & static_cast<int>(view)) != 0; }
 
+    // How the scene's picture is shown: as drawn, as text cells, or as ink lines on paper. The canvas
+    // stays as drawn.
+    enum class SceneStyle { Normal, Ascii, Engraving };
+
+    // The text cells' colour: the scene's, or a green or amber phosphor screen's.
+    enum class GlyphColour { Source, Green, Amber };
+
     // Whether a frame returns once submitted, or waits until the GPU has drawn it (measures).
     enum class GpuSync { Async, Wait };
 
@@ -483,6 +490,8 @@ namespace Mdk::Engine::Render
 #endif
 
         SceneView DebugView = SceneView::Normal;
+        SceneStyle Style = SceneStyle::Normal;
+        GlyphColour Glyphs = GlyphColour::Source;
 
         // Draws the renderer's figures and graphs over this frame, below top (canvas units).
         void DrawStats(float top);

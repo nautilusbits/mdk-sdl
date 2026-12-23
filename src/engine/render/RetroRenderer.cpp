@@ -89,6 +89,32 @@ namespace Mdk::Engine::Render
             return flags;
         }
 
+        Retro::RenderStyle ToEngine(SceneStyle style)
+        {
+            switch (style)
+            {
+            case SceneStyle::Ascii:
+                return Retro::RenderStyle::Ascii;
+            case SceneStyle::Engraving:
+                return Retro::RenderStyle::Engraving;
+            default:
+                return Retro::RenderStyle::Default;
+            }
+        }
+
+        Retro::AsciiColour ToEngine(GlyphColour colour)
+        {
+            switch (colour)
+            {
+            case GlyphColour::Green:
+                return Retro::AsciiColour::Green;
+            case GlyphColour::Amber:
+                return Retro::AsciiColour::Amber;
+            default:
+                return Retro::AsciiColour::Source;
+            }
+        }
+
         // The game's shaders, embedded in the program.
         class GameShaders final : public Retro::ShaderSource
         {
@@ -705,6 +731,10 @@ namespace Mdk::Engine::Render
         _engine->set_canvas_sampling(CanvasSampling == Sampling::Linear ? Retro::Sampling::Linear : Retro::Sampling::Nearest);
         _engine->set_canvas_output(ToEngine(StereoMode));
         _engine->set_view(ToEngine(DebugView));
+        _engine->set_style(ToEngine(Style));
+        Retro::AsciiStyle ascii;
+        ascii.colour = ToEngine(Glyphs);
+        _engine->set_ascii(ascii);
         ApplyLight();
     }
 

@@ -63,11 +63,16 @@ namespace Mdk::Game::DevTools
         // Runs a line as typed: echoed, kept in the history, its output printed.
         void Run(const std::string& line);
 
+        // Runs a bound key's line: only its output is printed.
+        void RunBound(const std::string& line);
+
     private:
         // Opening or closing takes 1 / this seconds.
         static constexpr float SlideSpeed = 5.f;
         // PageUp and PageDown scroll this many lines.
         static constexpr int ScrollLines = 5;
+        // The characters of a line of help: they fit a 4:3 window.
+        static constexpr size_t HelpWidth = 60;
         static constexpr char FirstPrintable = ' ';
         // 'ÿ': the font's last character (Latin-1 0xFF; the typed text is UTF-8).
         static constexpr int LastFontCharacter = 0xFF;
@@ -97,7 +102,8 @@ namespace Mdk::Game::DevTools
 
         void Complete();
 
-        std::string Help() const;
+        // The commands, or one of them.
+        std::string Help(const std::vector<std::string>& args) const;
 
         std::string Clear();
     };

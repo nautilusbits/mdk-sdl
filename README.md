@@ -349,7 +349,7 @@ set), then the screen's
 own lines: a menu's name; the fall's time, Kurt's height, health and pickups; the stream's
 segment, speed and health; in a level Kurt's position, yaw and state, the level, his arena and
 the objects. The key left of 1 (`` ` ``, `;` on a Slovak keyboard) opens the console: the game's
-output above a command line (Tab completes a command, Up/Down the history, PageUp/PageDown
+output above a command line (Tab completes a command or its argument, Up/Down the history, PageUp/PageDown
 scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`, `pos`, `give`,
 `health`, `kill` and `save` answer "Not in a level"; `god`, `noclip` and `onehit` hold from the next level;
 `map` starts a level from the menus.
@@ -364,12 +364,18 @@ scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`,
 | `give all`, `give <SW_...>` | pickups (`give SW_HBOMB`) |
 | `health <n>`, `kill` | Kurt's health; kill the enemies of his arena |
 | `save <slot>`, `load <slot>` | a full save (as F2), a saved game |
-| `difficulty <easy\|normal\|hard>`, `look <original\|enhanced>`, `aa <off\|2x\|4x>` | settings (saved; the look reloads the level) |
-| `timescale <x>` | game time faster or slower (0 to 10) |
+| `difficulty [easy\|normal\|hard]`, `look [original\|enhanced]`, `aa [off\|2x\|4x]` | settings (saved; the look reloads the level) |
+| `timescale [x]` | game time faster or slower (above 0, to 10) |
 | `mods` | the mods (on/off, priority); in a level, the images and models they replaced |
-| `debug [0\|1\|2]` | the debug overlay: off, text, text with RetroEng's figures and graphs; alone: off, or the last one shown |
-| `view <normal \| flat, wireframe, unlit>` | RetroEng's debug views of the scene, also together (`view flat wireframe`); this session only |
-| `fps`, `help`, `clear`, `quit` | the FPS line, the commands, clear the log, quit |
+| `vsync [on\|off\|adaptive]`, `fpslimit [off\|60\|120\|144]`, `scale [auto\|50\|100\|150\|200]`, `gamma [x]`, `volume [master\|music\|effects] [0-100]` | settings (saved); alone: the value now |
+| `quality [full\|mobile]` | the enhanced look's shadows and occlusion (this session) |
+| `style [normal\|ascii\|engraving] [source\|green\|amber]` | the scene as text or as an engraving, by RetroEng; a colour for `ascii`; this session only |
+| `screenshot [file.bmp]` | closes the console and saves the picture |
+| `stats`, `version` | the last second's frames, draws and memory; the build and the GPU |
+| `bind <key> ["command; command"]`, `unbind <key>`, `unbindall`, `bindlist` | keys and mouse buttons that run commands in a level (saved): `bind f5 "god; noclip"`, `bind "left mouse" pos`; the key's game action stays |
+| `debug [off\|text\|graphs]` (or 0, 1, 2) | the debug overlay: off, text, text with RetroEng's figures and graphs; alone: off, or the last one shown |
+| `view [normal \| flat, wireframe, unlit]` | RetroEng's debug views of the scene, also together (`view flat wireframe`); this session only |
+| `fps [on\|off]`, `help [command]`, `echo <text>`, `clear`, `quit` (`exit`) | the FPS line (saved), the commands or one of them, print, clear the log, quit |
 
 ### The 1996 beta demo
 

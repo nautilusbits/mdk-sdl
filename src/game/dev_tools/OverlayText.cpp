@@ -31,22 +31,23 @@ namespace Mdk::Game::DevTools
 
         auto sections = Str::Join("  ", sectionTexts);
         const auto& memory = sample.Memory;
-        std::vector<std::string> collections;
-        for (auto count : memory.Collections)
-        {
-            collections.push_back(std::to_string(count));
-        }
 
         std::vector<std::string> lines{
             std::format("FPS {} ({} ms)", Format(profiler.FramesPerSecond(), "0"), Format(profiler.FrameMilliseconds(), "0.0")),
             std::format("{} ms", sections),
             std::format("draw calls {}, triangles {}, GPU wait {} ms", sample.Render.DrawCalls, sample.Render.Triangles, Format(sample.Render.GpuWait, "0.0")),
-            std::format("GC heap {} MB, working set {} MB, collections {}", Format(memory.GcHeap / Megabyte, "0.0"),
-                Format(memory.WorkingSet / Megabyte, "0.0"), Str::Join("/", collections)),
+            std::format("working set {} MB", Format(memory.WorkingSet / Megabyte, "0.0")),
         };
         lines.insert(lines.end(), sample.System.begin(), sample.System.end());
         lines.insert(lines.end(), sample.Screen.begin(), sample.Screen.end());
         return lines;
+    }
+
+    std::string OverlayText::Stats(const Engine::Diagnostics::FrameSummary& frames, const Engine::Render::RenderStats& render,
+        const MemorySample& memory)
+    {
+        return std::format("{}, {} triangles, working set {} MB", Fps(frames, render.DrawCalls), render.Triangles,
+            Format(memory.WorkingSet / Megabyte, "0.0"));
     }
 
     std::string OverlayText::Fps(const Engine::Diagnostics::FrameSummary& frames, int drawCalls)

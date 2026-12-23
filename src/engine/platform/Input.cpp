@@ -372,6 +372,37 @@ namespace Mdk::Engine::Platform
         return "-";
     }
 
+    std::optional<std::string> Input::ControlName(const std::string& typed)
+    {
+        for (const auto& [button, name] : ButtonNames)
+        {
+            if (Str::EqualsIgnoreCase(name, typed))
+            {
+                return name;
+            }
+        }
+
+        // "mouse 8"
+        if (Str::StartsWithIgnoreCase(typed, ButtonPrefix))
+        {
+            auto button = ParseButton(ButtonPrefix + typed.substr(std::char_traits<char>::length(ButtonPrefix)));
+            return button ? std::optional<std::string>(ButtonName(*button)) : std::nullopt;
+        }
+
+        auto scancode = SDL_GetScancodeFromName(typed.c_str());
+        return scancode != SDL_SCANCODE_UNKNOWN ? std::optional<std::string>(SDL_GetScancodeName(scancode)) : std::nullopt;
+    }
+
+    std::optional<Key> Input::ActionOf(const std::string& control) const
+    {
+        Key key{};
+        auto button = ParseButton(control);
+        auto found = button ? _buttonKeys.TryGetValue(*button, key) || _scopeButtons.TryGetValue(*button, key)
+            : _keys.TryGetValue(SDL_GetScancodeFromName(control.c_str()), key)
+                || _scopeKeys.TryGetValue(SDL_GetScancodeFromName(control.c_str()), key);
+        return found ? std::optional<Key>(key) : std::nullopt;
+    }
+
     std::string Input::ButtonName(MouseButton button)
     {
         if (const std::string* name = ButtonNames.Find(button))

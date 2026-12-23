@@ -1,23 +1,60 @@
 #include "game/dev_tools/CommandText.h"
 
-#include "core/DotNet.h"
+#include <cctype>
 
 namespace Mdk::Game::DevTools
 {
     std::vector<std::vector<std::string>> CommandText::Parse(const std::string& line)
     {
         std::vector<std::vector<std::string>> commands;
-        for (const auto& command : Str::Split(line, CommandSeparator))
+        std::vector<std::string> words;
+        std::string word;
+        auto quoted = false;
+        auto endWord = [&]
         {
-            auto words = Str::Split(command, ' ', Str::SplitOptions::TrimRemoveEmpty);
-            if (words.empty())
+            if (!word.empty())
             {
-                continue;
+                words.push_back(std::move(word));
             }
 
-            commands.push_back(std::move(words));
+            word.clear();
+        };
+        auto endCommand = [&]
+        {
+            endWord();
+            if (!words.empty())
+            {
+                commands.push_back(std::move(words));
+            }
+
+            words.clear();
+        };
+
+        for (auto c : line)
+        {
+            if (c == Quote)
+            {
+                quoted = !quoted;
+            }
+            else if (quoted)
+            {
+                word += c;
+            }
+            else if (c == CommandSeparator)
+            {
+                endCommand();
+            }
+            else if (std::isspace(static_cast<unsigned char>(c)))
+            {
+                endWord();
+            }
+            else
+            {
+                word += c;
+            }
         }
 
+        endCommand();
         return commands;
     }
 }

@@ -54,6 +54,11 @@ expect "save" "^Saved console_t"
 OUT=$(run --wait=1 --console="load console_t")
 expect "load" "^restored hash"
 
+# A path that can't be written: said, the game goes on.
+OUT=$(run --wait=1 --console="screenshot nodir/shot;pos")
+expect "bad screenshot path" "^Can't save nodir/shot.bmp"
+expect "bad screenshot path: goes on" "^level 3 arena"
+
 OUT=$(run --wait=1 --console="map 6")
 expect "map" "^Level 6: "
 
@@ -62,7 +67,7 @@ expect "menu: fps" "^fps on"
 expect "menu: pos" "^Not in a level"
 expect "menu: map starts the level" "^Level 6: "
 
-OUT=$(run_on --stream=7 --wait=1 --console="help;give all;god;onehit")
+OUT=$(run_on --stream=7 --wait=1 --console="help map;give all;god;onehit")
 expect "stream: help" "^map <level> \[arena\]"
 expect "stream: give" "^Not in a level"
 expect "stream: god" "^god on from the next level"

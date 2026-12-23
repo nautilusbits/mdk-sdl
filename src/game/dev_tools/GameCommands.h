@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/dev_tools/ICommandTarget.h"
@@ -33,7 +34,7 @@ namespace Mdk::Game::DevTools
         std::shared_ptr<ILevelTarget> Level() override { return _level(); }
 
         // Game time runs this much faster, on every screen (C#: private set).
-        float TimeScale() const { return _timeScale; }
+        float TimeScale() const override { return _timeScale; }
 
         // The event a command asked for (once), Event.None if none.
         Flow::Event TakeNext();
@@ -60,9 +61,37 @@ namespace Mdk::Game::DevTools
 
         void SetTimeScale(float scale) override { _timeScale = scale; }
 
-        Switch ToggleFps() override;
+        Flow::Settings& Settings() override;
+
+        void ApplySettings() override;
+
+        Engine::Render::EffectQuality Quality() override;
+
+        void SetQuality(Engine::Render::EffectQuality quality) override;
+
+        Engine::Render::SceneStyle Style() override;
+
+        void SetStyle(Engine::Render::SceneStyle style, Engine::Render::GlyphColour colour) override;
+
+        std::optional<std::string> Screenshot(const std::string& path) override;
+
+        std::string ActionOf(const std::string& control) override;
+
+        // The picture a command asked for, null for none.
+        const std::optional<std::string>& Shot() const { return _shot; }
+
+        // The picture asked for (once).
+        std::optional<std::string> TakeShot() { return std::exchange(_shot, std::nullopt); }
+
+        std::string Stats() override;
+
+        std::string Version() override;
+
+        Switch SetFps(std::optional<Switch> value) override;
 
         DebugLevel SetDebug(std::optional<DebugLevel> level) override;
+
+        Engine::Render::SceneView View() override;
 
         void SetView(Engine::Render::SceneView view) override;
 
@@ -76,6 +105,7 @@ namespace Mdk::Game::DevTools
         std::function<std::shared_ptr<ILevelTarget>()> _level;
         Flow::Event _next = Flow::Event::None;
         float _timeScale = 1.f;
+        std::optional<std::string> _shot;
 
         static Switch Flip(Switch value) { return value == Switch::On ? Switch::Off : Switch::On; }
     };

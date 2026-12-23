@@ -12,6 +12,7 @@
 namespace Mdk::Game::Flow
 {
     enum class Graphics;
+    class Settings;
 }
 
 namespace Mdk::Game::Kurt
@@ -75,15 +76,42 @@ namespace Mdk::Game::DevTools
         virtual void SetStereo(Engine::Render::Stereo stereo, std::optional<float> separation = std::nullopt,
             std::optional<float> convergence = std::nullopt) = 0;
 
+        virtual float TimeScale() const = 0;
         virtual void SetTimeScale(float scale) = 0;
 
-        // The FPS line.
-        virtual Switch ToggleFps() = 0;
+        // The settings; ApplySettings puts changes to work and saves them.
+        virtual Flow::Settings& Settings() = 0;
+        virtual void ApplySettings() = 0;
+
+        // The enhanced look's quality (this session only).
+        virtual Engine::Render::EffectQuality Quality() = 0;
+        virtual void SetQuality(Engine::Render::EffectQuality quality) = 0;
+
+        // How the scene's picture is shown (this session only).
+        virtual Engine::Render::SceneStyle Style() = 0;
+        virtual void SetStyle(Engine::Render::SceneStyle style, Engine::Render::GlyphColour colour) = 0;
+
+        // Saves the picture once the console is out of it; returns its full path, null when it can't
+        // be written there.
+        virtual std::optional<std::string> Screenshot(const std::string& path) = 0;
+
+        // The name of a key's or mouse button's game action, "" for none.
+        virtual std::string ActionOf(const std::string& control) = 0;
+
+        // The last second's frames, draws and memory.
+        virtual std::string Stats() = 0;
+
+        // The build and the GPU.
+        virtual std::string Version() = 0;
+
+        // The FPS line (saved): on, off, or the other one.
+        virtual Switch SetFps(std::optional<Switch> value) = 0;
 
         // The debug overlay; without a level, off or the last one shown. Returns the level set.
         virtual DebugLevel SetDebug(std::optional<DebugLevel> level) = 0;
 
         // What the scene shows (this session only).
+        virtual Engine::Render::SceneView View() = 0;
         virtual void SetView(Engine::Render::SceneView view) = 0;
 
         virtual void Quit() = 0;

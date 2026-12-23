@@ -258,6 +258,12 @@ namespace Mdk::Game::Flow
         // The console a menu asked for opens (the game's options; phones have no Grave key).
         void OpenAskedConsole();
 
+        // The console line of the key pressed, in a level (the console's bind).
+        void RunBoundKey();
+
+        // The picture the console's screenshot asked for, once the console is out of it.
+        std::optional<std::string> AskedShot();
+
         // A touch screen's keyboard shows when the console or a screen's name prompt opens and
         // hides when both are closed.
         void UpdateTyping();

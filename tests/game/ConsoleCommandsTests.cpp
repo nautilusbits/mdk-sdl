@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,7 +14,9 @@
 #include "engine/render/Renderer.h"
 #include "game/dev_tools/CommandRegistry.h"
 #include "game/dev_tools/ConsoleCommands.h"
+#include "game/dev_tools/EngineCommands.h"
 #include "game/dev_tools/ICommandTarget.h"
+#include "game/dev_tools/KeyCommands.h"
 #include "game/flow/Settings.h"
 #include "game/kurt/Inventory.h"
 #include "game/mods/ModReport.h"
@@ -98,7 +101,7 @@ namespace
         Difficulty Difficulty{};
         Graphics Look{};
         AntiAliasing AntiAliasing{};
-        float TimeScale = 1.f;
+        float Scale = 1.f;
         int Overlays = 0;
         bool Quitted = false;
 
@@ -178,16 +181,55 @@ namespace
             StereoConvergence = convergence;
         }
 
-        void SetTimeScale(float scale) override { TimeScale = scale; }
+        void SetTimeScale(float scale) override { Scale = scale; }
 
         int FpsToggles = 0;
-        std::optional<DebugLevel> Debug;
-        Engine::Render::SceneView View = Engine::Render::SceneView::Normal;
+        int Applied = 0;
+        Game::Flow::Settings Stored;
+        EffectQuality SceneQuality = EffectQuality::Full;
+        SceneStyle SceneStyleSet = SceneStyle::Normal;
+        GlyphColour Glyphs = GlyphColour::Source;
+        std::string Shot;
 
-        Switch ToggleFps() override
+        Game::Flow::Settings& Settings() override { return Stored; }
+
+        void ApplySettings() override { Applied++; }
+
+        EffectQuality Quality() override { return SceneQuality; }
+
+        void SetQuality(EffectQuality quality) override { SceneQuality = quality; }
+
+        void SetStyle(SceneStyle style, GlyphColour colour) override
+        {
+            SceneStyleSet = style;
+            Glyphs = colour;
+        }
+
+        std::optional<std::string> Screenshot(const std::string& path) override
+        {
+            Shot = path;
+            return Str::StartsWith(path, "Q:") ? std::nullopt : std::optional<std::string>("/shots/" + path);
+        }
+
+        std::string ActionOf(const std::string& control) override { return control == "F9" ? "QuickLoad" : ""; }
+
+        SceneStyle Style() override { return SceneStyleSet; }
+
+        SceneView View() override { return ViewSet; }
+
+        float TimeScale() const override { return Scale; }
+
+        std::string Stats() override { return "stats"; }
+
+        std::string Version() override { return "version"; }
+
+        std::optional<DebugLevel> Debug;
+        Engine::Render::SceneView ViewSet = Engine::Render::SceneView::Normal;
+
+        Switch SetFps(std::optional<Switch> value) override
         {
             FpsToggles++;
-            return Switch::On;
+            return value.value_or(Switch::On);
         }
 
         DebugLevel SetDebug(std::optional<DebugLevel> level) override
@@ -196,7 +238,7 @@ namespace
             return level.value_or(DebugLevel::Text);
         }
 
-        void SetView(Engine::Render::SceneView view) override { View = view; }
+        void SetView(Engine::Render::SceneView view) override { ViewSet = view; }
 
         void Quit() override { Quitted = true; }
 
@@ -308,7 +350,7 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.TogglesAndSettings
         == std::make_tuple(_game.Stereo, _game.StereoSeparation, _game.StereoConvergence));
     CHECK(Str::StartsWith(Run("stereo sideways"), "Usage"));
     Run("timescale 0.5");
-    CHECK(0.5f == _game.TimeScale);
+    CHECK(0.5f == _game.Scale);
     CHECK(Str::StartsWith(Run("timescale -1"), "Usage"));
     Run("fps");
     CHECK(1 == _game.FpsToggles);
@@ -334,21 +376,21 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GraphsAndViewsAreR
     using Engine::Render::SceneView;
 
     CHECK(Str::StartsWith(Run("view sideways"), "Usage"));
-    CHECK(Str::StartsWith(Run("view"), "Usage"));
+    CHECK("view normal" == Run("view"));
     if (!Engine::Render::Renderer::HasDebugTools)
     {
         CHECK(Str::StartsWith(Run("debug 2"), "Needs"));
         CHECK(Str::StartsWith(Run("view flat"), "Needs"));
         CHECK_FALSE(_game.Debug.has_value());
-        CHECK(SceneView::Normal == _game.View);
+        CHECK(SceneView::Normal == _game.ViewSet);
         return;
     }
 
     CHECK("debug graphs" == Run("debug 2"));
     CHECK("view flat wireframe" == Run("view Flat Wireframe"));
-    CHECK((SceneView::Flat | SceneView::Wireframe) == _game.View);
+    CHECK((SceneView::Flat | SceneView::Wireframe) == _game.ViewSet);
     CHECK("view normal" == Run("view normal"));
-    CHECK(SceneView::Normal == _game.View);
+    CHECK(SceneView::Normal == _game.ViewSet);
 }
 
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GiveTakesOneOrAll")
@@ -393,7 +435,7 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GameCommandsWorkOu
     CHECK(Difficulty::Easy == _game.Difficulty);
     CHECK("look enhanced from the next level" == Run("look enhanced"));
     Run("timescale 2");
-    CHECK(2.f == _game.TimeScale);
+    CHECK(2.f == _game.Scale);
     Run("fps");
     CHECK(1 == _game.FpsToggles);
 
@@ -419,4 +461,90 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.ModsListsWhatTheLe
 
     _game.CurrentLevel = nullptr;
     CHECK("Clean walls (walls) on, priority 0" == Run("mods"));
+}
+
+TEST_CASE("ConsoleCommandsTests.EngineSettingsAreSetAppliedAndRead")
+{
+    FakeGame game(nullptr);
+    CommandRegistry registry;
+    EngineCommands::Register(registry, game);
+    using Lines = std::vector<std::string>;
+
+    CHECK(Lines{"vsync adaptive"} == registry.Run("vsync ADAPTIVE"));
+    CHECK(VSync::Adaptive == game.Stored.VSync);
+    CHECK(Lines{"fpslimit 120"} == registry.Run("fpslimit 120"));
+    CHECK(Lines{"quality full (no effect in the original look)"} == registry.Run("quality"));
+    CHECK(Lines{"scale auto"} == registry.Run("scale auto"));
+    CHECK(Renderer::AutoScale == game.Stored.RenderScale);
+    CHECK(Lines{"gamma 1.2"} == registry.Run("gamma 1.2"));
+    CHECK(Lines{"volume music 30"} == registry.Run("volume music 30"));
+    CHECK(30 == game.Stored.MusicVolume);
+    CHECK(5 == game.Applied);
+
+    // Alone: the value, nothing applied.
+    CHECK(Lines{"vsync adaptive", "fpslimit 120", "volume music 30"} == registry.Run("vsync;fpslimit;volume music"));
+    CHECK(5 == game.Applied);
+
+    for (const auto* bad : {"vsync 2", "fpslimit 75", "scale 33", "gamma nan", "gamma 99", "volume music 101", "volume bass", "quality best"})
+    {
+        CAPTURE(bad);
+        CHECK(Str::StartsWith(registry.Run(bad)[0], "Usage: "));
+    }
+
+    CHECK(5 == game.Applied);
+    registry.Run("quality mobile");
+    CHECK(EffectQuality::Mobile == game.SceneQuality);
+    registry.Run("screenshot shot");
+    CHECK("shot.bmp" == game.Shot);
+    CHECK(Lines{"Saving /shots/a.bmp"} == registry.Run("screenshot a.bmp"));
+    CHECK(Lines{"Can't save Q:/x/a.bmp"} == registry.Run("screenshot Q:/x/a.bmp"));
+    CHECK(Str::StartsWith(registry.Run("screenshot a.png")[0], "Usage: "));
+    registry.Run("vsync on");
+    CHECK(Lines{"fpslimit 60 (no effect: vsync is on)"} == registry.Run("fpslimit 60"));
+}
+
+TEST_CASE("ConsoleCommandsTests.StyleTakesAColourForAsciiOnly")
+{
+    FakeGame game(nullptr);
+    CommandRegistry registry;
+    EngineCommands::Register(registry, game);
+
+    CHECK(Str::StartsWith(registry.Run("style engraving green")[0], "Usage: "));
+    CHECK(std::vector<std::string>{"style normal"} == registry.Run("style"));
+    registry.Run("style ascii green");
+    CHECK((Renderer::HasDebugTools ? SceneStyle::Ascii : SceneStyle::Normal) == game.SceneStyleSet);
+    CHECK((Renderer::HasDebugTools ? GlyphColour::Green : GlyphColour::Source) == game.Glyphs);
+}
+
+TEST_CASE("ConsoleCommandsTests.KeysRunConsoleLines")
+{
+    FakeGame game(nullptr);
+    CommandRegistry registry;
+    KeyCommands::Register(registry, game);
+    ConsoleCommands::Register(registry, game);
+    using Lines = std::vector<std::string>;
+
+    CHECK(Lines{"F5: god; pos"} == registry.Run("bind f5 \"god; pos\""));
+    CHECK(Lines{"Left mouse: kill"} == registry.Run("bind \"left mouse\" kill"));
+    CHECK(Lines{"F5: god; pos"} == registry.Run("bind F5"));
+    CHECK(Lines{"F9: pos (and the game's QuickLoad)"} == registry.Run("bind f9 pos"));
+    CHECK(Lines{"F9 unbound"} == registry.Run("unbind f9"));
+    CHECK(Lines{"Unknown command: mouse"} == registry.Run("bind left mouse pos"));
+    CHECK(Lines{"No key nokey"} == registry.Run("unbind nokey"));
+    CHECK(Lines{"No key nokey"} == registry.Run("bind nokey god"));
+    CHECK(Lines{"` is taken"} == registry.Run("bind ` god"));
+    CHECK(Lines{"Mouse 8: fps"} == registry.Run("bind \"mouse 8\" fps"));
+
+    // Kept in the settings file.
+    auto kept = Game::Flow::Settings::Parse(game.Stored.Format());
+    CHECK(game.Stored.KeyLines == kept.KeyLines);
+
+    // Edited by hand: names in any case, the taken and unknown keys left out.
+    auto edited = Game::Flow::Settings::Parse("key_line=f5: god\nkey_line=Escape: quit\nkey_line=nokey: god\nkey_line=F6");
+    CHECK(std::map<std::string, std::string>{{"F5", "god"}} == edited.KeyLines);
+
+    CHECK(Lines{"Left mouse unbound"} == registry.Run("unbind left mouse"));
+    CHECK(Lines{"F5: god; pos", "Mouse 8: fps"} == registry.Run("bindlist"));
+    CHECK(Lines{"2 keys unbound"} == registry.Run("unbindall"));
+    CHECK(game.Stored.KeyLines.empty());
 }

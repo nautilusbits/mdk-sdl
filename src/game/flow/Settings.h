@@ -87,6 +87,8 @@ namespace Mdk::Game::Flow
         // The display's gamma (Renderer.Gamma): above 1 brighter.
         float Gamma = Engine::Render::Renderer::DefaultGamma;
         Kurt::Difficulty Difficulty = Kurt::Difficulty::Normal;
+        // The FPS line shows on every screen.
+        bool ShowFps = false;
         // Gore (0x5742dc, on by default): green sparks, slime, blown off parts, the head shots row.
         bool Gore = true;
         // The levels' look, from the next level on; the 2D screens are filtered at once.
@@ -109,6 +111,8 @@ namespace Mdk::Game::Flow
         Dictionary<Engine::Platform::Key, std::string> Bindings;
         // Rebound actions: action → gamepad button name (see Input.BindPad).
         Dictionary<Engine::Platform::Key, std::string> PadBindings;
+        // Console lines keys and mouse buttons run in a level: control name → line (the console's bind).
+        std::map<std::string, std::string> KeyLines;
         // Mods by folder; those not listed are on (ModCatalog).
         std::map<std::string, Game::Mods::ModState, Game::Mods::FolderLess> Mods;
         // The HD textures' upscaler archive and its SHA-256; empty: the platform's default.
@@ -119,6 +123,9 @@ namespace Mdk::Game::Flow
         {
             return Engine::Upscale::UpscalerSource::Of(UpscalerUrl, UpscalerSha256);
         }
+
+        // Keys that can't run console lines: the console's (left of 1), the FPS line's, the pause menu's.
+        static bool IsTakenKey(const std::string& control);
 
         Game::Mods::ModState StateOf(const std::string& mod) const;
 
@@ -145,6 +152,9 @@ namespace Mdk::Game::Flow
         static constexpr const char* FileName = "settings.cfg";
         static constexpr const char* BindPrefix = "bind.";
         static constexpr const char* PadPrefix = "pad.";
+        // key_line=F9: god;noclip
+        static constexpr const char* KeyLineName = "key_line";
+        static constexpr const char* KeyLineSeparator = ": ";
         static constexpr const char* ModPrefix = "mod.";
         static constexpr const char* TouchPrefix = "touch.";
 

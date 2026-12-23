@@ -41,7 +41,7 @@ TEST_CASE("OverlayTests.LinesShowTimingsRendererMemoryAndKurt")
 
     auto text = Join(OverlayText::Lines(sample));
     CHECK(Contains(text, "draw calls 120, triangles 4500"));
-    CHECK(Contains(text, "GC heap 12.0 MB, working set 80.0 MB, collections 3/2/1"));
+    CHECK(Contains(text, "working set 80.0 MB"));
     CHECK(Contains(text, "Kurt 1.00 -2.50 30.00 yaw 270 Run"));
     CHECK(Contains(text, "level 6 arena ARENA_2, objects 42"));
     CHECK(Contains(text, "render"));

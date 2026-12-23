@@ -26,7 +26,11 @@ namespace Mdk::Game::DevTools
         Switch Noclip = Switch::Off;
         Switch OneHit = Switch::Off;
 
-        Switch ToggleFps() { return Fps = Fps == Switch::On ? Switch::Off : Switch::On; }
+        // Without a value: the other one.
+        Switch SetFps(std::optional<Switch> value = std::nullopt)
+        {
+            return Fps = value.value_or(Fps == Switch::On ? Switch::Off : Switch::On);
+        }
 
         // Without a level: off, or the last one shown.
         DebugLevel SetDebug(std::optional<DebugLevel> level)

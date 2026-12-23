@@ -190,6 +190,9 @@ namespace Mdk::Game
         // The console's commands on the level.
         std::shared_ptr<DevTools::ILevelTarget> Commands() const;
 
+        // The pause menu or a save's name has the keys.
+        bool Paused() const;
+
         // The tests' --console runs after the delay, once the scripts have set Kurt's arena.
         bool ConsoleReady() const;
 

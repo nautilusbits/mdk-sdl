@@ -18,8 +18,8 @@ namespace Mdk::Game::DevTools
         constexpr std::array<const char*, 2> GraphicsNames{"Original", "Enhanced"};
         constexpr std::array<const char*, 2> SwitchNames{"Off", "On"};
 
-        constexpr const char* DebugUsage = "debug [0|1|2] (off, text, graphs)";
-        constexpr const char* ViewUsage = "view <normal | flat, wireframe, unlit>";
+        constexpr const char* DebugUsage = "debug [off|text|graphs]";
+        constexpr const char* ViewUsage = "view [normal | flat, wireframe, unlit]";
 
         // Enum.TryParse(ignoreCase: true) + Enum.IsDefined: a member's name or its number.
         template <typename TEnum, size_t N>
@@ -43,6 +43,31 @@ namespace Mdk::Game::DevTools
             value = static_cast<TEnum>(number);
             return true;
         }
+
+        // Completes the first argument.
+        std::function<std::vector<std::string>(size_t)> First(std::vector<std::string> words)
+        {
+            return [words = std::move(words)](size_t index) { return index == 0 ? words : std::vector<std::string>{}; };
+        }
+    }
+
+    std::vector<std::string> ConsoleCommands::PickupWords()
+    {
+        std::vector<std::string> words(AllPickups.begin(), AllPickups.end());
+        words.push_back(All);
+        return words;
+    }
+
+    std::string ConsoleCommands::Fps(ICommandTarget& target, const Args& args)
+    {
+        auto value = Switch::Off;
+        auto known = args.size() == 1 && TryParseEnum(args[0], SwitchNames, value);
+        if (!known && !args.empty())
+        {
+            return Usage("fps [on|off]");
+        }
+
+        return std::format("fps {}", Name(target.SetFps(known ? std::optional<Switch>(value) : std::nullopt)));
     }
 
     std::string ConsoleCommands::Debug(ICommandTarget& target, const Args& args)
@@ -76,7 +101,13 @@ namespace Mdk::Game::DevTools
             {"normal", SceneView::Normal}, {"flat", SceneView::Flat}, {"wireframe", SceneView::Wireframe}, {"unlit", SceneView::Unlit}};
         if (args.empty())
         {
-            return Usage(ViewUsage);
+            std::string shown;
+            for (const auto& [name, value] : Views)
+            {
+                shown += Has(target.View(), value) ? " " + name : "";
+            }
+
+            return "view" + (shown.empty() ? " normal" : shown);
         }
 
         auto view = SceneView::Normal;
@@ -113,34 +144,58 @@ namespace Mdk::Game::DevTools
     void ConsoleCommands::Register(CommandRegistry& registry, ICommandTarget& target)
     {
         auto* t = &target;
-        registry.Add({"map", "map <level> [arena]", [t](const Args& args) { return Map(*t, args); }});
+        registry.Add({"map", "map <level> [arena]", [t](const Args& args) { return Map(*t, args); }, std::nullopt,
+            "plays a level, from a floor of the arena"});
         registry.Add({"teleport", "teleport <x y z | arena [x y z]>",
             [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Teleport(level, args); }); },
-            std::vector<std::string>{"tp"}});
-        registry.Add({"pos", "pos", [t](const Args&) { return InLevel(*t, [](ILevelTarget& level) { return Pos(level.Where()); }); }});
-        registry.Add({"noclip", "noclip", [t](const Args&) { return Session(*t, "noclip", t->ToggleNoclip()); }});
-        registry.Add({"god", "god", [t](const Args&) { return Session(*t, "god", t->ToggleGod()); }});
-        registry.Add({"onehit", "onehit", [t](const Args&) { return Session(*t, "onehit", t->ToggleOneHit()); }});
+            std::vector<std::string>{"tp"},
+            "moves Kurt"});
+        registry.Add({"pos", "pos", [t](const Args&) { return InLevel(*t, [](ILevelTarget& level) { return Pos(level.Where()); }); }, std::nullopt,
+            "where Kurt is, and the options that start there"});
+        registry.Add({"noclip", "noclip", [t](const Args&) { return Session(*t, "noclip", t->ToggleNoclip()); }, std::nullopt,
+            "flies through everything"});
+        registry.Add({"god", "god", [t](const Args&) { return Session(*t, "god", t->ToggleGod()); }, std::nullopt,
+            "no damage"});
+        registry.Add({"onehit", "onehit", [t](const Args&) { return Session(*t, "onehit", t->ToggleOneHit()); }, std::nullopt,
+            "enemies die in one hit"});
         registry.Add({"give", "give <all | SW_...>",
-            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Give(level, args); }); }});
+            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Give(level, args); }); }, std::nullopt,
+            "pickups", [](size_t) { return PickupWords(); }});
         registry.Add({"health", "health <n>",
-            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Health(level, args); }); }});
+            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Health(level, args); }); }, std::nullopt,
+            "Kurt's health"});
         registry.Add({"kill", "kill",
-            [t](const Args&) { return InLevel(*t, [](ILevelTarget& level) { return std::format("Killed {} enemies", level.KillEnemies()); }); }});
+            [t](const Args&) { return InLevel(*t, [](ILevelTarget& level) { return std::format("Killed {} enemies", level.KillEnemies()); }); },
+            std::nullopt,
+            "kills the enemies of Kurt's arena"});
         registry.Add({"save", "save <slot>",
-            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Save(level, args); }); }});
-        registry.Add({"load", "load <slot>", [t](const Args& args) { return Load(*t, args); }});
-        registry.Add({"difficulty", "difficulty <easy|normal|hard>", [t](const Args& args) { return SetDifficulty(*t, args); }});
-        registry.Add({"look", "look <original|enhanced>", [t](const Args& args) { return Look(*t, args); }});
-        registry.Add({"aa", "aa <off|2x|4x>", [t](const Args& args) { return AntiAlias(*t, args); }});
+            [t](const Args& args) { return InLevel(*t, [&](ILevelTarget& level) { return Save(level, args); }); }, std::nullopt,
+            "a full save, as F2"});
+        registry.Add({"load", "load <slot>", [t](const Args& args) { return Load(*t, args); }, std::nullopt,
+            "a saved game"});
+        registry.Add({"difficulty", "difficulty [easy|normal|hard]", [t](const Args& args) { return SetDifficulty(*t, args); }, std::nullopt,
+            "the difficulty (saved)", First({"easy", "normal", "hard"})});
+        registry.Add({"look", "look [original|enhanced]", [t](const Args& args) { return Look(*t, args); }, std::nullopt,
+            "the look (saved); reloads the level", First({"original", "enhanced"})});
+        registry.Add({"aa", "aa [off|2x|4x]", [t](const Args& args) { return AntiAlias(*t, args); }, std::nullopt,
+            "antialiasing (saved)", First({"off", "2x", "4x"})});
         registry.Add({"stereo", "stereo <off|sbs|sbsfull|crossview|int|intr|tab|tabr|vr> [separation] [convergence]",
-            [t](const Args& args) { return Stereo(*t, args); }});
-        registry.Add({"timescale", "timescale <x>", [t](const Args& args) { return TimeScale(*t, args); }});
-        registry.Add({"fps", "fps", [t](const Args&) { return std::format("fps {}", Name(t->ToggleFps())); }});
-        registry.Add({"debug", DebugUsage, [t](const Args& args) { return Debug(*t, args); }});
-        registry.Add({"view", ViewUsage, [t](const Args& args) { return View(*t, args); }});
-        registry.Add({"mods", "mods", [t](const Args&) { return Mods(*t); }});
-        registry.Add({"quit", "quit", [t](const Args&) { return Quit(*t); }});
+            [t](const Args& args) { return Stereo(*t, args); }, std::nullopt,
+            "the two eyes in one frame (saved)",
+            First({"off", "sbs", "sbsfull", "crossview", "int", "intr", "tab", "tabr", "vr"})});
+        registry.Add({"timescale", "timescale [x]", [t](const Args& args) { return TimeScale(*t, args); }, std::nullopt,
+            "game time faster or slower"});
+        registry.Add({"fps", "fps [on|off]", [t](const Args& args) { return Fps(*t, args); }, std::nullopt,
+            "the FPS line, as F3 (saved); the debug overlay takes its place", First({"on", "off"})});
+        registry.Add({"debug", DebugUsage, [t](const Args& args) { return Debug(*t, args); }, std::nullopt,
+            "the debug overlay; graphs are RetroEng's", First({"off", "text", "graphs"})});
+        registry.Add({"view", ViewUsage, [t](const Args& args) { return View(*t, args); }, std::nullopt,
+            "RetroEng's debug views of the scene, also together",
+            [](size_t) { return std::vector<std::string>{"normal", "flat", "wireframe", "unlit"}; }});
+        registry.Add({"mods", "mods", [t](const Args&) { return Mods(*t); }, std::nullopt,
+            "the mods and what the level took from them"});
+        registry.Add({"quit", "quit", [t](const Args&) { return Quit(*t); }, std::vector<std::string>{"exit"},
+            "leaves the game"});
     }
 
     std::string ConsoleCommands::Pos(const Placement& at)
@@ -257,10 +312,15 @@ namespace Mdk::Game::DevTools
 
     std::string ConsoleCommands::SetDifficulty(ICommandTarget& target, const Args& args)
     {
+        if (args.empty())
+        {
+            return std::format("difficulty {}", Lower(DifficultyNames[static_cast<int>(target.Settings().Difficulty)]));
+        }
+
         auto difficulty = Kurt::Difficulty::Easy;
         if (args.size() != 1 || !TryParseEnum(args[0], DifficultyNames, difficulty))
         {
-            return Usage("difficulty <easy|normal|hard>");
+            return Usage("difficulty [easy|normal|hard]");
         }
 
         target.SetDifficulty(difficulty);
@@ -269,10 +329,15 @@ namespace Mdk::Game::DevTools
 
     std::string ConsoleCommands::Look(ICommandTarget& target, const Args& args)
     {
+        if (args.empty())
+        {
+            return std::format("look {}", Lower(GraphicsNames[static_cast<int>(target.Settings().Graphics)]));
+        }
+
         auto look = Flow::Graphics::Original;
         if (args.size() != 1 || !TryParseEnum(args[0], GraphicsNames, look))
         {
-            return Usage("look <original|enhanced>");
+            return Usage("look [original|enhanced]");
         }
 
         auto name = Lower(GraphicsNames[static_cast<int>(look)]);
@@ -281,15 +346,26 @@ namespace Mdk::Game::DevTools
 
     std::string ConsoleCommands::AntiAlias(ICommandTarget& target, const Args& args)
     {
+        if (args.empty())
+        {
+            for (const auto& [name, mode] : AntiAliasings())
+            {
+                if (mode == target.Settings().AntiAliasing)
+                {
+                    return std::format("aa {}", name);
+                }
+            }
+        }
+
         if (args.size() != 1)
         {
-            return Usage("aa <off|2x|4x>");
+            return Usage("aa [off|2x|4x]");
         }
 
         auto found = AntiAliasings().find(Str::ToLower(args[0]));
         if (found == AntiAliasings().end())
         {
-            return Usage("aa <off|2x|4x>");
+            return Usage("aa [off|2x|4x]");
         }
 
         target.SetAntiAliasing(found->second);
@@ -333,10 +409,15 @@ namespace Mdk::Game::DevTools
 
     std::string ConsoleCommands::TimeScale(ICommandTarget& target, const Args& args)
     {
+        if (args.empty())
+        {
+            return std::format("timescale {}", Str::FromFloat(target.TimeScale()));
+        }
+
         float scale = 0;
         if (args.size() != 1 || !Str::TryParseFloat(args[0], scale) || scale <= 0.f || scale > MaxTimeScale)
         {
-            return Usage(std::format("timescale <x> (0 to {})", Str::FromFloat(MaxTimeScale)));
+            return Usage(std::format("timescale [x] (above 0, to {})", Str::FromFloat(MaxTimeScale)));
         }
 
         target.SetTimeScale(scale);

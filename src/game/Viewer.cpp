@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <ctime>
 #include <format>
 #include <stdexcept>
 
@@ -26,6 +25,7 @@
 #include "game/dev_tools/DevSession.h"
 #include "game/dev_tools/LevelCommands.h"
 #include "game/dev_tools/OverlayText.h"
+#include "game/dev_tools/ShotName.h"
 #include "game/flow/Cheats.h"
 #include "game/flow/GameState.h"
 #include "game/flow/LoadProgress.h"
@@ -343,6 +343,11 @@ namespace Mdk::Game
     std::shared_ptr<DevTools::ILevelTarget> Viewer::Commands() const
     {
         return _commands;
+    }
+
+    bool Viewer::Paused() const
+    {
+        return _pause->Open() || _snapshotPrompt != nullptr;
     }
 
     bool Viewer::ConsoleReady() const
@@ -1278,10 +1283,7 @@ namespace Mdk::Game
             return std::nullopt;
         }
 
-        auto now = std::time(nullptr);
-        char stamp[32];
-        std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", std::localtime(&now));
-        return std::format("mdk-{}.bmp", stamp);
+        return DevTools::ShotName::Now();
     }
 
     std::optional<std::string> Viewer::FramePath()
