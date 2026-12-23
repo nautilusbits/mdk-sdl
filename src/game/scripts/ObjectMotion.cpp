@@ -154,7 +154,8 @@ namespace Mdk::Game::Scripts
     void ObjectMotion::UpdatePathSpeed(MdkObject& obj)
     {
         constexpr float Around = 5.0f;
-        auto heading = FromAngle(obj.Yaw);
+        // Along Kurt's heading (0x5739f0): the riders' own yaw is across their path.
+        auto heading = FromAngle(_runtime->KurtYaw);
         auto ahead = (obj.Position.X - _runtime->KurtPosition.X) * heading.X + (obj.Position.Y - _runtime->KurtPosition.Y) * heading.Y;
         const auto& speeds = obj.PathSpeeds;
         auto distance = speeds[0];
@@ -188,6 +189,18 @@ namespace Mdk::Game::Scripts
         auto a = m0 + m1 - d * 2.0f;
         auto b = d * 3.0f - m0 * 2.0f - m1;
         return ((a * u + b) * u + m0) * u + p0;
+    }
+
+    Vector3 ObjectMotion::PathSide(const MdkObject& obj)
+    {
+        constexpr float Back = 0.5f;
+        if (obj.PathSide == 0.0f || obj.PathTime <= Back)
+        {
+            return Vector3::Zero();
+        }
+
+        auto along = FromAngle(Heading(PathPosition(obj.Path, obj.PathTime - Back), PathPosition(obj.Path, obj.PathTime)));
+        return Vector3(-along.Y, along.X, 0.0f) * obj.PathSide;
     }
 
     void ObjectMotion::UpdatePath(MdkObject& obj)
@@ -252,7 +265,7 @@ namespace Mdk::Game::Scripts
         }
 
         auto old = obj.Position;
-        auto p = PathPosition(path, obj.PathTime) + obj.PathOrigin;
+        auto p = PathPosition(path, obj.PathTime) + obj.PathOrigin + PathSide(obj);
         auto pushes = (obj.Flags & MdkObject::FlagPathPushes) != 0;
         if (pushes)
         {

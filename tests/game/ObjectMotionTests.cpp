@@ -33,6 +33,8 @@ using Mdk::Tests::GameData;
 namespace
 {
     constexpr int Level = 7;
+    // The snowboard's level has the paths.
+    constexpr int PathLevel = 4;
     const std::string Arena = "DANT_1";
     // A model of the level, on the floor where the runner pickup waits.
     const std::string Model = "SW_H150";
@@ -45,12 +47,12 @@ namespace
         return device;
     }
 
-    std::shared_ptr<ScriptRuntime> CreateRuntime()
+    std::shared_ptr<ScriptRuntime> CreateRuntime(int number = Level)
     {
         auto& data = *GameData::Data();
-        auto level = std::make_shared<LevelData>(data, Level);
-        auto number = std::to_string(Level);
-        auto cmi = Cmi::Load(data.PathOf("TRAVERSE/LEVEL" + number + "/LEVEL" + number + ".CMI"));
+        auto level = std::make_shared<LevelData>(data, number);
+        auto name = std::to_string(number);
+        auto cmi = Cmi::Load(data.PathOf("TRAVERSE/LEVEL" + name + "/LEVEL" + name + ".CMI"));
         auto sprites = Bni::Load(data.PathOf("TRAVERSE/TRAVSPRT.BNI"));
         auto space = std::make_shared<ArenaSpace>();
         auto mixer = std::make_shared<SoundMixer>(Device(), [](const std::string&) { return std::optional<SoundMixer::Entry>(); });
@@ -109,4 +111,24 @@ DATA_TEST_CASE("ObjectMotionTests.RollingStaysOrthonormal")
     CHECK_NEAR(0.f, Vector3::Dot(rows[0], rows[1]), Tolerance);
     CHECK_NEAR(0.f, Vector3::Dot(rows[1], rows[2]), Tolerance);
     CHECK_NEAR(0.f, Vector3::Dot(rows[0], rows[2]), Tolerance);
+}
+
+// Opcode 199 (0x43c3b3): an object beside its path, to its left as it goes (LEVEL5's flyers).
+DATA_TEST_CASE("ObjectMotionTests.PathSideMovesOffThePath")
+{
+    constexpr float Side = 12.f;
+    constexpr int AnyPath = 147503;
+    auto runtime = CreateRuntime(PathLevel);
+    auto obj = std::make_shared<MdkObject>();
+    runtime->Motion->StartPath(*obj, AnyPath, 10.f, Vector3::Zero());
+    obj->PathSpeed = 1.f;
+    obj->PathSide = Side;
+    runtime->Motion->Update(*obj);
+
+    auto on = runtime->Motion->PathPosition(AnyPath, obj->PathTime);
+    auto along = on - runtime->Motion->PathPosition(AnyPath, obj->PathTime - 0.5f);
+    auto off = obj->Position - on;
+    CHECK_NEAR(Side, off.Length(), 0.01f);
+    CHECK_NEAR(0.f, off.X * along.X + off.Y * along.Y, 0.01f);
+    CHECK(along.X * off.Y - along.Y * off.X > 0.f);
 }

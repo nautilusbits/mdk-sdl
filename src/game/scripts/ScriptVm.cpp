@@ -1718,8 +1718,8 @@ namespace Mdk::Game::Scripts
             case 210: // set_2c0 (not identified)
                 obj.Value2c0 = Value(obj, o[0]);
                 break;
-            case 199: // set_104 (not identified)
-                obj.Value104 = Value(obj, o[0]);
+            case 199: // set_path_side
+                obj.PathSide = Value(obj, o[0]);
                 break;
             case 183: // switch_gosub: a gosub picked by a variable, returning after the table
             {

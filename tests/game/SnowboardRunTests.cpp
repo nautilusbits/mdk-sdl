@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include "game/level/TriangleGroups.h"
 #include "game/objects/MdkObject.h"
 #include "game/scripts/Rides.h"
+#include "game/scripts/ScriptMath.h"
 #include "game/scripts/ScriptRuntime.h"
 #include "shared/GameData.h"
 
@@ -198,7 +200,9 @@ DATA_TEST_CASE("SnowboardRunTests.SecondRunEndsInMeat5")
     auto& space = *spacePtr;
     auto board = BoardSecondRun(runtime, space);
 
-    // Down CMEAT_3, MEAT_4 and CMEAT_4, without keys: the script lets him off in MEAT_5.
+    // Down CMEAT_3, MEAT_4 and CMEAT_4, without keys (god: its riders shoot): the script lets him
+    // off in MEAT_5.
+    runtime.Kurt->Mortality = Mortality::God;
     Run(runtime, space, SecondRunSeconds * StepsPerSecond, [&] { return !runtime.Rides->OnBoard(); });
 
     CHECK_FALSE(runtime.Rides->OnBoard());
@@ -269,4 +273,54 @@ DATA_TEST_CASE("SnowboardRunTests.ThirdRunEnds")
     CHECK(runtime.CurrentArena == ThirdEnd);
     CHECK(runtime.Kurt->Feet.Y >= ThirdEndY);
     CHECK(runtime.Kurt->Feet.Y <= std::numeric_limits<float>::max());
+}
+
+// Issue #41: the alien riders raced away through the walls. They hold their distance ahead of Kurt
+// along his heading (0x43c50d: his yaw, 0x5739f0), not along their own, which is across the slope.
+DATA_TEST_CASE("SnowboardRunTests.RidersKeepNearKurt")
+{
+    // The original's margin around the distance (0x496930).
+    constexpr float Around = 5.f;
+    constexpr int Seconds = 60;
+    auto [runtimePtr, spacePtr, groups] = CreateRuntime();
+    auto& runtime = *runtimePtr;
+    auto& space = *spacePtr;
+    BoardSecondRun(runtime, space);
+    runtime.Kurt->Mortality = Mortality::God;
+
+    std::map<MdkObject*, float> before;
+    int riders = 0;
+    int racing = 0;
+    for (int i = 0; i < Seconds * StepsPerSecond / 2; i++)
+    {
+        // A tick of the scripts is two steps.
+        Run(runtime, space, 2);
+        auto heading = ScriptMath::FromAngle(runtime.KurtYaw);
+        std::map<MdkObject*, float> now;
+        for (const auto& o : runtime.Objects)
+        {
+            if (o->Dead || o->Path == 0 || (o->Flags & MdkObject::FlagPathSpeedByKurt) == 0)
+            {
+                continue;
+            }
+
+            now[o.get()] = o->PathSpeed;
+            auto away = o->Position - runtime.KurtPosition;
+            // Well past the margin: it moved since the speed was set.
+            auto ahead = away.X * heading.X + away.Y * heading.Y;
+            auto was = before.find(o.get());
+            if (was == before.end() || ahead < o->PathSpeeds[0] + Around * 4.f)
+            {
+                continue;
+            }
+
+            riders++;
+            racing += o->PathSpeed > was->second || o->PathSpeed == o->PathSpeeds[3] ? 1 : 0;
+        }
+
+        before = now;
+    }
+
+    CHECK(riders > 0);
+    CHECK(racing == 0);
 }

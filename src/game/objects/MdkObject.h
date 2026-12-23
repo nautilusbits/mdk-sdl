@@ -162,9 +162,10 @@ namespace Mdk::Game::Objects
         int ObeyLevel = 0;
         // Target mode (obj+7, opcode 251): 1 the aliens' target, 2 always targets Kurt.
         int TargetMode = 0;
-        // Values of opcodes 210 and 199 (obj+0x2c0, obj+0x104), not identified.
+        // Value of opcode 210 (obj+0x2c0), not identified.
         float Value2c0 = 0;
-        float Value104 = 0;
+        // Opcode 199 (obj+0x104): the distance left of its path.
+        float PathSide = 0;
 
         // Movement state.
         // Movement command (obj+0x11e): 0 idle, 1 formation, 6 chase, 43/78 go to the

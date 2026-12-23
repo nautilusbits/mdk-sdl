@@ -73,7 +73,7 @@ namespace Mdk::Game::Scripts
             visit("ObeyLevel", o.ObeyLevel, Field::Writable);
             visit("TargetMode", o.TargetMode, Field::Writable);
             visit("Value2c0", o.Value2c0, Field::Writable);
-            visit("Value104", o.Value104, Field::Writable);
+            visit("Value104", o.PathSide, Field::Writable);
             visit("MoveCommand", o.MoveCommand, Field::Writable);
             visit("MoveParameter", o.MoveParameter, Field::Writable);
             visit("MoveDestination", o.MoveDestination, Field::Writable);

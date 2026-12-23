@@ -83,7 +83,7 @@ namespace Mdk::Game::Scripts
         void Updraft(Objects::MdkObject& obj);
 
         // path_speed_by_kurt (opcode 164, 0x43c258): the path speed goes towards the speed for
-        // Kurt being ahead of, around, or behind the set distance (along the object's heading), by
+        // Kurt being ahead of, around, or behind the set distance (along Kurt's heading), by
         // (near - far) × 0.5 per second.
         void UpdatePathSpeed(Objects::MdkObject& obj);
 
@@ -93,6 +93,9 @@ namespace Mdk::Game::Scripts
 
     private:
         void UpdatePath(Objects::MdkObject& obj);
+
+        // How far beside its path an object is (opcode 199, 0x43c3b3): to the left along it.
+        Vector3 PathSide(const Objects::MdkObject& obj);
 
     public:
         // Starts following a path (follow_path): time in frames, origin = the path's offset.
