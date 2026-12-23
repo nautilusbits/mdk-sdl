@@ -10,6 +10,7 @@
 #include "formats/Glb.h"
 #include "formats/Model.h"
 #include "game/mods/ModImages.h"
+#include "game/mods/ModSkin.h"
 #include "game/mods/ModelSwap.h"
 
 namespace Mdk::Game::Mods
@@ -49,7 +50,7 @@ namespace Mdk::Game::Mods
                 continue;
             }
 
-            auto swap = Read(*path, *model);
+            auto swap = Read<ModelSwap>(*path, *model);
             if (swap == nullptr)
             {
                 continue;
@@ -63,6 +64,21 @@ namespace Mdk::Game::Mods
         }
 
         return loaded;
+    }
+
+    std::shared_ptr<ModSkin> ModModels::Skin(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const Formats::Model& model)
+    {
+        for (const auto& m : mods)
+        {
+            const auto files = Files(m, level);
+            const auto found = files.find(model.Name);
+            if (found != files.end())
+            {
+                return Read<ModSkin>(found->second, model);
+            }
+        }
+
+        return nullptr;
     }
 
     std::shared_ptr<ModelSwap> ModModels::Of(const Formats::Model& model) const
@@ -101,12 +117,13 @@ namespace Mdk::Game::Mods
         return files;
     }
 
-    std::shared_ptr<ModelSwap> ModModels::Read(const ModFile& path, const Formats::Model& model)
+    template <typename Swap>
+    std::shared_ptr<Swap> ModModels::Read(const ModFile& path, const Formats::Model& model)
     {
         try
         {
             std::vector<std::string> unknown;
-            auto swap = ModelSwap::Of(Formats::Glb::Read(path.Read()), model, unknown);
+            auto swap = Swap::Of(Formats::Glb::Read(path.Read()), model, unknown);
             if (!unknown.empty())
             {
                 Console::Error().WriteLine(std::format("Mod model {}: no part {} in {}", path.ToString(), Str::Join(", ", unknown), model.Name));

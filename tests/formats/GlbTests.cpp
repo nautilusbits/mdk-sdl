@@ -1,7 +1,10 @@
 #include <doctest.h>
 
+#include <algorithm>
 #include <cstring>
+#include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "formats/Glb.h"
@@ -130,6 +133,159 @@ TEST_CASE("GlbTests.ReadsAnotherExportersFile")
     }
 
     CHECK(-1 == primitive.Material);
+}
+
+namespace
+{
+    // A triangle on a skin of two joints: ARM's node 10 along x with an inverse bind of -4, HEAD's at 0.
+    // `from` in its JSON becomes `to`.
+    std::vector<byte> SkinnedFile(byte lastJoint, const std::string& from = "", const std::string& to = "",
+        const std::string& from2 = "", const std::string& to2 = "")
+    {
+        std::vector<byte> bin;
+        for (auto v : {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f})
+        {
+            Append(bin, v);
+        }
+
+        bin.insert(bin.end(), {0, 0, 0, 0, 1, 0, 0, 0, 0, lastJoint, 0, 0});
+        bin.insert(bin.end(), {255, 0, 0, 0, 255, 0, 0, 0, 51, 204, 0, 0});
+        for (auto x : {-4.0f, 0.0f})
+        {
+            for (auto v : {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, x, 0.0f, 0.0f, 1.0f})
+            {
+                Append(bin, v);
+            }
+        }
+
+        std::string json = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,2]}],
+ "nodes":[{"name":"rig","children":[1,3]},{"name":"ARM","translation":[10,0,0]},
+          {"name":"KURT","translation":[99,0,0],"mesh":0,"skin":0},{"name":"HEAD"}],
+ "skins":[{"joints":[1,3],"inverseBindMatrices":3}],
+ "meshes":[{"primitives":[{"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2}}]}],
+ "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+              {"bufferView":1,"componentType":5121,"count":3,"type":"VEC4"},
+              {"bufferView":2,"componentType":5121,"normalized":true,"count":3,"type":"VEC4"},
+              {"bufferView":3,"componentType":5126,"count":2,"type":"MAT4"}],
+ "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12},
+                {"buffer":0,"byteOffset":48,"byteLength":12},{"buffer":0,"byteOffset":60,"byteLength":128}],
+ "buffers":[{"byteLength":188}]})";
+        for (const auto& [old, changed] : {std::pair(from, to), std::pair(from2, to2)})
+        {
+            REQUIRE(json.find(old) != std::string::npos);
+            json.replace(json.find(old), old.size(), changed);
+        }
+
+        return Pack(json, bin);
+    }
+}
+
+// A skin: the joints' names and ways to the pose, each vertex's shares; the skinned node's own
+// transform doesn't count.
+TEST_CASE("GlbTests.ReadsSkins")
+{
+    auto scene = Glb::Read(SkinnedFile(1));
+
+    REQUIRE(scene.Meshes.size() == 1);
+    auto& mesh = scene.Meshes[0];
+    REQUIRE(mesh.Joints.size() == 2);
+    CHECK("ARM" == mesh.Joints[0].Name);
+    CHECK("HEAD" == mesh.Joints[1].Name);
+    CHECK(Vector3(7, 0, 0) == Vector3::Transform(Vector3(1, 0, 0), mesh.Joints[0].ToPose));
+    auto& primitive = mesh.Primitives[0];
+    CHECK(Vector3(1, 0, 0) == primitive.Positions[1]);
+    REQUIRE(primitive.Skin.size() == 3);
+    CHECK(1 == primitive.Skin[1].Joints[0]);
+    CHECK(0.2f == doctest::Approx(primitive.Skin[2].Weights[0]));
+    CHECK(0.8f == doctest::Approx(primitive.Skin[2].Weights[1]));
+}
+
+TEST_CASE("GlbTests.RefusesJointsOutOfRange")
+{
+    CHECK_THROWS_AS(Glb::Read(SkinnedFile(2)), InvalidDataException);
+}
+
+// A mod's file may come from anyone: a small one mustn't unfold into endless memory or work.
+TEST_CASE("GlbTests.RefusesEndlessSkins")
+{
+    std::string joints = "[1";
+    for (auto i = 0; i < 2000; i++)
+    {
+        joints += ",3";
+    }
+
+    CHECK_THROWS_AS(Glb::Read(SkinnedFile(1, "[1,3],", joints + "],")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(SkinnedFile(1, "\"ARM\"", "\"" + std::string(5000, 'A') + "\"")), InvalidDataException);
+}
+
+TEST_CASE("GlbTests.RefusesEndlessTriangles")
+{
+    // 30,000 corners at one point, drawn by 300 primitives.
+    const std::vector<byte> bin(30012);
+    std::string primitives = R"({"attributes":{"POSITION":0},"indices":1})";
+    const auto one = primitives;
+    for (auto i = 1; i < 300; i++)
+    {
+        primitives += "," + one;
+    }
+
+    const auto json = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"ARM","mesh":0}],
+ "meshes":[{"primitives":[)" + primitives + R"(]}],
+ "accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"VEC3"},
+              {"bufferView":0,"byteOffset":12,"componentType":5121,"count":30000,"type":"SCALAR"}],
+ "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":30012}],"buffers":[{"byteLength":30012}]})";
+    CHECK_THROWS_AS(Glb::Read(Pack(json, bin)), InvalidDataException);
+}
+
+// A rig over many part nodes: each names the same skin.
+TEST_CASE("GlbTests.ReadsOneSkinOnManyNodes")
+{
+    std::string joints = "[1,3";
+    for (auto i = 0; i < 98; i++)
+    {
+        joints += ",3";
+    }
+
+    std::string nodes = R"("name":"HEAD"})";
+    std::string roots = "[0,2";
+    for (auto i = 4; i < 34; i++)
+    {
+        nodes += R"(,{"mesh":0,"skin":0})";
+        roots += "," + std::to_string(i);
+    }
+
+    auto file = SkinnedFile(1, R"("name":"HEAD"}],
+ "skins":[{"joints":[1,3],)", nodes + R"(],"skins":[{"joints":)" + joints + "],", R"("nodes":[0,2])", "\"nodes\":" + roots + "]");
+    CHECK(Glb::Read(file).Meshes.size() == 31);
+}
+
+TEST_CASE("GlbTests.RefusesEndlessNames")
+{
+    auto scene = Triangle();
+    scene.Meshes[0].Name = std::string(5000, 'A');
+    CHECK_THROWS_AS(Glb::Read(Glb::Write(scene)), InvalidDataException);
+}
+
+// Weights past 1 (here 255, not normalized) and joints placed beyond numbers.
+TEST_CASE("GlbTests.RefusesWildSkins")
+{
+    CHECK_THROWS_AS(Glb::Read(SkinnedFile(1, "\"normalized\":true,", "")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(SkinnedFile(1, "[10,0,0]", "[1e38,0,0],\"scale\":[1e38,1,1]")), InvalidDataException);
+}
+
+TEST_CASE("GlbTests.RefusesPointsBeyondNumbers")
+{
+    auto scene = Triangle();
+    constexpr auto Marker = 1234.5f;
+    constexpr auto Nan = std::numeric_limits<float>::quiet_NaN();
+    scene.Meshes[0].Primitives[0].Positions[1].Y = Marker;
+    auto file = Glb::Write(scene);
+    std::vector<byte> marker;
+    Append(marker, Marker);
+    const auto at = std::search(file.begin(), file.end(), marker.begin(), marker.end());
+    REQUIRE(at != file.end());
+    std::memcpy(&*at, &Nan, sizeof(Nan));
+    CHECK_THROWS_AS(Glb::Read(file), InvalidDataException);
 }
 
 TEST_CASE("GlbTests.RefusesOtherFiles")

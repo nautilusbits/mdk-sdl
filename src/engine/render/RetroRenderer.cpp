@@ -465,6 +465,7 @@ namespace Mdk::Engine::Render
         CreateRgbaTexture(1, 1, std::array<byte, sizeof(uint)>{});
 
         _farShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_far", 0, false), &Shaders);
+        _imageShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_image", 1, false), &Shaders);
         const auto box = BoxVertices(SkyBoxHalf);
         _skyBox = _engine->create_mesh(box.data(), box.size());
     }
@@ -516,6 +517,16 @@ namespace Mdk::Engine::Render
         return AddTexture(_engine->create_rgba_texture(width, height, rgba.data(), rgba.size()));
     }
 
+    std::optional<int> Renderer::CreateImage(int width, int height, std::span<const byte> rgba)
+    {
+        if (!Replaceable(width, height, 1))
+        {
+            return std::nullopt;
+        }
+
+        return AddTexture(_engine->create_rgba_texture(width, height, rgba.data(), rgba.size(), true, Retro::TextureMips::Built));
+    }
+
     void Renderer::UpdateTexture(int texture, int width, int height, std::span<const byte> pixels)
     {
         _engine->update_texture(_textures[texture], width, height, pixels.data(), pixels.size());
@@ -562,6 +573,16 @@ namespace Mdk::Engine::Render
             auto mirror = PanoramaMaterial(*Panorama, Panorama->MirrorSky, _mirrorShader, material.RowShift);
             mirror.depth_layer = material.DepthLayer;
             return mirror;
+        }
+
+        if (material.Shading == Shading::Image)
+        {
+            Retro::Material image(TextureOf(material.Texture), {}, ToVec(material.Colour), 1, StateOf(material.Pass, material.Blend));
+            image.shader = _imageShader;
+            image.parameters = ToVec(material.Added);
+            image.sampling = Retro::Sampling::Linear;
+            image.depth_layer = material.DepthLayer;
+            return image;
         }
 
         // Flat colours have no palette either.

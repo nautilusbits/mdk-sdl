@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,9 +13,9 @@
 namespace Mdk::Formats
 {
     // glTF 2.0 binary files (.glb), the subset mods use: named nodes with triangle meshes
-    // (positions, first UVs, indices), materials of a base colour and an embedded PNG. Read: node
+    // (positions, first UVs, indices), skins, materials of a base colour and an embedded PNG. Read: node
     // transforms (matrix or TRS, parents' included) are applied, normals and the rest ignored; written:
-    // one node per mesh, no transform. Coordinates stay glTF's (Y up); callers convert.
+    // one node per mesh, no transform, no skin. Coordinates stay glTF's (Y up); callers convert.
     //   "glTF" u32 version 2, u32 length │ u32 length "JSON" text │ u32 length "BIN\0" data   (little-endian, 4-aligned)
     //   node ─► mesh ─► primitives ─► accessors (POSITION, TEXCOORD_0, indices) ─► bufferViews ─► BIN
     //                              └► material ─► pbrMetallicRoughness: baseColorFactor, baseColorTexture ─► image (PNG in a bufferView)
@@ -30,6 +31,39 @@ namespace Mdk::Formats
             bool operator==(const Material&) const = default;
         };
 
+        // The most a file may hold, all its nodes together: small files mustn't unfold into endless
+        // memory or work (shared accessors, images, a skin on many nodes). Refused past it.
+        // Elements read: positions, UVs, indices, joints, weights.
+        static constexpr size_t MaxElements = 8'000'000;
+        static constexpr size_t MaxMeshes = 16'384;
+        static constexpr size_t MaxPngBytes = size_t{1} << 29;
+        // A skin's joints, and all meshes' (each has its skin's).
+        static constexpr size_t MaxJoints = 1024;
+        static constexpr size_t MaxJointUses = 65'536;
+        // A joint's or a mesh's name.
+        static constexpr size_t MaxName = 256;
+
+        // A vertex's joints (indices into the mesh's) and how much each moves it.
+        static constexpr int Influences = 4;
+
+        struct Influence
+        {
+            std::array<int, Influences> Joints{};
+            std::array<float, Influences> Weights{};
+
+            bool operator==(const Influence&) const = default;
+        };
+
+        // A skin's joint: its node's name, and the way from the mesh to the pose the file's nodes stand in.
+        //   mesh point ─► inverse bind matrix ─► joint's node, in the scene
+        struct Joint
+        {
+            std::string Name;
+            Matrix4x4 ToPose;
+
+            bool operator==(const Joint&) const = default;
+        };
+
         // Triangles of one material (-1: none).
         struct Primitive
         {
@@ -37,15 +71,19 @@ namespace Mdk::Formats
             std::vector<Vector2> Uvs;
             std::vector<int> Indices;
             int Material = -1;
+            // Per vertex; empty without a skin.
+            std::vector<Influence> Skin;
 
             bool operator==(const Primitive&) const = default;
         };
 
-        // A node's mesh, named after the node (else the mesh).
+        // A node's mesh, named after the node (else the mesh). With joints (a skin) its points stay
+        // the file's own: glTF ignores a skinned node's transform.
         struct Mesh
         {
             std::string Name;
             std::vector<Primitive> Primitives;
+            std::vector<Joint> Joints;
 
             bool operator==(const Mesh&) const = default;
         };

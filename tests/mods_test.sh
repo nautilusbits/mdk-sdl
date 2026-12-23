@@ -59,6 +59,7 @@ expect "summary" "^Exported to .*: [0-9]* textures, [0-9]* images, [0-9]* models
 [ -s "$EXPORT/images/LEVEL3/SC_STAT.png" ]; check "the HUD's panel" $?
 [ -s "$EXPORT/images/FONTBIG.png" ]; check "a font" $?
 [ -s "$EXPORT/models/LEVEL3/XG.glb" ]; check "the grunt's model" $?
+[ -s "$EXPORT/models/KURT.glb" ]; check "the fall's Kurt" $?
 
 for FILE in "$EXPORT"/textures/LEVEL3/H1_*.png; do
 	cp "$EXPORT/textures/LEVEL3/H4_MUD.png" "$MOD/textures/LEVEL3/$(basename "$FILE")"
@@ -124,6 +125,65 @@ open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + ch
 EOF
 check "a huge PNG" $?
 shot "$HUGE" "$OUT_DIR/huge.bmp" --enhanced; check "screenshot" $?
+
+echo "fall's Kurt"
+# One mesh on bones named as parts (KURT.glb) replaces him in the enhanced look only; one whose
+# image is larger than the GPU takes, or that is broken, leaves the original.
+fall() {
+	OUT=$(MDK_USER_DIR="$OUT_DIR/$1" timeout 60 "$MDK" --mute --fall=3 --wait=6 --screenshot="$OUT_DIR/$1.bmp" $2 2>&1)
+	[ -s "$OUT_DIR/$1.bmp" ]
+}
+
+for M in kurt kurt_huge kurt_broken; do
+	mkdir -p "$OUT_DIR/$M/mods/$M/models"
+	printf 'name=Kurt\n' > "$OUT_DIR/$M/mods/$M/mod.txt"
+done
+"${PYTHON:-python3}" - "$OUT_DIR" "$HUGE/mods/huge/textures/LEVEL3/H1_FLR.png" << 'EOF'
+import json, struct, sys
+def glb(path, png):
+    positions = struct.pack("<9f", -2, 0, 0, 2, 0, 0, 0, 0, 4)
+    joints = bytes([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
+    weights = struct.pack("<12f", *[1, 0, 0, 0] * 3)
+    parts = [positions, joints, weights] + ([png + bytes(-len(png) % 4)] if png else [])
+    views, at = [], 0
+    for p in parts:
+        views.append({"buffer": 0, "byteOffset": at, "byteLength": len(p)})
+        at += len(p)
+    root = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
+        "nodes": [{"name": "SUIT", "mesh": 0, "skin": 0}, {"name": "CHEST"}, {"name": "HEAD"}],
+        "skins": [{"joints": [1, 2]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}, "material": 0}]}],
+        "materials": [{"name": "SUIT", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}} if png else {}}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5121, "count": 3, "type": "VEC4"},
+            {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC4"}],
+        "bufferViews": views, "buffers": [{"byteLength": at}]}
+    if png:
+        root["textures"] = [{"source": 0}]
+        root["images"] = [{"bufferView": 3, "mimeType": "image/png"}]
+    text = json.dumps(root).encode()
+    text += b" " * (-len(text) % 4)
+    data = b"".join(parts)
+    open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data))
+        + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(data), b"BIN\0") + data)
+folder = sys.argv[1] + "/%s/mods/%s/models/KURT.glb"
+glb(folder % ("kurt", "kurt"), None)
+glb(folder % ("kurt_huge", "kurt_huge"), open(sys.argv[2], "rb").read())
+open(folder % ("kurt_broken", "kurt_broken"), "wb").write(b"glTF broken")
+EOF
+check "three models" $?
+fall kurt --enhanced; check "enhanced" $?
+expect "replaced" "^Mods: fall's Kurt replaced"
+fall kurt; check "original" $?
+! echo "$OUT" | grep -q "fall's Kurt"; check "original: kept" $?
+# Pause, Options, Graphics: the look's first there; the fall goes on under it.
+LOOK=Menu.Back@3,Menu.Down@3.2,Menu.Accept@3.4,Menu.Down@3.6,Menu.Accept@3.8,Menu.Accept@4
+fall kurt "--enhanced --press=$LOOK"; check "look changed in the pause menu" $?
+expect "back to the original" "^Mods: fall's Kurt back to the original"
+fall kurt_huge --enhanced; check "huge image" $?
+expect "huge image: kept" "^Mods: fall's Kurt kept"
+fall kurt_broken --enhanced; check "broken file" $?
+expect "broken file: named" "^Mod model .*KURT"
 
 [ $FAILED = 0 ] && echo PASSED && exit 0
 echo FAILED

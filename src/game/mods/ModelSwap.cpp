@@ -54,13 +54,45 @@ namespace Mdk::Game::Mods
             return nullptr;
         }
 
+        return std::make_shared<ModelSwap>(model, std::move(parts), SurfacesOf(scene));
+    }
+
+    std::vector<ModelSwap::Surface> ModelSwap::SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes)
+    {
         std::vector<Surface> surfaces;
+        size_t bytes = 0;
         for (const auto& m : scene.Materials)
         {
             surfaces.push_back(Surface{m.Name, ToSrgb(m.Colour), m.Png ? Decode(*m.Png) : std::nullopt});
+            const auto& image = surfaces.back().Image;
+            bytes += image ? image->Rgba.size() : 0;
+            if (bytes > maxBytes)
+            {
+                throw InvalidDataException("glTF images too large together");
+            }
         }
 
-        return std::make_shared<ModelSwap>(model, std::move(parts), std::move(surfaces));
+        return surfaces;
+    }
+
+    Vector3 ModelSwap::AtRest(const Formats::Glb::Mesh& mesh, const Formats::Glb::Primitive& primitive, size_t vertex)
+    {
+        const auto position = primitive.Positions[vertex];
+        if (primitive.Skin.empty())
+        {
+            return position;
+        }
+
+        auto rest = Vector3::Zero();
+        auto sum = 0.f;
+        const auto& influence = primitive.Skin[vertex];
+        for (auto k = 0; k < Formats::Glb::Influences; k++)
+        {
+            rest += Vector3::Transform(position, mesh.Joints[influence.Joints[k]].ToPose) * influence.Weights[k];
+            sum += influence.Weights[k];
+        }
+
+        return sum > 0.f ? rest / sum : Vector3::Transform(position, mesh.Joints[influence.Joints[0]].ToPose);
     }
 
     ModelSwap::Mesh ModelSwap::Merge(const Formats::Glb::Mesh& mesh)
@@ -69,9 +101,9 @@ namespace Mdk::Game::Mods
         for (const auto& primitive : mesh.Primitives)
         {
             const auto first = static_cast<int>(merged.Vertices.size());
-            for (const auto& position : primitive.Positions)
+            for (size_t v = 0; v < primitive.Positions.size(); v++)
             {
-                merged.Vertices.push_back(ToMdk(position));
+                merged.Vertices.push_back(ToMdk(AtRest(mesh, primitive, v)));
             }
 
             merged.Uvs.insert(merged.Uvs.end(), primitive.Uvs.begin(), primitive.Uvs.end());

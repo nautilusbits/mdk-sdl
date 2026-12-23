@@ -67,6 +67,12 @@ namespace Mdk::Game::Mods
         static std::shared_ptr<ModelSwap> Of(const Formats::Glb::Scene& scene, const Formats::Model& model,
             std::vector<std::string>& unknown);
 
+        // The most a model's images may take decoded.
+        static constexpr size_t MaxImageBytes = size_t{1} << 30;
+
+        // A scene's materials, their PNGs decoded; InvalidDataException past maxBytes.
+        static std::vector<Surface> SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes = MaxImageBytes);
+
         // glTF's base colour is linear; the game's colours sRGB.
         static Vector4 ToSrgb(Vector4 linear);
 
@@ -87,6 +93,9 @@ namespace Mdk::Game::Mods
         std::vector<std::shared_ptr<PartFit>> _fits;
         // The draw's transform of each replaced part (scratch).
         std::vector<Matrix4x4> _poses;
+
+        // A vertex where its joints put it in the file's pose (itself without a skin).
+        static Vector3 AtRest(const Formats::Glb::Mesh& mesh, const Formats::Glb::Primitive& primitive, size_t vertex);
 
         // A node's primitives as one mesh, in MDK coordinates; no material: a white one at the end.
         static Mesh Merge(const Formats::Glb::Mesh& mesh);

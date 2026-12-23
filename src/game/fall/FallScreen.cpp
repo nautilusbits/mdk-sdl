@@ -19,6 +19,8 @@
 #include "game/hud/Messages.h"
 #include "game/menu/PauseMenu.h"
 #include "game/menu/Ui.h"
+#include "game/mods/ModModels.h"
+#include "game/mods/ModSkin.h"
 
 namespace Mdk::Game::Fall
 {
@@ -48,6 +50,7 @@ namespace Mdk::Game::Fall
         _pause = std::make_shared<Menu::PauseMenu>(ui);
 
         auto models = _view->Models;
+        LoadKurt();
         auto animationOf = [&models](const std::string& name)
         {
             auto animation = models->Animation(name);
@@ -67,9 +70,43 @@ namespace Mdk::Game::Fall
             Str::Join(",", setup.Pickups)));
     }
 
+    void FallScreen::LoadKurt()
+    {
+        auto& models = *_view->Models;
+        models.Skinning = FallModels::Skins::Hidden;
+        const auto kurt = models.Find(KurtModel);
+        auto skin = kurt ? Mods::ModModels::Skin(_ui.Mods->Files(_ui.Settings()), _state.Level, *kurt) : nullptr;
+        if (skin == nullptr)
+        {
+            return;
+        }
+
+        _hasModKurt = models.Replace(KurtModel, std::move(skin));
+        if (!_hasModKurt)
+        {
+            Console::WriteLine("Mods: fall's Kurt kept, the GPU doesn't take the mod's");
+        }
+    }
+
+    void FallScreen::ShowKurt()
+    {
+        using Skins = FallModels::Skins;
+
+        const auto wanted = _hasModKurt && _ui.Settings().Graphics == Flow::Graphics::Enhanced ? Skins::Shown : Skins::Hidden;
+        auto& skinning = _view->Models->Skinning;
+        if (skinning == wanted)
+        {
+            return;
+        }
+
+        skinning = wanted;
+        Console::WriteLine(wanted == Skins::Shown ? "Mods: fall's Kurt replaced" : "Mods: fall's Kurt back to the original");
+    }
+
     Event FallScreen::Frame(float elapsed, const std::optional<std::string>& screenshot)
     {
         auto& input = _ui.Input();
+        ShowKurt();
 
         // The pause menu: the fall waits under it.
         if (_pause->Open())

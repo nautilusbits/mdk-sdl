@@ -1,10 +1,15 @@
 #include "game/fall/FallModels.h"
 
+#include <array>
 #include <bit>
+#include <format>
 #include <functional>
+#include <stdexcept>
 
+#include "core/Console.h"
 #include "core/Dictionary.h"
 #include "core/DotNet.h"
+#include "game/mods/ModSkin.h"
 
 namespace Mdk::Game::Fall
 {
@@ -14,6 +19,8 @@ namespace Mdk::Game::Fall
 
     namespace
     {
+        constexpr std::array<byte, 4> WhitePixel = { 255, 255, 255, 255 };
+
         // The (material, pen) key of a surface's triangles.
         using SurfaceKey = std::pair<Material, int>;
 
@@ -74,6 +81,13 @@ namespace Mdk::Game::Fall
     // frame, pass how it meets the scene.
     void FallModels::Draw(const std::string& name, Matrix4x4 world, const std::string& animation, int frame, int textureFrame, Pass pass)
     {
+        const auto skinned = _skins.find(name);
+        if (Skinning == Skins::Shown && skinned != _skins.end())
+        {
+            DrawSkin(skinned->second, world, PoseOf(*Get(name), animation, frame));
+            return;
+        }
+
         auto key = std::make_tuple(name, animation, frame);
         auto found = _meshes.find(key);
         if (found == _meshes.end())
@@ -98,6 +112,96 @@ namespace Mdk::Game::Fall
             material.Pass = pass;
             _renderer.Draw(mesh->Mesh, batch.First, batch.Count, material, textureFrame, world);
         }
+    }
+
+    bool FallModels::Replace(const std::string& name, std::shared_ptr<Mods::ModSkin> skin)
+    {
+        // The GPU's memory or limits: what was made goes, the original stays.
+        const auto before = _renderer.Mark();
+        try
+        {
+            if (Upload(name, std::move(skin)))
+            {
+                return true;
+            }
+        }
+        catch (const std::runtime_error& e)
+        {
+            Console::Error().WriteLine(std::format("Mod model {}: {}", name, e.what()));
+        }
+
+        _renderer.Release(before);
+        return false;
+    }
+
+    bool FallModels::Upload(const std::string& name, std::shared_ptr<Mods::ModSkin> skin)
+    {
+        Skinned skinned;
+        for (const auto& b : skin->Batches)
+        {
+            const auto& s = skin->Surfaces[b.Surface];
+            const auto image = s.Image ? _renderer.CreateImage(s.Image->Width, s.Image->Height, s.Image->Rgba) : _renderer.CreateImage(1, 1, WhitePixel);
+            if (!image)
+            {
+                return false;
+            }
+
+            const auto colour = s.Image ? Vector4::One() : s.Colour;
+            const auto material = Material(*image, Material::None, colour, 1, Pass::DoubleSided, 0.f, Engine::Render::Shading::Image);
+            const auto first = static_cast<int>(skinned.Vertices.size());
+            for (const auto corner : b.Corners)
+            {
+                skinned.Vertices.emplace_back(Vector3::Zero(), skin->Uvs[corner]);
+            }
+
+            skinned.Batches.push_back(Batch{ first, static_cast<int>(b.Corners.size()), material, NoPen });
+        }
+
+        skinned.Mesh = _renderer.CreateDynamicMesh(static_cast<int>(skinned.Vertices.size()));
+        skinned.Skin = std::move(skin);
+        _skins[name] = std::move(skinned);
+        return true;
+    }
+
+    void FallModels::DrawSkin(Skinned& skinned, const Matrix4x4& world, const std::vector<std::vector<Vector3>>& pose)
+    {
+        const auto& posed = skinned.Skin->Pose(pose);
+        auto at = skinned.Vertices.begin();
+        for (const auto& b : skinned.Skin->Batches)
+        {
+            for (const auto corner : b.Corners)
+            {
+                (at++)->Position = posed[corner];
+            }
+        }
+
+        _renderer.UpdateMesh(skinned.Mesh, skinned.Vertices);
+
+        const auto added = _palette->Apply(Vector4(0.f, 0.f, 0.f, 1.f));
+        const auto keep = _palette->Apply(Vector4::One()).Y - added.Y;
+        for (const auto& batch : skinned.Batches)
+        {
+            auto material = batch.Material;
+            material.Colour = material.Colour * keep;
+            material.Added = added;
+            _renderer.Draw(skinned.Mesh, batch.First, batch.Count, material, 0, world);
+        }
+    }
+
+    std::vector<std::vector<Vector3>> FallModels::PoseOf(const Formats::Model& model, const std::string& animation, int frame)
+    {
+        if (animation.empty())
+        {
+            return model.RestPose();
+        }
+
+        auto baked = _baked.find(animation);
+        if (baked == _baked.end())
+        {
+            baked = _baked.emplace(animation, Animation(animation)->Bake(model)).first;
+        }
+
+        return baked->second[frame];
     }
 
     std::shared_ptr<Formats::Model> FallModels::Get(const std::string& name)
@@ -127,18 +231,7 @@ namespace Mdk::Game::Fall
             return std::nullopt;
         }
 
-        auto pose = model->RestPose();
-        if (!animation.empty())
-        {
-            auto baked = _baked.find(animation);
-            if (baked == _baked.end())
-            {
-                baked = _baked.emplace(animation, Animation(animation)->Bake(*model)).first;
-            }
-
-            pose = baked->second[frame];
-        }
-
+        auto pose = PoseOf(*model, animation, frame);
         Mdk::Dictionary<SurfaceKey, SurfaceTriangles, SurfaceKeyHash> bySurface;
         for (auto p = 0; p < static_cast<int>(model->PartList.size()); p++)
         {

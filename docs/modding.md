@@ -108,7 +108,8 @@ as-is: see the legal note.
   textures use this; hand-made mods rarely need it.
 
 Not replaceable: the sky, effects' sprites (explosions, sparks), the fall's and the stream's 3D
-views, videos, the statistics pages are by name only (not exported).
+views (but Kurt in the fall: "One mesh over many parts"), videos, the statistics pages
+are by name only (not exported).
 
 ### Example: replace a floor texture (LEVEL3's start)
 
@@ -156,8 +157,29 @@ part's **look** only:
   `baseColorFactor`. A material without an image **named as an original material** (`XG_BOD`,
   `PEN_16`, `GLASS1`) uses the game's (its texture, animated or not, glass, mirrors). Exported
   models embed their textures: remove the image to keep the original's.
-- Not read: skins, morph targets, animations, cameras, lights, external files, `.gltf` with
+- Skins: `JOINTS_0`, `WEIGHTS_0` (four joints a vertex), only for "One mesh over many parts".
+- Not read: morph targets, animations, cameras, lights, external files, `.gltf` with
   separate files, sparse accessors, KTX/JPEG images.
+
+### One mesh over many parts (skins)
+
+Kurt in the fall between levels can be one mesh that bends, not separate parts: `models/KURT.glb`
+(any level; enhanced look only).
+
+1. Export (`--export-assets`) and open `models/KURT.glb` in Blender: 18 separate parts in the
+   original's rest pose, `HEAD`, `NECK`, `CHEST`, `ABDOMEN`, `UPERARM-L`, `WRIST-L`, `HAND-L`,
+   `THIGH-L`, `SHIN-L`, `FOOT-L`, `TOE-L` (and `-R`).
+2. Make an armature with one bone per part, named as the part, placed inside it.
+3. Fit your mesh over the parts, bind it to the armature (up to four bones a vertex), delete the
+   original parts. A mesh modelled in another pose works too: bind it there, then pose the bones so
+   that it lies over the parts, and export without "Use Rest Position Armature".
+4. Export as glTF Binary to `mods/my-kurt/models/KURT.glb`.
+5. `mdk --fall=3 --enhanced`; the output says `Mods: fall's Kurt replaced`.
+
+- Each bone follows its part through the original animation. Parts without a bone just don't show.
+- A bone naming no part is reported (`no part TAIL in KURT`); its vertices follow their other bones.
+- The mesh draws unlit, as the original does: paint the light into the texture.
+- At most 200,000 triangles and 256 materials (posed again every frame).
 
 ### Example: replace the grunt's head
 

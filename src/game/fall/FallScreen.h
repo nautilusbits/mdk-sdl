@@ -52,6 +52,7 @@ namespace Mdk::Game::Fall
         static constexpr int MaxVoices = 8;
         static constexpr float MessageSeconds = 3.f;
         static constexpr float PrintInterval = 1.f;
+        static constexpr const char* KurtModel = "KURT";
 
         Menu::Ui& _ui;
         Flow::GameState& _state;
@@ -67,6 +68,13 @@ namespace Mdk::Game::Fall
         // The gamepad's vibration, and the health it last saw.
         Rumble _rumble;
         std::optional<int> _healthWas;
+        bool _hasModKurt = false;
+
+        // Loads the mods' Kurt, whatever the look: it may change under the pause menu.
+        void LoadKurt();
+
+        // The mods' Kurt in the enhanced look, else the original's.
+        void ShowKurt();
 
         // A frame under the pause menu: the fall drawn as it stopped, the menu over it.
         Flow::Event Paused(float elapsed, const std::optional<std::string>& screenshot);

@@ -99,6 +99,8 @@ namespace Mdk::Game::Mods
             images++;
         }
 
+        WriteKurt(*data, Path::Combine(folder, ModModels::FolderName));
+        models++;
         return std::format("{} textures, {} images, {} models", textures, images, models);
     }
 
@@ -112,6 +114,19 @@ namespace Mdk::Game::Mods
             const auto rgba = HdTextures::TextureExport::Frame(texture, palette, f);
             File::WriteAllBytes(Path::Combine(folder, file), Formats::Png::Encode(texture.Width, texture.Height, rgba, Formats::Png::Channels::Rgba));
         }
+    }
+
+    void AssetExport::WriteKurt(const Formats::MdkData& data, const std::string& folder)
+    {
+        const std::string name = "KURT";
+        const auto bni = Formats::Bni::Load(data.PathOf("FALL3D/FALL3D.BNI"));
+        const auto& bytes = *bni->Bytes();
+        const auto model = Formats::Model::Parse(name, bytes, bni->Entries().At(name).Offset, Formats::Model::Header::NoFlags,
+            Formats::Model::Parts::Named);
+        const auto palette = Formats::Palette::FromRgb(std::span<const byte>(bytes.data() + bni->Entries().At("FALLP1").Offset, Formats::Palette::Size * 3));
+        const auto scene = ModelExport::Scene(*model, *palette, {Formats::TextureArchive::Load(data.PathOf("FALL3D/FALL3D_1.MTI"))});
+        Directory::CreateDirectory(folder);
+        File::WriteAllBytes(Path::Combine(folder, name + ".glb"), Formats::Glb::Write(scene));
     }
 
     int AssetExport::WriteModels(const std::string& folder, Level::LevelData& level, Formats::Cmi& cmi)

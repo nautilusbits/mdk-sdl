@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 
 #include <json.hpp>
@@ -163,15 +164,19 @@ namespace Mdk::Formats
     class Glb::Reader
     {
     public:
-        Reader(const Json& root, const std::vector<byte>& bin) : _root(root), _bin(bin) {}
+        Reader(const Json& root, const std::vector<byte>& bin)
+            : _root(root), _bin(bin), _nodes(Array(&root, "nodes")), _accessors(Array(&root, "accessors")),
+              _bufferViews(Array(&root, "bufferViews")), _textures(Array(&root, "textures")), _images(Array(&root, "images")),
+              _skins(Array(&root, "skins"))
+        {
+        }
 
         // Every node under the scene's roots, with its transform to the scene.
         std::vector<std::pair<const Json*, Matrix4x4>> Nodes() const
         {
             std::vector<std::pair<const Json*, Matrix4x4>> result;
-            auto nodes = Array(&_root, "nodes");
             std::vector<std::pair<int, Matrix4x4>> stack;
-            auto roots = Roots(nodes);
+            auto roots = Roots(_nodes);
             for (auto it = roots.rbegin(); it != roots.rend(); ++it)
             {
                 stack.emplace_back(*it, Matrix4x4::Identity());
@@ -182,12 +187,12 @@ namespace Mdk::Formats
             {
                 auto [index, parent] = stack.back();
                 stack.pop_back();
-                if (index < 0 || index >= static_cast<int>(nodes.size()) || !seen.insert(index).second)
+                if (index < 0 || index >= static_cast<int>(_nodes.size()) || !seen.insert(index).second)
                 {
                     continue;
                 }
 
-                auto* node = nodes[index];
+                auto* node = _nodes[index];
                 auto world = Local(*node) * parent;
                 result.emplace_back(node, world);
                 auto children = Array(node, "children");
@@ -214,11 +219,17 @@ namespace Mdk::Formats
                 throw InvalidDataException("glTF primitive without POSITION");
             }
 
+            // An empty primitive costs too.
+            Spend(1);
             auto points = Vectors(*position, 3);
             std::vector<Vector3> positions(points.size());
             for (size_t i = 0; i < points.size(); i++)
             {
                 positions[i] = Vector3::Transform(Vector3(points[i][0], points[i][1], points[i][2]), world);
+                if (!IsFinite(positions[i]))
+                {
+                    throw InvalidDataException("glTF position beyond numbers");
+                }
             }
 
             std::vector<Vector2> uvs(positions.size());
@@ -253,7 +264,81 @@ namespace Mdk::Formats
                 throw InvalidDataException("glTF indices out of range");
             }
 
-            return Glb::Primitive{std::move(positions), std::move(uvs), std::move(indices), Int(&primitive, "material").value_or(-1)};
+            return Glb::Primitive{std::move(positions), std::move(uvs), std::move(indices), Int(&primitive, "material").value_or(-1), {}};
+        }
+
+        // A skin's joints, posed as the file's nodes stand.
+        std::vector<Glb::Joint> Joints(int skinIndex, const std::unordered_map<const Json*, Matrix4x4>& placed) const
+        {
+            auto* skin = ElementAt(_skins, skinIndex);
+            std::vector<std::vector<float>> binds;
+            if (auto accessor = Int(skin, "inverseBindMatrices"))
+            {
+                binds = Vectors(*accessor, MatrixSize);
+            }
+
+            auto listed = Array(skin, "joints");
+            if (listed.size() > Glb::MaxJoints)
+            {
+                throw InvalidDataException("glTF skin of too many joints");
+            }
+
+            std::vector<Glb::Joint> joints;
+            for (auto* j : listed)
+            {
+                auto* node = ElementAt(_nodes, GetInt32(*j));
+                auto at = placed.find(node);
+                auto world = at != placed.end() ? at->second : Matrix4x4::Identity();
+                auto bind = joints.size() < binds.size() ? ToMatrix(binds[joints.size()]) : Matrix4x4::Identity();
+                auto name = Text(node, "name").value_or("");
+                auto toPose = bind * world;
+                if (name.size() > Glb::MaxName || !IsFinite(toPose))
+                {
+                    throw InvalidDataException("glTF joint out of bounds");
+                }
+
+                joints.push_back(Glb::Joint{std::move(name), toPose});
+            }
+
+            return joints;
+        }
+
+        // Each vertex's joints and weights (JOINTS_0, WEIGHTS_0).
+        std::vector<Glb::Influence> Skin(const Json& primitive, size_t vertices, int joints) const
+        {
+            auto* attributes = Get(&primitive, "attributes");
+            auto jointsAt = Int(attributes, "JOINTS_0");
+            auto weightsAt = Int(attributes, "WEIGHTS_0");
+            if (!jointsAt || !weightsAt)
+            {
+                throw InvalidDataException("glTF skinned primitive without JOINTS_0 and WEIGHTS_0");
+            }
+
+            auto indices = Vectors(*jointsAt, Influences);
+            auto weights = Vectors(*weightsAt, Influences);
+            if (indices.size() != vertices || weights.size() != vertices)
+            {
+                throw InvalidDataException("glTF skin of another vertex count");
+            }
+
+            std::vector<Glb::Influence> skin(vertices);
+            for (size_t v = 0; v < vertices; v++)
+            {
+                for (auto k = 0; k < Influences; k++)
+                {
+                    auto joint = ToInt(indices[v][k]);
+                    auto weight = weights[v][k];
+                    if (joint < 0 || joint >= joints || !(weight >= -WeightSlack && weight <= 1.f + WeightSlack))
+                    {
+                        throw InvalidDataException("glTF skin joint out of range");
+                    }
+
+                    skin[v].Joints[k] = joint;
+                    skin[v].Weights[k] = weight;
+                }
+            }
+
+            return skin;
         }
 
         Glb::Material Material(const Json& material) const
@@ -264,9 +349,9 @@ namespace Mdk::Formats
             std::optional<std::vector<byte>> png;
             if (auto texture = Int(Get(pbr, "baseColorTexture"), "index"))
             {
-                if (auto source = Int(ElementAt(Array(&_root, "textures"), *texture), "source"))
+                if (auto source = Int(ElementAt(_textures, *texture), "source"))
                 {
-                    png = Image(*ElementAt(Array(&_root, "images"), *source));
+                    png = Image(*ElementAt(_images, *source));
                 }
             }
 
@@ -274,8 +359,44 @@ namespace Mdk::Formats
         }
 
     private:
+        static constexpr int MatrixSize = 16;
+        // Exporters round weights.
+        static constexpr float WeightSlack = 0.01f;
+
         const Json& _root;
         const std::vector<byte>& _bin;
+        // The root's lists, made once: a file may ask for them millions of times.
+        const std::vector<const Json*> _nodes;
+        const std::vector<const Json*> _accessors;
+        const std::vector<const Json*> _bufferViews;
+        const std::vector<const Json*> _textures;
+        const std::vector<const Json*> _images;
+        const std::vector<const Json*> _skins;
+        // Elements read so far.
+        mutable size_t _elements = 0;
+
+        void Spend(size_t elements) const
+        {
+            _elements += elements;
+            if (_elements > Glb::MaxElements)
+            {
+                throw InvalidDataException("glTF of too many vertices");
+            }
+        }
+
+        static bool IsFinite(Vector3 v) { return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z); }
+
+        static bool IsFinite(const Matrix4x4& m)
+        {
+            const auto corners = {Vector3::Zero(), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)};
+            return std::all_of(corners.begin(), corners.end(), [&](Vector3 corner) { return IsFinite(Vector3::Transform(corner, m)); });
+        }
+
+        // Column-major numbers: System.Numerics' row-vector layout.
+        static Matrix4x4 ToMatrix(const std::vector<float>& m)
+        {
+            return Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
+        }
 
         // The default scene's nodes, else every node no other one holds.
         std::vector<int> Roots(const std::vector<const Json*>& nodes) const
@@ -313,13 +434,13 @@ namespace Mdk::Formats
             return roots;
         }
 
-        // A node's transform: its matrix (column-major: System.Numerics' row-vector layout), else scale, rotation, translation.
+        // A node's transform: its matrix, else scale, rotation, translation.
         static Matrix4x4 Local(const Json& node)
         {
             auto m = Floats(&node, "matrix");
-            if (m.size() == 16)
+            if (m.size() == MatrixSize)
             {
-                return Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
+                return ToMatrix(m);
             }
 
             auto s = Floats(&node, "scale");
@@ -352,7 +473,7 @@ namespace Mdk::Formats
 
         std::tuple<int, int, int> View(int index) const
         {
-            auto* view = ElementAt(Array(&_root, "bufferViews"), index);
+            auto* view = ElementAt(_bufferViews, index);
             if (Int(view, "buffer").value_or(0) != 0)
             {
                 throw InvalidDataException("glTF data outside the GLB's buffer");
@@ -372,7 +493,7 @@ namespace Mdk::Formats
         // unsigned integers (normalized when the accessor says so).
         std::vector<std::vector<float>> Vectors(int index, int components) const
         {
-            auto* accessor = ElementAt(Array(&_root, "accessors"), index);
+            auto* accessor = ElementAt(_accessors, index);
             if (Get(accessor, "sparse") != nullptr)
             {
                 throw InvalidDataException("glTF sparse accessors aren't read");
@@ -414,6 +535,7 @@ namespace Mdk::Formats
                 throw InvalidDataException("glTF accessor past the end");
             }
 
+            Spend(static_cast<size_t>(count));
             std::vector<std::vector<float>> result(count);
             for (auto i = 0; i < count; i++)
             {
@@ -500,13 +622,24 @@ namespace Mdk::Formats
 
         Reader file(root, bin);
         std::vector<Glb::Material> materials;
+        size_t pngBytes = 0;
         for (auto* material : Array(&root, "materials"))
         {
             materials.push_back(file.Material(*material));
+            const auto& png = materials.back().Png;
+            pngBytes += png ? png->size() : 0;
+            if (pngBytes > MaxPngBytes)
+            {
+                throw InvalidDataException("glTF images too large together");
+            }
         }
 
         std::vector<Mesh> meshes;
-        for (auto& [node, world] : file.Nodes())
+        size_t jointUses = 0;
+        const auto listed = Array(&root, "meshes");
+        const auto placed = file.Nodes();
+        const std::unordered_map<const Json*, Matrix4x4> worlds(placed.begin(), placed.end());
+        for (auto& [node, world] : placed)
         {
             auto index = Int(node, "mesh");
             if (!index)
@@ -514,20 +647,43 @@ namespace Mdk::Formats
                 continue;
             }
 
-            auto* mesh = ElementAt(Array(&root, "meshes"), *index);
+            if (meshes.size() == MaxMeshes)
+            {
+                throw InvalidDataException("glTF of too many meshes");
+            }
+
+            auto* mesh = ElementAt(listed, *index);
             auto name = Text(node, "name");
             if (!name)
             {
                 name = Text(mesh, "name");
             }
 
+            if (name && name->size() > MaxName)
+            {
+                throw InvalidDataException("glTF mesh name too long");
+            }
+
+            auto skin = Int(node, "skin");
+            auto joints = skin ? file.Joints(*skin, worlds) : std::vector<Glb::Joint>{};
+            jointUses += joints.size();
+            if (jointUses > MaxJointUses)
+            {
+                throw InvalidDataException("glTF of too many joints");
+            }
+
             std::vector<Glb::Primitive> primitives;
             for (auto* p : Array(mesh, "primitives"))
             {
-                primitives.push_back(file.Primitive(*p, world));
+                primitives.push_back(file.Primitive(*p, skin ? Matrix4x4::Identity() : world));
+                if (skin)
+                {
+                    auto& made = primitives.back();
+                    made.Skin = file.Skin(*p, made.Positions.size(), static_cast<int>(joints.size()));
+                }
             }
 
-            meshes.push_back(Mesh{name.value_or(std::format("mesh{}", *index)), std::move(primitives)});
+            meshes.push_back(Mesh{name.value_or(std::format("mesh{}", *index)), std::move(primitives), std::move(joints)});
         }
 
         return Scene{std::move(meshes), std::move(materials)};

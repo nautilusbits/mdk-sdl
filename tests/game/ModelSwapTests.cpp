@@ -11,6 +11,7 @@
 #include "formats/Glb.h"
 #include "formats/Model.h"
 #include "formats/Palette.h"
+#include "formats/Png.h"
 #include "formats/Texture.h"
 #include "formats/TextureArchive.h"
 #include "game/mods/ModelExport.h"
@@ -90,6 +91,15 @@ namespace
         Glb::Primitive primitive{{Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)},
             {Vector2::Zero(), Vector2::UnitX(), Vector2::UnitY()}, {0, 1, 2}, 0};
         return {name, {primitive}};
+    }
+
+    // A node with a skin: its points stand where the joints put them at rest.
+    Glb::Mesh SkinnedNode(const std::string& name)
+    {
+        auto mesh = Node(name);
+        mesh.Primitives[0].Skin.assign(3, Glb::Influence{{0, 1, 0, 0}, {0.5f, 0.5f, 0.f, 0.f}});
+        mesh.Joints = {{"A", Matrix4x4::CreateTranslation(4, 0, 0)}, {"B", Matrix4x4::CreateTranslation(0, 2, 0)}};
+        return mesh;
     }
 
     // Triangles' corners (position, UV) in a comparable order (-0 as 0).
@@ -299,4 +309,33 @@ TEST_CASE("ModelSwapTests.ExportReadsBack")
     REQUIRE(cloths == 1);
     CHECK_FALSE(cloth->Image.has_value());
     Near(Vector3(140, 147, 154) / 255.f, Vector3(cloth->Colour.X, cloth->Colour.Y, cloth->Colour.Z));
+}
+
+TEST_CASE("ModelSwapTests.SkinnedNodesStandAtRest")
+{
+    std::vector<std::string> unknown;
+    auto swap = ModelSwap::Of(Glb::Scene{{SkinnedNode("HEAD")}, {}}, *Grunt(), unknown);
+
+    REQUIRE(swap != nullptr);
+    Near(ModelSwap::ToMdk(Vector3(2, 1, 0)), swap->Parts[1]->Vertices[0]);
+}
+
+TEST_CASE("ModelSwapTests.WeightlessPointsFollowTheirFirstJoint")
+{
+    std::vector<std::string> unknown;
+    auto node = SkinnedNode("HEAD");
+    node.Primitives[0].Skin[0].Weights = {};
+    auto swap = ModelSwap::Of(Glb::Scene{{node}, {}}, *Grunt(), unknown);
+
+    REQUIRE(swap != nullptr);
+    Near(ModelSwap::ToMdk(Vector3(4, 0, 0)), swap->Parts[1]->Vertices[0]);
+}
+
+TEST_CASE("ModelSwapTests.RefusesImagesTooLargeTogether")
+{
+    const auto png = Png::Encode(2, 2, std::vector<byte>(16, 255), Png::Channels::Rgba);
+    const Glb::Scene scene{{}, {{"A", Vector4::One(), png}, {"B", Vector4::One(), png}}};
+
+    CHECK(ModelSwap::SurfacesOf(scene, 32).size() == 2);
+    CHECK_THROWS_AS(ModelSwap::SurfacesOf(scene, 31), InvalidDataException);
 }

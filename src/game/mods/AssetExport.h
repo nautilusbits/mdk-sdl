@@ -34,6 +34,9 @@ namespace Mdk::Game::Mods
             const Formats::Palette& palette);
 
     private:
+        // The fall's Kurt: the parts a mod's skin follows (ModSkin).
+        static void WriteKurt(const Formats::MdkData& data, const std::string& folder);
+
         // The level's models (the scripts' and the arenas'), each name once, through the first
         // arena's look (the scripts' through the level's palette).
         static int WriteModels(const std::string& folder, Level::LevelData& level, Formats::Cmi& cmi);

@@ -16,6 +16,7 @@ namespace Mdk::Formats
 namespace Mdk::Game::Mods
 {
     class ModelSwap;
+    class ModSkin;
 
     // The enabled mods' model replacements for a level (ModelSwap): per model, the first mod's
     // models/LEVELn/NAME.glb, else its models/NAME.glb (names ignore case). Read at the level's load;
@@ -31,6 +32,9 @@ namespace Mdk::Game::Mods
         static std::shared_ptr<ModModels> Load(const std::vector<std::shared_ptr<ModFiles>>& mods, int level,
             const std::vector<std::shared_ptr<Formats::Model>>& models);
 
+        // The first mod's whole model over a model's parts (ModSkin: Kurt in the fall), or null.
+        static std::shared_ptr<ModSkin> Skin(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const Formats::Model& model);
+
         std::shared_ptr<ModelSwap> Of(const Formats::Model& model) const;
 
     private:
@@ -44,6 +48,8 @@ namespace Mdk::Game::Mods
         // A mod's models by name: the level's folder first.
         static std::map<std::string, ModFile, FolderLess> Files(const std::shared_ptr<ModFiles>& mod, int level);
 
-        static std::shared_ptr<ModelSwap> Read(const ModFile& path, const Formats::Model& model);
+        // A file read as Swap (ModelSwap, ModSkin); null when broken or naming no part (and says why).
+        template <typename Swap>
+        static std::shared_ptr<Swap> Read(const ModFile& path, const Formats::Model& model);
     };
 }

@@ -105,6 +105,9 @@ namespace Mdk::Engine::Render
         // The enhanced look's sprites: filtered texels, edges cut where half covered, hazy; no
         // light and no shadow.
         Sprite,
+        // An image (CreateImage) instead of palette indices: filtered texels, unlit, times Colour,
+        // plus Added.
+        Image,
     };
 
     // How images are sampled: nearest pixels or filtered.
@@ -157,6 +160,8 @@ namespace Mdk::Engine::Render
         Render::Shading Shading = Render::Shading::Original;
         Render::Blend Blend = Render::Blend::Alpha;
         int DepthLayer = 0;
+        // Shading::Image only.
+        Vector4 Added;
 
         constexpr Material() = default;
         constexpr Material(int texture, int palette, Vector4 colour, int frameCount, Render::Pass pass, float rowShift = 0.0f,
@@ -426,6 +431,9 @@ namespace Mdk::Engine::Render
 
         int CreateRgbaTexture(int width, int height, std::span<const byte> rgba);
 
+        // An RGBA8 image with its mipmaps (Shading::Image); none when larger than the GPU takes.
+        std::optional<int> CreateImage(int width, int height, std::span<const byte> rgba);
+
         // A vertex buffer of triangles (three vertices each).
         int CreateMesh(std::span<const Vertex> vertices);
 
@@ -595,6 +603,7 @@ namespace Mdk::Engine::Render
         int _skyShader = 0;
         int _mirrorShader = 0;
         int _farShader = 0;
+        int _imageShader = 0;
         retroeng::render::MeshHandle _skyBox;
         // Whether the frame has draws in the back band.
         bool _hasBack = false;
