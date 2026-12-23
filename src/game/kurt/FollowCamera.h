@@ -75,6 +75,16 @@ namespace Mdk::Game::Kurt
         }
 
     private:
+        // The near plane's distance: no wall is between the eye and the plane, whose corners
+        // otherwise cut through one beside the camera, and the sky shows (the camera's clearance is
+        // 0.1). Only there, as far walls need the depth's precision.
+        //
+        //     ─────wall──╲ sky ╱
+        //      near  ─────┼───
+        //              ╲  │ 0.1
+        //                ● eye
+        float ClearNear(float fieldOfView, float aspect) const;
+
         static constexpr float Distance = 8.f;
         static constexpr float MouseDegrees = 0.15f;
         // The mouse's look stops at this pitch (the original's keys: -60° to 90°, back to 0 once
@@ -99,6 +109,9 @@ namespace Mdk::Game::Kurt
         // Looking down lifts the camera back towards Kurt by up to 5.
         static constexpr float DownBack = 5.f;
         static constexpr float Near = 0.5f;
+        // Beside a wall the near plane comes closer: this share of the way to it, at least so far.
+        static constexpr float NearShare = 0.9f;
+        static constexpr float NearLeast = 0.02f;
         static constexpr float Far = 20000.f;
         // The climb (0x490db8): the rise per tick, clamped to ±0.5, eased in by 0.97·old +
         // 0.03·new per tick, back towards a rise of the other sign by 0.02 per tick; 40° per unit.

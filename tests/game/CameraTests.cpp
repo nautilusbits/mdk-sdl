@@ -1,3 +1,4 @@
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +16,8 @@
 #include "game/collision/ArenaSpace.h"
 #include "game/kurt/FollowCamera.h"
 #include "game/kurt/Kurt.h"
+#include "game/level/LevelData.h"
+#include "shared/GameData.h"
 
 using namespace Mdk;
 using namespace Mdk::Engine::Audio;
@@ -151,4 +154,56 @@ TEST_CASE("CameraTests.LookingFullyUpOrDownStopsAtTheLimit")
         // Falling or climbing tilts the view too: the mouse's look stops at the same pitch.
         CHECK_PRECISION(limit, CameraAfter(risePerTick, 3.f, mouseDown).Pitch, 0);
     }
+}
+
+// Issues #51 and #47: beside a wall the near plane's corner reached through it, and the sky showed.
+DATA_TEST_CASE("CameraTests.NearPlaneStaysBeforeTheWall")
+{
+    constexpr int Level = 7;
+    constexpr float Wide = 21.f / 9.f;
+    // The camera's clearance from a wall (FollowCamera::SightBox).
+    constexpr float Clearance = 0.1f;
+    constexpr float Reach = 500.f;
+    constexpr float Normal = 0.5f;
+    const Mdk::Game::Level::LevelData level(*Mdk::Tests::GameData::Data(), Level);
+    ArenaSpace space;
+    const std::array<std::string, 1> arenas{"DANT_1"};
+    space.Add(level.ArenaNamed(arenas[0]));
+    space.SetSolid(arenas);
+    FollowCamera camera(&space);
+    const Vector3 middle = level.Dti->StartPosition + Vector3(0.f, 0.f, 6.f);
+
+    // Open space keeps the usual near plane: far walls need the depth's precision.
+    camera.Position = middle;
+    CHECK(camera.View(Wide).Camera->Near == Normal);
+
+    int walls = 0;
+    for (int degrees = 0; degrees < 360; degrees += 15)
+    {
+        auto yaw = Mdk::Game::DegreesToRadians(static_cast<float>(degrees));
+        Vector3 out(MathF::Cos(yaw), MathF::Sin(yaw), 0.f);
+        auto hit = space.Sight(middle, middle + out * Reach, Vector3::Zero());
+        if (!hit.has_value() || MathF::Abs(hit->second.Normal.Z) > 0.5f)
+        {
+            continue;
+        }
+
+        // Beside the wall, looking along it.
+        walls++;
+        auto normal = hit->second.Normal * (hit->second.Distance(middle) < 0.f ? -1.f : 1.f);
+        camera.Position = hit->first + normal * Clearance;
+        camera.Forward = Vector3::Normalize(Vector3::Cross(normal, Vector3::UnitZ()));
+        camera.Up = Vector3::UnitZ();
+        camera.Right = Vector3::Normalize(Vector3::Cross(camera.Forward, camera.Up));
+        auto view = camera.View(Wide);
+        auto near = view.Camera->Near;
+        auto up = MathF::Tan(Mdk::Game::DegreesToRadians(FollowCamera::FieldOfView) / 2.f) * near;
+        for (float side : {-1.f, 1.f})
+        {
+            auto corner = camera.Position + camera.Forward * near + camera.Right * (side * up * Wide);
+            CHECK_FALSE(space.Sight(camera.Position, corner, Vector3::Zero()).has_value());
+        }
+    }
+
+    CHECK(walls > 0);
 }

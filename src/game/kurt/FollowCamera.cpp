@@ -336,7 +336,34 @@ namespace Mdk::Game::Kurt
 
     Engine::Render::View FollowCamera::View(float aspect) const
     {
-        return CameraMath::View(Position, Forward, Up, CameraMath::KeepWidth(FieldOfView, aspect), aspect, Near, Far);
+        auto fieldOfView = CameraMath::KeepWidth(FieldOfView, aspect);
+        return CameraMath::View(Position, Forward, Up, fieldOfView, aspect, ClearNear(fieldOfView, aspect), Far);
+    }
+
+    float FollowCamera::ClearNear(float fieldOfView, float aspect) const
+    {
+        if (_space == nullptr)
+        {
+            return Near;
+        }
+
+        // To the plane's corners, its edges' middles and its centre.
+        Vector3 up = Up * (MathF::Tan(DegreesToRadians(fieldOfView) / 2.f) * Near);
+        Vector3 across = Right * (up.Length() * aspect);
+        float near = Near;
+        for (float y : {-1.f, 0.f, 1.f})
+        {
+            for (float x : {-1.f, 0.f, 1.f})
+            {
+                Vector3 reach = Forward * Near + across * x + up * y;
+                if (auto hit = _space->Sight(Position, Position + reach, Vector3::Zero()))
+                {
+                    near = MathF::Min(near, Near * NearShare * Vector3::Distance(hit->first, Position) / reach.Length());
+                }
+            }
+        }
+
+        return MathF::Max(near, NearLeast);
     }
 
     // Sniper mode: the view from Kurt's eye through the scope.

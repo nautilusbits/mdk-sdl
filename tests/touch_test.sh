@@ -44,20 +44,20 @@ OUT=$(run --menu --touch-layout --press=Menu.Down@0.3,Menu.Down@0.35,Menu.Right@
 echo "$OUT" | grep -q "^Touch layout saved: Fire$"; check "done saves" $?
 grep -q "^touch\.Fire=Right,[0-9.]*,Bottom,[0-9.]*,[0-9.]*,[0-9.]*" "$CFG"; check "place in settings.cfg" $?
 [ "$(grep -c "^touch\." "$CFG")" = 1 ]; check "only the edited control saved" $?
-echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Touch opacity: 100% | Edit touch layout | Back$"; check "back to the touch page" $?
+echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Look sensitivity: 1.00 | Touch opacity: 100% | Edit touch layout | Back$"; check "back to the touch page" $?
 echo "$OUT" | grep -q "^Menu: Display | Graphics | 3D Stereo | Audio | Keyboard & mouse | Gamepad | Touch | Game | Mods | Back$"; check "options list the Touch page" $?
 
 # Back with a change asks first, Enter discards: the saved place stays, the Touch page shows.
 BEFORE=$(grep "^touch\." "$CFG")
 OUT=$(run --menu --touch-layout --press=Menu.Down@0.3,Menu.Down@0.35,Menu.Down@0.38,Menu.Right@0.4,Menu.Back@0.8,Menu.Accept@1 --wait=1.4)
 echo "$OUT" | grep -q "^Touch layout: DISCARD CHANGES?$"; check "back asks first" $?
-echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Touch opacity"; check "discarded" $?
+echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Look sensitivity"; check "discarded" $?
 [ "$(grep "^touch\." "$CFG")" = "$BEFORE" ]; check "back cancels" $?
 
 # Back without a change leaves at once.
 OUT=$(run --menu --touch-layout --press=Menu.Back@0.3 --wait=0.6)
 ! echo "$OUT" | grep -q "DISCARD"; check "unchanged: no question" $?
-echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Touch opacity"; check "unchanged: back at once" $?
+echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: Look sensitivity"; check "unchanged: back at once" $?
 
 # Delete resets, Enter saves the defaults: no places left.
 OUT=$(run --menu --touch-layout --press=Menu.Delete@0.3,Menu.Accept@0.5 --wait=1)

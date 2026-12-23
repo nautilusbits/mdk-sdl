@@ -59,7 +59,8 @@ done
 queue corridor --level=3 --at=-19,654,108 --wait=2.09
 queue keep --level=3 --delay=0.5 --teleport=HMO_3,-49,1420,-965 --wait=2
 # Glass drawn after mirrors; mirrors lying on black walls.
-queue glass --level=3 --delay=0.3 --teleport=HMO_9,-139,2892,-289.5 --wait=0.5
+# (Not closer above the glass: the reference's near plane cuts it there.)
+queue glass --level=3 --delay=0.3 --teleport=HMO_9,-139,2892,-288.5 --wait=0.3
 queue mirrors --level=6 --delay=0.3 --teleport=OLYM_7,-2190.3,2867,-2857 --wait=0.5
 # A bullet's camera shows the sky where the main view's background is black.
 queue bullet --level=6 --at=-1840,-82,-623,180 --sniper=1,0 --sniper-fire --wait=2.2
