@@ -2,6 +2,7 @@
 #include <doctest.h>
 
 #include "core/DotNet.h"
+#include "core/Files.h"
 #include "core/Numerics.h"
 #include "core/Sha256.h"
 
@@ -83,3 +84,12 @@ TEST_CASE("Sha256 matches FIPS 180-4 vectors")
         CHECK(hex(million, chunk) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
     }
 }
+
+#if defined(__linux__)
+// The kernel's always full disk.
+TEST_CASE("FileTests.AFullDiskIsAnError")
+{
+    const std::vector<std::uint8_t> bytes(16);
+    CHECK_THROWS_AS(Mdk::File::WriteAllBytes("/dev/full", bytes), Mdk::IOException);
+}
+#endif

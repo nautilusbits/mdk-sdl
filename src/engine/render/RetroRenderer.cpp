@@ -6,6 +6,7 @@
 #include "engine/platform/Window.h"
 #include "engine/render/RetroDebug.h"
 
+#include <retroeng/core/file_io.h>
 #include <retroeng/render/renderer.h>
 #include <retroeng/render/shader_library.h>
 #include <SDL3/SDL_error.h>
@@ -826,7 +827,16 @@ namespace Mdk::Engine::Render
         ApplySettings();
         QueueSky();
         QueueFar();
-        _engine->present(Views(view), ToVec(clearColour), screenshot);
+        try
+        {
+            _engine->present(Views(view), ToVec(clearColour), screenshot);
+        }
+        catch (const retroeng::IoError& e)
+        {
+            // Only the picture is lost (a full disk, a read-only folder): the game goes on.
+            Console::Error().WriteLine(std::format("Screenshot: {}", e.what()));
+        }
+
         Band = DepthBand::Front;
         _hasBack = false;
         _blended = 0;

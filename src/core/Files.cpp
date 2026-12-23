@@ -117,6 +117,12 @@ namespace Mdk
         }
 
         out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        // A full disk shows only here.
+        out.close();
+        if (!out)
+        {
+            throw IOException("Could not write '" + path + "'.");
+        }
     }
 
     void File::WriteAllText(const std::string& path, std::string_view text)

@@ -454,7 +454,7 @@ namespace Mdk::Engine::Render
         void DrawLines(int mesh, int firstVertex, int vertexCount, const Material& material);
 
         // Draws the queued batches (opaque first, then blended) and shows them. With
-        // screenshot, also saves the frame as a BMP.
+        // screenshot, also saves the frame as a BMP (a failed write is only reported).
         void Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot = std::nullopt);
 
         // How Present meets the GPU.
