@@ -47,6 +47,10 @@ namespace Mdk::Game::DevTools
     {
         static std::vector<std::string> Lines(const OverlaySample& sample);
 
+        // The FPS line, of the last second's frames.
+        //   60 FPS  16.7 ms  max 18.2  120 draws
+        static std::string Fps(const Engine::Diagnostics::FrameSummary& frames, int drawCalls);
+
         // A level's lines: Kurt, his state, the level, his arena and the objects.
         static std::vector<std::string> Level(const Placement& kurt, int objects, const std::string& state);
 

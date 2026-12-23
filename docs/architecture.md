@@ -324,7 +324,7 @@ game's in the enhanced look; the original look never reads them. `mods/`:
 - A replaced part's images become surfaces of their own (`MaterialResolver.Image`: a 1 x 1 index
   texture standing for the RGBA image); a material named as an original one uses it; else a flat
   colour. Parts are shaded flat (normals ignored).
-- The console's `mods` and F3 report what a level replaced (`ModReport`).
+- The console's `mods` and `debug 1` report what a level replaced (`ModReport`).
 
 ## Loading and frames
 
@@ -376,7 +376,7 @@ widen on wider ones (Hor+); sniper mode's scope keeps its 2D-aligned projection
 
 ## Developer tools
 
-The console (Grave, the key left of 1 by its scancode) and the debug overlay (F3) of every screen
+The console (Grave, the key left of 1 by its scancode), the FPS line (F3) and the debug overlay (`debug`) of every screen
 (`dev_tools/`; `DevUi` and `GameCommands` in the `Game`, `LevelCommands` in the `Viewer`):
 
 ```
@@ -391,7 +391,11 @@ The console (Grave, the key left of 1 by its scancode) and the debug overlay (F3
                                                                 Viewer's LevelCommands (Kurt, scripts)
  Profiler (scene, render, physics, scripts, audio), Renderer.Stats (GPU wait), memory,
  TechInfo.Overlay (GPU, window, frame), IScreen.Status (the screen's lines) ──► OverlayText ──► OverlayView
+ Renderer.DrawStats (`debug 2`) ──► RetroStats ──► RetroEng's StatsBlock and DebugOverlayView (its UI pass)
+ Renderer.DebugView (`view`) ──► RetroEng's ViewFlags
 ```
+
+- `debug 2` and `view` need RetroEng (`Renderer::HasDebugTools`); the port's own renderer answers so.
 
 - `TechInfo` formats the start's log lines (build, GPU and backend, look) and the display's
   (desktop mode, window, render target, swapchain and depth formats, MSAA, present mode), logged

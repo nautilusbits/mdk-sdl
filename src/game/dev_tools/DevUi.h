@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "game/dev_tools/DevConsole.h"
+#include "game/dev_tools/ICommandTarget.h"
 
 namespace Mdk::Engine::Platform
 {
@@ -30,16 +31,17 @@ namespace Mdk::Game::DevTools
     class DevTextView;
     class OverlayView;
 
-    // The developer tools of every screen: the console (Grave) and the debug overlay (F3).
+    // The developer tools of every screen: the console (Grave), the FPS line (F3) and the debug
+    // overlay (the console's debug).
     // The game updates them before each screen's frame; while the console is open the screen runs
     // on without input.
-    //   Input ──► Grave, F3 ──► console / overlay
+    //   Input ──► Grave, F3 ──► console / FPS line
     //         └─► console open? ──► console's line, the screen gets nothing : the screen's keys
     class DevUi
     {
     public:
-        DevUi(std::shared_ptr<DevConsole> console, std::function<void()> toggleOverlay)
-            : _console(std::move(console)), _toggleOverlay(std::move(toggleOverlay)) {}
+        DevUi(std::shared_ptr<DevConsole> console, std::function<void()> toggleFps)
+            : _console(std::move(console)), _toggleFps(std::move(toggleFps)) {}
 
         DevConsole& Console() const { return *_console; }
 
@@ -52,12 +54,12 @@ namespace Mdk::Game::DevTools
 
     private:
         std::shared_ptr<DevConsole> _console;
-        std::function<void()> _toggleOverlay;
+        std::function<void()> _toggleFps;
         bool _optionRan = false;
     };
 
-    // Draws the developer tools on the canvas over any screen: the overlay (the frame's
-    // timings, then the screen's lines) and the console.
+    // Draws the developer tools on the canvas over any screen: the FPS line, or the
+    // debug overlay in its place (the frame's timings, then the screen's lines), and the console.
     class DevUiView
     {
     public:
@@ -83,6 +85,12 @@ namespace Mdk::Game::DevTools
         std::shared_ptr<OverlayView> _overlay;
         std::shared_ptr<ConsoleView> _console;
         std::vector<std::string> _lines;
+        std::string _fps;
+        // What the texts were last made for, and when.
+        DebugLevel _shown = DebugLevel::Off;
         long long _made = 0;
+
+        // Whether the texts are due again.
+        bool Due(DebugLevel level);
     };
 }

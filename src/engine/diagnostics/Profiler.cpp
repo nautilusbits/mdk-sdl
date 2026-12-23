@@ -24,6 +24,7 @@ namespace Mdk::Engine::Diagnostics
         _started = true;
         _frame += (frame - _frame) * weight;
         _lastFrameMilliseconds = frame;
+        _times.Add(frame);
         for (size_t i = 0; i < _ticks.size(); i++)
         {
             _last[i] = Milliseconds(_ticks[i]);

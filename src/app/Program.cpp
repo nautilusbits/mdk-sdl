@@ -3,7 +3,7 @@
 // jumps, Shift runs (Caps Lock: always), Ctrl or the left mouse button fires, Enter uses the item, Tab/[/] and 1-5
 // select it, the right mouse button toggles sniper mode (wheel or PageUp/PageDown zoom, Tab/[/]
 // select the ammo), F1 flying camera with E/Q up and down, F12 screenshot, Esc the pause menu,
-// F2 quick save (names the save), F9 quick load, F3 the debug overlay, the key left of 1 the console.
+// F2 quick save (names the save), F9 quick load, F3 the FPS line, the key left of 1 the console.
 //
 //   --level=N               play level 3-8 at once (no menu); 961, 963, 966: the 1996 demo's
 //   --menu                  the main menu without the splash (--splash: with it)

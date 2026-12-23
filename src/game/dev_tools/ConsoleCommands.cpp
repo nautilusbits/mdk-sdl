@@ -18,6 +18,9 @@ namespace Mdk::Game::DevTools
         constexpr std::array<const char*, 2> GraphicsNames{"Original", "Enhanced"};
         constexpr std::array<const char*, 2> SwitchNames{"Off", "On"};
 
+        constexpr const char* DebugUsage = "debug [0|1|2] (off, text, graphs)";
+        constexpr const char* ViewUsage = "view <normal | flat, wireframe, unlit>";
+
         // Enum.TryParse(ignoreCase: true) + Enum.IsDefined: a member's name or its number.
         template <typename TEnum, size_t N>
         bool TryParseEnum(const std::string& text, const std::array<const char*, N>& names, TEnum& value)
@@ -40,6 +43,61 @@ namespace Mdk::Game::DevTools
             value = static_cast<TEnum>(number);
             return true;
         }
+    }
+
+    std::string ConsoleCommands::Debug(ICommandTarget& target, const Args& args)
+    {
+        // The levels' words, by value.
+        static constexpr std::array<const char*, 3> Levels{"off", "text", "graphs"};
+        std::optional<DebugLevel> level;
+        auto parsed = DebugLevel::Off;
+        if (args.size() == 1 && TryParseEnum(args[0], Levels, parsed))
+        {
+            level = parsed;
+        }
+        else if (!args.empty())
+        {
+            return Usage(DebugUsage);
+        }
+
+        if (level == DebugLevel::Graphs && !Engine::Render::Renderer::HasDebugTools)
+        {
+            return NeedsRetroEng;
+        }
+
+        return std::format("debug {}", Levels[static_cast<int>(target.SetDebug(level))]);
+    }
+
+    std::string ConsoleCommands::View(ICommandTarget& target, const Args& args)
+    {
+        using Engine::Render::SceneView;
+
+        static const std::map<std::string, SceneView> Views{
+            {"normal", SceneView::Normal}, {"flat", SceneView::Flat}, {"wireframe", SceneView::Wireframe}, {"unlit", SceneView::Unlit}};
+        if (args.empty())
+        {
+            return Usage(ViewUsage);
+        }
+
+        auto view = SceneView::Normal;
+        for (const auto& word : args)
+        {
+            auto found = Views.find(Str::ToLower(word));
+            if (found == Views.end())
+            {
+                return Usage(ViewUsage);
+            }
+
+            view = view | found->second;
+        }
+
+        if (!Engine::Render::Renderer::HasDebugTools)
+        {
+            return NeedsRetroEng;
+        }
+
+        target.SetView(view);
+        return std::format("view {}", Str::ToLower(Str::Join(" ", args)));
     }
 
     const std::map<std::string, Engine::Render::AntiAliasing>& ConsoleCommands::AntiAliasings()
@@ -78,7 +136,9 @@ namespace Mdk::Game::DevTools
         registry.Add({"stereo", "stereo <off|sbs|sbsfull|crossview|int|intr|tab|tabr|vr> [separation] [convergence]",
             [t](const Args& args) { return Stereo(*t, args); }});
         registry.Add({"timescale", "timescale <x>", [t](const Args& args) { return TimeScale(*t, args); }});
-        registry.Add({"fps", "fps", [t](const Args&) { return std::format("overlay {}", Name(t->ToggleOverlay())); }});
+        registry.Add({"fps", "fps", [t](const Args&) { return std::format("fps {}", Name(t->ToggleFps())); }});
+        registry.Add({"debug", DebugUsage, [t](const Args& args) { return Debug(*t, args); }});
+        registry.Add({"view", ViewUsage, [t](const Args& args) { return View(*t, args); }});
         registry.Add({"mods", "mods", [t](const Args&) { return Mods(*t); }});
         registry.Add({"quit", "quit", [t](const Args&) { return Quit(*t); }});
     }

@@ -2,6 +2,7 @@
 
 #include "core/DotNet.h"
 #include "core/Drawing.h"
+#include "engine/render/Renderer.h"
 #include "game/dev_tools/DevTextView.h"
 
 namespace Mdk::Game::DevTools
@@ -23,5 +24,15 @@ namespace Mdk::Game::DevTools
             _text.Text(lines[i], Margin, baseline);
             baseline += DevTextView::LineHeight;
         }
+    }
+
+    void OverlayView::DrawRight(const std::string& line, float top)
+    {
+        auto safe = _text.Renderer().CanvasSafeArea();
+        auto width = _text.Width(line) + 2.f * Margin;
+        auto left = safe.Right() - width;
+        auto y = MathF::Max(top, safe.Top());
+        _text.Fill(RectangleF(left, y, width, DevTextView::LineHeight + 2.f * Margin), Background);
+        _text.Text(line, left + Margin, y + Margin + Ascent);
     }
 }

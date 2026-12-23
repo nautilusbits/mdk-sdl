@@ -58,7 +58,7 @@ OUT=$(run --wait=1 --console="map 6")
 expect "map" "^Level 6: "
 
 OUT=$(run_on --menu --wait=1 --console="fps;pos;map 6")
-expect "menu: fps" "^overlay on"
+expect "menu: fps" "^fps on"
 expect "menu: pos" "^Not in a level"
 expect "menu: map starts the level" "^Level 6: "
 

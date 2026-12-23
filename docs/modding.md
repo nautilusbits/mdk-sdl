@@ -58,7 +58,7 @@ priority=10
   `mod.<folder>=Off`. Textures and models take effect from the next level, 2D images on the next
   screen.
 - `mdk --mod=a,b`: only these mods (folder names) for this run (tests).
-- Console: `mods` lists the mods (on/off, priority) and, in a level, what it replaced. F3 shows
+- Console: `mods` lists the mods (on/off, priority) and, in a level, what it replaced. `debug 1` shows
   `mods N: X images, Y models` in a level.
 
 ## Which file wins
@@ -172,7 +172,7 @@ part's **look** only:
   models replaced.
 - The program's output: `Mods: mods 1: 96 images, 1 models; textures 123 of 123`, and why a file
   was skipped (`Mod image ...`, `Mod model ...: no part TAIL in XG`).
-- F3: `mods N: X images, Y models`.
+- `debug 1`: `mods N: X images, Y models`.
 - A screenshot without a window: `mdk --level=3 --enhanced --mod=my-mod --hidden --screenshot=shot.bmp`.
 
 ## HD textures

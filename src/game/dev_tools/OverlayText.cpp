@@ -49,6 +49,12 @@ namespace Mdk::Game::DevTools
         return lines;
     }
 
+    std::string OverlayText::Fps(const Engine::Diagnostics::FrameSummary& frames, int drawCalls)
+    {
+        return std::format("{} FPS  {} ms  max {}  {} draws", Format(frames.FramesPerSecond, "0"), Format(frames.Average, "0.0"),
+            Format(frames.Longest, "0.0"), drawCalls);
+    }
+
     std::vector<std::string> OverlayText::Level(const Placement& kurt, int objects, const std::string& state)
     {
         auto feet = kurt.Feet;

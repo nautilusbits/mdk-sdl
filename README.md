@@ -127,7 +127,7 @@ longer developed.
 | Menus, saves, level flow | ██████████ 100% |
 | The fall and the stream between levels, rides | ██████████ 100% |
 | Videos: the menu's FLC and slideshow, the end movies | ██████████ 100% |
-| Dev tools: console, F3 overlay, cheats, quick save/load | ██████████ 100% |
+| Dev tools: console, F3 FPS line, debug overlay, cheats, quick save/load | ██████████ 100% |
 | Mods: textures, 2D images, fonts, models (glTF), export | ██████████ 100% |
 | Playtesting and bug fixing (every level played through) | ██████████ 100% |
 | Android: APK, data import, touch controls (controls to tune) | █████████░ 95% |
@@ -269,7 +269,8 @@ d-pad right the next item, LB / d-pad left the previous one, d-pad up and down z
 pauses. In the menus: d-pad or left stick, A accepts, B or Start goes back.
 
 At start the log (and the console) names the build, the GPU and its backend, the display and the
-frame (sizes, formats, MSAA, present mode; again when they change) and the look; F3 shows them too:
+frame (sizes, formats, MSAA, present mode; again when they change) and the look; the console's
+`debug 1` shows them too:
 
 ```
 GPU: NVIDIA GeForce RTX 3060 (Vulkan via SDL_GPU), driver 616.56.0.0
@@ -283,7 +284,7 @@ Enter or E to use the item, Tab, [ ] or the mouse wheel to select it (or 1-5), t
 (the mouse wheel or PageUp/PageDown zoom, Tab or [ ] select the ammo), F1 for the flying camera (E/Q to go up and
 down), F2 for a quick save (the original's full save: the name is asked, the level's number
 offered), F9 for a quick load (this session's last F2 save, else the newest save; "Nothing to
-load" if none), F3 for the debug overlay, the key left of 1 for the console, F12 for a screenshot, Esc for the pause menu (resume, quick save, quick load (greyed out with no save), options, main menu, quit; it names the quick keys). Saving
+load" if none), F3 for the FPS line, the key left of 1 for the console, F12 for a screenshot, Esc for the pause menu (resume, quick save, quick load (greyed out with no save), options, main menu, quit; it names the quick keys). Saving
 and loading show "Game saved", "Game loaded" or "Can't save now" (sniper mode, rides) on the HUD;
 outside a level the quick keys do nothing. The bindings
 can be changed in Options, Controls (to any key, mouse button or wheel direction). In the menus: the arrows or the mouse, Enter or a click, Esc
@@ -337,7 +338,11 @@ only; the original look is unchanged). Other mods override them.
 ### Console and debug overlay
 
 On every screen (menus, briefing, statistics, videos, loading, the fall, the stream, a level),
-F3 shows the debug overlay (its text made 4 times a second): frames per second and the frame's
+F3 (or the console's `fps`, or Options > Game > Show FPS) shows one line at the top right, of the
+last second's frames: `60 FPS  16.7 ms  max 18.2  120 draws`.
+
+The console's `debug 1` shows the debug overlay in its place (its text made 4 times a second):
+frames per second and the frame's
 time (scene, render, physics, scripts, audio), draw calls, triangles and the time the frame waited
 for the GPU (in a window, render includes waiting for the display's refresh: vsync), memory (working
 set), then the screen's
@@ -362,7 +367,9 @@ scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`,
 | `difficulty <easy\|normal\|hard>`, `look <original\|enhanced>`, `aa <off\|2x\|4x>` | settings (saved; the look reloads the level) |
 | `timescale <x>` | game time faster or slower (0 to 10) |
 | `mods` | the mods (on/off, priority); in a level, the images and models they replaced |
-| `fps`, `help`, `clear`, `quit` | the overlay, the commands, clear the log, quit |
+| `debug [0\|1\|2]` | the debug overlay: off, text, text with RetroEng's figures and graphs; alone: off, or the last one shown |
+| `view <normal \| flat, wireframe, unlit>` | RetroEng's debug views of the scene, also together (`view flat wireframe`); this session only |
+| `fps`, `help`, `clear`, `quit` | the FPS line, the commands, clear the log, quit |
 
 ### The 1996 beta demo
 

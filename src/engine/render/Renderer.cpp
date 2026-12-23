@@ -720,6 +720,8 @@ namespace Mdk::Engine::Render
         return Math::Clamp(side * static_cast<uint>(percent) / FullScale, 1u, MaxTargetSide);
     }
 
+    void Renderer::DrawStats(float) {}
+
     void Renderer::SetVSync(Render::VSync value)
     {
         const auto mode = PresentModes::Choose(value, [this](Render::VSync m) { return SDL_WindowSupportsGPUPresentMode(_device, _window.Handle(), PresentMode(m)); });

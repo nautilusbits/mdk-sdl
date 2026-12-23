@@ -35,6 +35,11 @@ namespace Mdk::Engine::Platform
 }
 
 #if defined(MDK_RETROENG)
+namespace Mdk::Engine::Render
+{
+    class RetroStats;
+}
+
 namespace retroeng::render
 {
     class Renderer;
@@ -248,6 +253,22 @@ namespace Mdk::Engine::Render
         bool operator==(const RenderStats&) const = default;
     };
 
+    // What the scene shows, for debugging; combined with |. The canvas stays as drawn.
+    enum class SceneView : byte
+    {
+        Normal = 0,
+        // Each object in a plain colour of its own.
+        Flat = 1,
+        // Triangle edges: alone, or over the others' scene.
+        Wireframe = 2,
+        // Textures only: no light, shadows or haze.
+        Unlit = 4,
+    };
+
+    constexpr SceneView operator|(SceneView a, SceneView b) { return static_cast<SceneView>(static_cast<int>(a) | static_cast<int>(b)); }
+
+    constexpr bool Has(SceneView views, SceneView view) { return (static_cast<int>(views) & static_cast<int>(view)) != 0; }
+
     // Whether a frame returns once submitted, or waits until the GPU has drawn it (measures).
     enum class GpuSync { Async, Wait };
 
@@ -453,6 +474,19 @@ namespace Mdk::Engine::Render
         // The last presented frame's draws (the debug overlay).
         RenderStats Stats() const { return _stats; }
 
+        // ---- RetroEng's debug tools (the port's own renderer has none) ----
+
+#if defined(MDK_RETROENG)
+        static constexpr bool HasDebugTools = true;
+#else
+        static constexpr bool HasDebugTools = false;
+#endif
+
+        SceneView DebugView = SceneView::Normal;
+
+        // Draws the renderer's figures and graphs over this frame, below top (canvas units).
+        void DrawStats(float top);
+
         // The render scale (%) of a shown window; a hidden one draws HiddenSize.
         int RenderScale = FullScale;
 
@@ -568,6 +602,8 @@ namespace Mdk::Engine::Render
 
         Platform::Window& _window;
         std::unique_ptr<retroeng::render::Renderer> _engine;
+        // The engine's figures, made when first asked for.
+        std::unique_ptr<RetroStats> _figures;
         // The engine's handles by the ids the game holds.
         std::vector<retroeng::render::TextureHandle> _textures;
         std::vector<retroeng::render::MeshHandle> _buffers;

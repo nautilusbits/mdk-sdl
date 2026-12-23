@@ -24,6 +24,9 @@ namespace Mdk::Game::DevTools
     // A cheat or a tool turned on or off.
     enum class Switch { Off, On };
 
+    // The debug overlay: the game's text, then also RetroEng's figures and graphs.
+    enum class DebugLevel { Off, Text, Graphs };
+
     // Where Kurt is: the level, his arena, his feet and yaw (degrees).
     struct Placement
     {
@@ -74,7 +77,14 @@ namespace Mdk::Game::DevTools
 
         virtual void SetTimeScale(float scale) = 0;
 
-        virtual Switch ToggleOverlay() = 0;
+        // The FPS line.
+        virtual Switch ToggleFps() = 0;
+
+        // The debug overlay; without a level, off or the last one shown. Returns the level set.
+        virtual DebugLevel SetDebug(std::optional<DebugLevel> level) = 0;
+
+        // What the scene shows (this session only).
+        virtual void SetView(Engine::Render::SceneView view) = 0;
 
         virtual void Quit() = 0;
 

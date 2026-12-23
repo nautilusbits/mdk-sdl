@@ -27,6 +27,8 @@ namespace Mdk::Game::DevTools
         static constexpr int Coordinates = 3;
         static constexpr float MaxTimeScale = 10.f;
         static constexpr const char* NotInLevel = "Not in a level";
+        // Debug tools the port's own renderer lacks.
+        static constexpr const char* NeedsRetroEng = "Needs a build with RetroEng";
         // God mode, noclip and onehit switched outside a level.
         static constexpr const char* NextLevel = " from the next level";
         // "give all": every item (as many as the slots hold), every sniper round, health.
@@ -65,6 +67,12 @@ namespace Mdk::Game::DevTools
         static std::string Stereo(ICommandTarget& target, const Args& args);
 
         static std::string TimeScale(ICommandTarget& target, const Args& args);
+
+        // "debug", "debug 0|1|2" (also off, text, graphs); alone: off, or the last one shown.
+        static std::string Debug(ICommandTarget& target, const Args& args);
+
+        // "view flat wireframe": the scene's debug views together; "view normal": none.
+        static std::string View(ICommandTarget& target, const Args& args);
 
         // The mods found (on or off), then what the level took from them.
         //   Clean walls (clean-walls) on, priority 0

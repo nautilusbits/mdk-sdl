@@ -3,6 +3,8 @@
 #include <array>
 #include <span>
 
+#include "engine/diagnostics/FrameTimes.h"
+
 namespace Mdk::Engine::Diagnostics
 {
     // The parts of a frame the profiler times: the game's draws (scene), the renderer's frame
@@ -60,6 +62,9 @@ namespace Mdk::Engine::Diagnostics
 
         float FramesPerSecond() const;
 
+        // The last second's frames (the FPS line).
+        FrameSummary LastSecond() const { return _times.Summary(); }
+
     private:
         // Each frame weighs this much in the averages (about the last 10 frames).
         static constexpr float Smoothing = 0.1f;
@@ -74,5 +79,6 @@ namespace Mdk::Engine::Diagnostics
         float _frame = 0;
         bool _started = false;
         float _lastFrameMilliseconds = 0;
+        FrameTimes _times;
     };
 }

@@ -60,7 +60,11 @@ namespace Mdk::Game::DevTools
 
         void SetTimeScale(float scale) override { _timeScale = scale; }
 
-        Switch ToggleOverlay() override;
+        Switch ToggleFps() override;
+
+        DebugLevel SetDebug(std::optional<DebugLevel> level) override;
+
+        void SetView(Engine::Render::SceneView view) override;
 
         void Quit() override { _next = Flow::Event::Quit; }
 

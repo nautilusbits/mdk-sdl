@@ -18,6 +18,9 @@ namespace Mdk::Game::DevTools
 
         void Draw(const std::vector<std::string>& lines, float top);
 
+        // One line at the top right, clear of a notch (the FPS line).
+        void DrawRight(const std::string& line, float top);
+
     private:
         static constexpr float Margin = 3.f;
         // The font's ascent at the view's scale: the first baseline is this far down.

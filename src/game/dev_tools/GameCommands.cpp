@@ -148,9 +148,19 @@ namespace Mdk::Game::DevTools
         _ui.ApplySettings();
     }
 
-    Switch GameCommands::ToggleOverlay()
+    Switch GameCommands::ToggleFps()
     {
-        return _ui.Dev->ToggleOverlay();
+        return _ui.Dev->ToggleFps();
+    }
+
+    DebugLevel GameCommands::SetDebug(std::optional<DebugLevel> level)
+    {
+        return _ui.Dev->SetDebug(level);
+    }
+
+    void GameCommands::SetView(Engine::Render::SceneView view)
+    {
+        _ui.Renderer().DebugView = view;
     }
 
     std::vector<std::string> GameCommands::ModList()

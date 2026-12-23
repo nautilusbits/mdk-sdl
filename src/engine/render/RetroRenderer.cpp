@@ -4,6 +4,7 @@
 #include "core/DotNet.h"
 #include "core/Embedded.h"
 #include "engine/platform/Window.h"
+#include "engine/render/RetroStats.h"
 
 #include <retroeng/render/renderer.h>
 #include <retroeng/render/shader_library.h>
@@ -65,6 +66,28 @@ namespace Mdk::Engine::Render
         // Half the sky box's side: large, so the camera's position (its rounding) doesn't move
         // the sky; its corners stay before the nearest far plane (the fall's 8000).
         constexpr float SkyBoxHalf = 4000.0f;
+
+        Retro::ViewFlags ToEngine(SceneView view)
+        {
+            // Not from Normal: the engine takes only Wireframe by itself as lines alone.
+            auto flags = Retro::ViewFlags{};
+            if (Has(view, SceneView::Flat))
+            {
+                flags = flags | Retro::ViewFlags::Flat;
+            }
+
+            if (Has(view, SceneView::Wireframe))
+            {
+                flags = flags | Retro::ViewFlags::Wireframe;
+            }
+
+            if (Has(view, SceneView::Unlit))
+            {
+                flags = flags | Retro::ViewFlags::Unlit;
+            }
+
+            return flags;
+        }
 
         // The game's shaders, embedded in the program.
         class GameShaders final : public Retro::ShaderSource
@@ -681,6 +704,7 @@ namespace Mdk::Engine::Render
         _engine->set_sync(Sync == GpuSync::Wait ? Retro::GpuSync::Wait : Retro::GpuSync::Async);
         _engine->set_canvas_sampling(CanvasSampling == Sampling::Linear ? Retro::Sampling::Linear : Retro::Sampling::Nearest);
         _engine->set_canvas_output(ToEngine(StereoMode));
+        _engine->set_view(ToEngine(DebugView));
         ApplyLight();
     }
 
@@ -732,6 +756,18 @@ namespace Mdk::Engine::Render
         return rig.views(ToMat(WorldToView(view)), ToMat(view.Camera->Projection), ToVec(view.Position), output, LensOf(view));
     }
 
+    // ---- The engine's debug tools ----
+
+    void Renderer::DrawStats(float top)
+    {
+        if (_figures == nullptr)
+        {
+            _figures = std::make_unique<RetroStats>(*_engine);
+        }
+
+        _figures->Show(top / CanvasHeight);
+    }
+
     void Renderer::Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot)
     {
         if (Overlay)
@@ -748,6 +784,11 @@ namespace Mdk::Engine::Render
         Band = DepthBand::Front;
         _hasBack = false;
         _blended = 0;
+        if (_figures != nullptr)
+        {
+            _figures->EndFrame();
+        }
+
         if (!_engine->presented())
         {
             return;

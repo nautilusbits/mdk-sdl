@@ -230,7 +230,7 @@ namespace Mdk::Game::Flow
         DevTools::ConsoleCommands::Register(*registry, *_commands);
         _dev = std::make_shared<DevTools::DevUi>(
             std::make_shared<DevTools::DevConsole>(registry, _ui->Dev->History, _ui->Dev->Log, [](const std::string& line) { Console::WriteLine(line); }),
-            [this]() { _ui->Dev->ToggleOverlay(); });
+            [this]() { _ui->Dev->ToggleFps(); });
         auto small = Menu::Fonts(*_renderer, *_ui->Fti, nullptr, _ui->CanvasMods()).Small;
         _devView = std::make_shared<DevTools::DevUiView>(*_renderer, small);
         auto devView = _devView;

@@ -2,6 +2,7 @@
 
 #include "engine/diagnostics/Profiler.h"
 #include "engine/render/Renderer.h"
+#include "game/dev_tools/DevSession.h"
 #include "game/dev_tools/OverlayText.h"
 
 #include <string>
@@ -45,6 +46,21 @@ TEST_CASE("OverlayTests.LinesShowTimingsRendererMemoryAndKurt")
     CHECK(Contains(text, "level 6 arena ARENA_2, objects 42"));
     CHECK(Contains(text, "render"));
     CHECK(Contains(text, "audio"));
+}
+
+TEST_CASE("OverlayTests.FpsIsOneLine")
+{
+    CHECK("60 FPS  16.7 ms  max 18.2  120 draws" == OverlayText::Fps(FrameSummary{60.f, 16.67f, 18.2f}, 120));
+}
+
+// Off, then back to the level last shown.
+TEST_CASE("OverlayTests.DebugTogglesTheLastLevel")
+{
+    DevSession session;
+    CHECK(DebugLevel::Text == session.SetDebug(std::nullopt));
+    CHECK(DebugLevel::Graphs == session.SetDebug(DebugLevel::Graphs));
+    CHECK(DebugLevel::Off == session.SetDebug(std::nullopt));
+    CHECK(DebugLevel::Graphs == session.SetDebug(std::nullopt));
 }
 
 // Other screens show their own lines (a menu its name).

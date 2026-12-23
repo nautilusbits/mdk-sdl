@@ -18,7 +18,7 @@ namespace Mdk::Game::DevTools
     {
         if (input.WasPressed(RawKey::F3))
         {
-            _toggleOverlay();
+            _toggleFps();
         }
 
         auto grave = input.WasPressed(RawKey::Grave);
@@ -55,20 +55,46 @@ namespace Mdk::Game::DevTools
 
     void DevUiView::Draw(DevUi& dev, DevSession& session, const std::function<std::vector<std::string>()>& screen)
     {
-        if (session.Overlay == Switch::On)
+        auto top = ConsoleView::Bottom(dev.Console());
+        if (session.Debug != DebugLevel::Off)
         {
-            auto seconds = static_cast<double>(StopwatchTicks() - _made) / StopwatchFrequency;
-            if (_lines.empty() || seconds >= Refresh)
+            if (Due(session.Debug))
             {
                 OverlaySample sample{&session.Profiler, _renderer.Stats(), MemorySample::Now(), screen()};
                 sample.System = System;
                 _lines = OverlayText::Lines(sample);
-                _made = StopwatchTicks();
             }
 
-            _overlay->Draw(_lines, ConsoleView::Bottom(dev.Console()));
+            _overlay->Draw(_lines, top);
+        }
+        else if (session.Fps == Switch::On)
+        {
+            if (Due(session.Debug) || _fps.empty())
+            {
+                _fps = OverlayText::Fps(session.Profiler.LastSecond(), _renderer.Stats().DrawCalls);
+            }
+
+            _overlay->DrawRight(_fps, top);
+        }
+
+        if (session.Debug == DebugLevel::Graphs)
+        {
+            _renderer.DrawStats(top);
         }
 
         _console->Draw(dev.Console(), session.Log);
+    }
+
+    bool DevUiView::Due(DebugLevel level)
+    {
+        auto seconds = static_cast<double>(StopwatchTicks() - _made) / StopwatchFrequency;
+        if (level == _shown && seconds < Refresh)
+        {
+            return false;
+        }
+
+        _shown = level;
+        _made = StopwatchTicks();
+        return true;
     }
 }

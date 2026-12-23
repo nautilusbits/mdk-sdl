@@ -180,11 +180,23 @@ namespace
 
         void SetTimeScale(float scale) override { TimeScale = scale; }
 
-        Switch ToggleOverlay() override
+        int FpsToggles = 0;
+        std::optional<DebugLevel> Debug;
+        Engine::Render::SceneView View = Engine::Render::SceneView::Normal;
+
+        Switch ToggleFps() override
         {
-            Overlays++;
+            FpsToggles++;
             return Switch::On;
         }
+
+        DebugLevel SetDebug(std::optional<DebugLevel> level) override
+        {
+            Debug = level;
+            return level.value_or(DebugLevel::Text);
+        }
+
+        void SetView(Engine::Render::SceneView view) override { View = view; }
 
         void Quit() override { Quitted = true; }
 
@@ -299,9 +311,44 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.TogglesAndSettings
     CHECK(0.5f == _game.TimeScale);
     CHECK(Str::StartsWith(Run("timescale -1"), "Usage"));
     Run("fps");
-    CHECK(1 == _game.Overlays);
+    CHECK(1 == _game.FpsToggles);
     Run("quit");
     CHECK(_game.Quitted);
+}
+
+TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.DebugTakesALevelOrToggles")
+{
+    CHECK("debug text" == Run("debug 1"));
+    CHECK(std::optional(DebugLevel::Text) == _game.Debug);
+    CHECK("debug off" == Run("debug off"));
+    CHECK(std::optional(DebugLevel::Off) == _game.Debug);
+    CHECK("debug text" == Run("debug"));
+    CHECK_FALSE(_game.Debug.has_value());
+    CHECK(Str::StartsWith(Run("debug 3"), "Usage"));
+    CHECK(Str::StartsWith(Run("debug 1 2"), "Usage"));
+}
+
+// RetroEng's tools; the port's own renderer says it has none.
+TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GraphsAndViewsAreRetroEngs")
+{
+    using Engine::Render::SceneView;
+
+    CHECK(Str::StartsWith(Run("view sideways"), "Usage"));
+    CHECK(Str::StartsWith(Run("view"), "Usage"));
+    if (!Engine::Render::Renderer::HasDebugTools)
+    {
+        CHECK(Str::StartsWith(Run("debug 2"), "Needs"));
+        CHECK(Str::StartsWith(Run("view flat"), "Needs"));
+        CHECK_FALSE(_game.Debug.has_value());
+        CHECK(SceneView::Normal == _game.View);
+        return;
+    }
+
+    CHECK("debug graphs" == Run("debug 2"));
+    CHECK("view flat wireframe" == Run("view Flat Wireframe"));
+    CHECK((SceneView::Flat | SceneView::Wireframe) == _game.View);
+    CHECK("view normal" == Run("view normal"));
+    CHECK(SceneView::Normal == _game.View);
 }
 
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GiveTakesOneOrAll")
@@ -348,7 +395,7 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GameCommandsWorkOu
     Run("timescale 2");
     CHECK(2.f == _game.TimeScale);
     Run("fps");
-    CHECK(1 == _game.Overlays);
+    CHECK(1 == _game.FpsToggles);
 
     // God and noclip are the session's: they hold from the next level.
     CHECK("god on from the next level" == Run("god"));
