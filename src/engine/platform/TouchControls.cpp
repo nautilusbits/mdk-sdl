@@ -116,7 +116,7 @@ namespace Mdk::Engine::Platform
         finger->At = at;
         if (finger->Role == Role::Look || (finger->Role == Role::Button && finger->Key == Key::Fire))
         {
-            input.AddMouseMotion(delta.X * LookScale, delta.Y * LookScale);
+            input.AddTouchMotion(delta.X * LookScale, delta.Y * LookScale);
             return;
         }
 

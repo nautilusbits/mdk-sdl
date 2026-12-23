@@ -1018,6 +1018,8 @@ namespace Mdk::Game::Menu
                 });
         }
 
+        AddOption([&s] { return std::format("Look sensitivity: {:.2f}", s.TouchSensitivity); },
+            [&s](int step) { s.TouchSensitivity = SensitivityStep(s.TouchSensitivity, step); });
         AddOption([&s] { return std::format("Touch opacity: {}%", s.TouchOpacity); },
             [&s](int step) { s.TouchOpacity = OpacityStep(s.TouchOpacity, step); });
         // Back on its row.

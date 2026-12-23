@@ -107,6 +107,8 @@ namespace Mdk::Game::Flow
         // and the controls' opacity (%).
         std::map<Engine::Platform::TouchPart, Engine::Platform::TouchPlace> TouchPlaces;
         int TouchOpacity = MaxOpacity;
+        // A looking finger's sensitivity (as the mouse's).
+        float TouchSensitivity = 1.f;
         // Rebound actions: action → key or mouse button name (see Input.Bind).
         Dictionary<Engine::Platform::Key, std::string> Bindings;
         // Rebound actions: action → gamepad button name (see Input.BindPad).

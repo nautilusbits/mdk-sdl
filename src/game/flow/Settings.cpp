@@ -162,6 +162,7 @@ namespace Mdk::Game::Flow
             std::format("invert_pad={}", BoolText(InvertPad)),
             std::format("touch_controls={}", EnumNames::Name(Touch, Names::TouchButtons)),
             std::format("touch_opacity={}", TouchOpacity),
+            std::format("touch_sensitivity={}", Str::FromFloat(TouchSensitivity)),
             std::format("fullscreen={}", EnumNames::Name(Fullscreen, Names::Fullscreen)),
             std::format("window_size={}", WindowSize.ToString()),
             std::format("exclusive_size={}", ExclusiveSize.has_value() ? ExclusiveSize->ToString() : ""),
@@ -311,6 +312,10 @@ namespace Mdk::Game::Flow
         {
             TouchOpacity = Str::TryParseInt(value, number) ? std::clamp(number, MinOpacity, MaxOpacity) : TouchOpacity;
         }
+        else if (name == "touch_sensitivity")
+        {
+            TouchSensitivity = Str::TryParseFloat(value, real) ? real : TouchSensitivity;
+        }
         // Older settings: True or False.
         else if (name == "fullscreen" && TryParseBool(value, flag))
         {
@@ -432,6 +437,7 @@ namespace Mdk::Game::Flow
         renderer.Gamma = Gamma;
         input.MouseScale = MouseSensitivity;
         input.InvertMouse = InvertMouse;
+        input.TouchScale = TouchSensitivity;
         input.PadSensitivity = PadSensitivity;
         input.InvertPad = InvertPad;
         Bind(input);

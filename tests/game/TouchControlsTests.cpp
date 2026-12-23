@@ -286,3 +286,22 @@ TEST_CASE("TouchControlsTests.AFingersClickReleaseReachesPlay")
 
     CHECK_FALSE(WindowProbe::IsTouch(up));
 }
+
+// Issue #43: a finger looks by its own sensitivity, not the mouse's.
+TEST_CASE("TouchControlsTests.LookingFollowsTheTouchSensitivity")
+{
+    auto look = [](float scale)
+    {
+        Setup setup = New();
+        setup.Input.MouseScale = 3.0f;
+        setup.Input.TouchScale = scale;
+        Vector2 at{Screen.X * 0.6f, Screen.Y * 0.3f};
+        setup.Touch.Down(First, at, Screen, setup.Input);
+        setup.Touch.Move(First, at + Vector2(40.0f, 0.0f), Screen, setup.Input);
+        return setup.Input.MouseX();
+    };
+
+    CHECK(look(1.0f) > 0.0f);
+    CHECK(look(2.0f) == look(1.0f) * 2.0f);
+    CHECK(look(1.0f) < 40.0f);
+}

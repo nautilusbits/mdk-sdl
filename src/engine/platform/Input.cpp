@@ -676,6 +676,12 @@ namespace Mdk::Engine::Platform
         _mouseY += (InvertMouse ? -y : y) * MouseScale;
     }
 
+    void Input::AddTouchMotion(float x, float y)
+    {
+        _mouseX += x * TouchScale;
+        _mouseY += (InvertMouse ? -y : y) * TouchScale;
+    }
+
     void Input::SetPointer(float x, float y)
     {
         _pointerX = x;

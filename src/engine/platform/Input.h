@@ -83,6 +83,8 @@ namespace Mdk::Engine::Platform
 
         // Mouse motion is scaled by this (the mouse sensitivity).
         float MouseScale = 1.0f;
+        // A looking finger's sensitivity multiplier.
+        float TouchScale = 1.0f;
         // Vertical mouse motion is inverted.
         bool InvertMouse = false;
         // The gamepad's look is scaled by this; its vertical look is inverted.
@@ -187,6 +189,8 @@ namespace Mdk::Engine::Platform
         void AddWheel(float notches);
 
         void AddMouseMotion(float x, float y);
+        // A looking finger turns the view as the mouse does, by its own sensitivity.
+        void AddTouchMotion(float x, float y);
 
         void SetPointer(float x, float y);
 

@@ -141,6 +141,7 @@ TEST_CASE("TouchLayoutTests.SettingsKeepThePlacesAndTheOpacity")
 {
     Settings settings;
     settings.TouchOpacity = 50;
+    settings.TouchSensitivity = 2.5f;
     settings.TouchPlaces[TouchPart::Fire] = TouchPlace{Across::Right, 0.05f, Along::Bottom, 0.3f, 12.f, 12.f};
     settings.TouchPlaces[TouchPart::Stick] = TouchPlace{Across::Left, 0.f, Along::Bottom, 0.f, 40.f, 30.f};
 
@@ -148,6 +149,7 @@ TEST_CASE("TouchLayoutTests.SettingsKeepThePlacesAndTheOpacity")
     CHECK(text.find("touch.Fire=Right,0.05,Bottom,0.3,12,12\n") != std::string::npos);
     Settings parsed = Settings::Parse(text);
     CHECK(50 == parsed.TouchOpacity);
+    CHECK(2.5f == parsed.TouchSensitivity);
     CHECK(settings.TouchPlaces == parsed.TouchPlaces);
 }
 
