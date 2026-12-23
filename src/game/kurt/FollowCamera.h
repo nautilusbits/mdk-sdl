@@ -85,6 +85,14 @@ namespace Mdk::Game::Kurt
         //                ● eye
         float ClearNear(float fieldOfView, float aspect) const;
 
+        // Whether walls keep the camera and Kurt apart from them now.
+        bool IsCleared(const Kurt& kurt) const;
+
+        // The camera drawn before a wall between it and Kurt's head: a fast turn swings it behind
+        // one, and Kurt's push off it takes some steps (MaxPushSpeed). It moves straight off the
+        // wall, as he will, and so keeps away from him.
+        Vector3 Before(Vector3 feet, Vector3 camera) const;
+
         static constexpr float Distance = 8.f;
         static constexpr float MouseDegrees = 0.15f;
         // The mouse's look stops at this pitch (the original's keys: -60° to 90°, back to 0 once
@@ -130,6 +138,10 @@ namespace Mdk::Game::Kurt
         // (u/s), eased in over the next steps: all at once, a door behind him "fast-forwarded" him through
         // it, far more visibly than in the original. float.MaxValue pushes all at once.
         static constexpr float MaxPushSpeed = 40.f;
+        // The walls the drawn camera is moved off in turn (a corner has 2, with a floor 3), and how
+        // far off each beyond the box.
+        static constexpr int MaxWalls = 3;
+        static constexpr float WallGap = 0.01f;
         // Screen shake: each tick above 1 the view turns by up to ±1.64 × the shake in pixels of
         // the 360-high view (at most ±19 across, ±59 up and down); it drains by 0.25 per tick.
         static constexpr float ShakeScale = 16384.f * 0.0001f;

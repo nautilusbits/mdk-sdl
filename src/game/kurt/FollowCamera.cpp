@@ -45,9 +45,9 @@ namespace Mdk::Game::Kurt
         float pitch = ViewPitch(autoPitch + _lookOffset);
         Vector3 facing = kurt.Facing();
         Position = Point(kurt.Feet, facing, pitch, kurt.CameraPivot);
-        if (_space != nullptr && !kurt.Sniping && !kurt.Frozen && kurt.Current != Kurt::State::Dead)
+        if (IsCleared(kurt))
         {
-            Position = Clear(kurt, *_space, Position, delta);
+            Position = Before(kurt.Feet, Clear(kurt, *_space, Position, delta));
         }
 
         Orient(facing, pitch);
@@ -113,6 +113,11 @@ namespace Mdk::Game::Kurt
         const Aim& from = *_previousAim;
         float pitch = ViewPitch(FrameBlend::Lerp(from.Pitch, _aim.Pitch, alpha) + _lookOffset);
         Position = Point(feet, facing, pitch, FrameBlend::Lerp(from.Pivot, _aim.Pivot, alpha));
+        if (IsCleared(kurt))
+        {
+            Position = Before(feet, Position);
+        }
+
         Vector2 shake = Vector2::Lerp(from.Shake, _aim.Shake, alpha);
         Orient(facing, pitch);
         Turn(shake * DegreesToRadians(FieldOfView) / ViewHeight, DegreesToRadians(FrameBlend::Lerp(from.Roll, _aim.Roll, alpha)));
@@ -177,6 +182,29 @@ namespace Mdk::Game::Kurt
     float FollowCamera::Random(float amplitude)
     {
         return (_random.NextSingle() * 2.f - 1.f) * amplitude;
+    }
+
+    bool FollowCamera::IsCleared(const Kurt& kurt) const
+    {
+        return _space != nullptr && !kurt.Sniping && !kurt.Frozen && kurt.Current != Kurt::State::Dead;
+    }
+
+    Vector3 FollowCamera::Before(Vector3 feet, Vector3 camera) const
+    {
+        Vector3 head = feet + Vector3::UnitZ() * HeadHeight;
+        auto hit = _space->Sight(head, camera, SightBox());
+        for (int walls = 0; hit.has_value() && walls < MaxWalls; walls++)
+        {
+            const auto& plane = hit->second;
+            float side = plane.Distance(head) < 0.f ? -1.f : 1.f;
+            Vector3 normal = plane.Normal * side;
+            float reach = Vector3::Dot(Vector3::Abs(normal), SightBox()) + WallGap;
+            camera += normal * MathF::Max(reach - plane.Distance(camera) * side, 0.f);
+            hit = _space->Sight(head, camera, SightBox());
+        }
+
+        // Between more walls: on the line to his head.
+        return hit.has_value() ? hit->first : camera;
     }
 
     // The camera's clearance (camera_clearance 0x417ee8): a wall between Kurt's head and the

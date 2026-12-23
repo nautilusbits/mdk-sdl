@@ -207,3 +207,70 @@ DATA_TEST_CASE("CameraTests.NearPlaneStaysBeforeTheWall")
 
     CHECK(walls > 0);
 }
+
+// Issue #51: Kurt is pushed off a wall behind him over some steps; a fast turn left the camera
+// behind the wall until then.
+DATA_TEST_CASE("CameraTests.FastTurnsKeepTheCameraBeforeWalls")
+{
+    constexpr int Level = 7;
+    constexpr const char* Room = "DANT_2";
+    constexpr int Seed = 5;
+    constexpr int Spots = 40;
+    constexpr int SettleSteps = 40;
+    constexpr int TurnSteps = 60;
+    constexpr float TurnPerStep = 540.f * Step;
+    constexpr float FloorRange = 30.f;
+    // Where the camera looks for walls from (FollowCamera::HeadHeight).
+    const Vector3 head(0.f, 0.f, 5.5f);
+    const Mdk::Game::Level::LevelData level(*Mdk::Tests::GameData::Data(), Level);
+    const auto arena = level.ArenaNamed(Room);
+    const std::array<std::string, 1> arenas{Room};
+    ArenaSpace space;
+    space.Add(arena);
+    space.SetSolid(arenas);
+    SoundMixer mixer(Device(), [](const std::string&) { return std::optional<SoundMixer::Entry>(); });
+    Mdk::Random random(Seed);
+
+    int turned = 0;
+    int behind = 0;
+    while (turned < Spots)
+    {
+        const auto& corner = arena->Vertices[random.Next(static_cast<int>(arena->Vertices.size()))];
+        const auto& other = arena->Vertices[random.Next(static_cast<int>(arena->Vertices.size()))];
+        auto place = Vector3::Lerp(corner, other, random.NextSingle());
+        Vector3 floor;
+        if (!space.Floor(place, place - Vector3(0.f, 0.f, FloorRange), floor))
+        {
+            continue;
+        }
+
+        KurtPlayer kurt(space, mixer, [](auto) { return 1; });
+        kurt.Feet = floor;
+        FollowCamera camera(&space);
+        Input input;
+        for (int i = 0; i < SettleSteps; i++)
+        {
+            kurt.Update(input, Step);
+            camera.Update(kurt, ArenaPitch, input, Step);
+        }
+
+        if (!kurt.OnFloor || space.Sight(kurt.Feet + head, camera.Position, Vector3::Zero()).has_value())
+        {
+            continue;
+        }
+
+        turned++;
+        for (int i = 0; i < TurnSteps; i++)
+        {
+            kurt.Yaw += TurnPerStep;
+            camera.Update(kurt, ArenaPitch, input, Step);
+            behind += space.Sight(kurt.Feet + head, camera.Position, Vector3::Zero()).has_value() ? 1 : 0;
+
+            // A frame between two steps.
+            camera.Blend(kurt, kurt.Feet, kurt.Yaw + TurnPerStep / 2.f, 0.5f);
+            behind += space.Sight(kurt.Feet + head, camera.Position, Vector3::Zero()).has_value() ? 1 : 0;
+        }
+    }
+
+    CHECK(behind == 0);
+}
