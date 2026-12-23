@@ -6,7 +6,7 @@
 namespace Mdk::Game::Mods
 {
     // What a level took from the mods: the images (textures, Kurt's frames, the HUD's) and
-    // the models replaced, by name (the console's mods, the F3 overlay).
+    // the models replaced, by name (the console's mods, the debug overlay).
     struct ModReport
     {
         int Mods = 0;

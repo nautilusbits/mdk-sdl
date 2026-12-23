@@ -348,9 +348,10 @@ The console (Grave, the key left of 1 by its scancode), the FPS line (F3) and th
                                                                 session god/noclip, time scale; TakeNext:
                                                                 map, load, quit) ──► ILevelTarget?: the
                                                                 Viewer's LevelCommands (Kurt, scripts)
- Profiler (scene, render, physics, scripts, audio), Renderer.Stats (GPU wait), memory,
- TechInfo.Overlay (GPU, window, frame), IScreen.Status (the screen's lines) ──► OverlayText ──► OverlayView
- Renderer.DrawStats (`debug 2`) ──► RetroStats ──► RetroEng's StatsBlock and DebugOverlayView (its UI pass)
+ Profiler (frames), Zones (the game's and RetroEng's), Renderer.Stats and Figures, memory,
+ TechInfo.Overlay (GPU, window, frame), IScreen.Status (the screen's lines) ──► OverlayText ─┐
+ IScreen.Enemies ──► EnemyTags (`debug 3`: labels; lines in the scene) ─────────────────────┴► DebugPanel
+ DebugPanel ──► Renderer.ShowDebug ──► RetroDebug ──► RetroEng's DebugOverlayView, graphs by its StatsBlock
  Renderer.DebugView (`view`) ──► RetroEng's ViewFlags
 ```
 

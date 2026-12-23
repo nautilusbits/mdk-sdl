@@ -25,8 +25,9 @@ namespace Mdk::Game::DevTools
     // A cheat or a tool turned on or off.
     enum class Switch { Off, On };
 
-    // The debug overlay: the game's text, then also RetroEng's figures and graphs.
-    enum class DebugLevel { Off, Text, Graphs };
+    // The debug overlay; each level adds to the one before: the table, the graphs, the enemies'
+    // labels and lines.
+    enum class DebugLevel { Off, Text, Graphs, World };
 
     // Where Kurt is: the level, his arena, his feet and yaw (degrees).
     struct Placement

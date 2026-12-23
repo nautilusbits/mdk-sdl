@@ -57,6 +57,15 @@ namespace Mdk::Game::Objects
         // Draws an object placed by transform in pose (a frame between ticks).
         void Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose);
 
+        // What drawing an object takes (one pass).
+        struct Cost
+        {
+            int DrawCalls = 0;
+            int Triangles = 0;
+        };
+
+        Cost CostOf(const MdkObject& obj, const Look& look);
+
     private:
         static constexpr int TriangleVertices = 3;
         // A batch with no visible triangle.

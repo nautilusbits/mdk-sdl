@@ -242,14 +242,13 @@ namespace Mdk::Game::Flow
         // The on-screen controls of a touch screen (Android), under the developer tools.
         auto touchView = std::make_shared<Hud::TouchView>(*_renderer, small);
         // Made once: a lambda made in the overlay's would be made every frame.
-        std::function<std::vector<std::string>()> status = [this]()
-        {
-            return _screen != nullptr ? _screen->Status() : std::vector<std::string>{Loading};
-        };
-        _renderer->Overlay = [this, touchView, devView, status]()
+        DevTools::DevUiView::ScreenSource source{
+            [this]() { return _screen != nullptr ? _screen->Status() : std::vector<std::string>{Loading}; },
+            [this]() { return _screen != nullptr ? _screen->Enemies() : std::vector<DevTools::EnemyTag>(); }};
+        _renderer->Overlay = [this, touchView, devView, source]()
         {
             touchView->Draw(*_window);
-            devView->Draw(*_dev, *_ui->Dev, status);
+            devView->Draw(*_dev, *_ui->Dev, source);
         };
         _scope = _renderer->Mark();
         LogTechInfo(settings);

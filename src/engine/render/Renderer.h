@@ -6,6 +6,7 @@
 #include "core/TimeSpan.h"
 #include "engine/platform/Display.h"
 #include "engine/render/DepthBands.h"
+#include "engine/render/DebugPanel.h"
 #include "engine/render/GpuBackend.h"
 #include "engine/render/PointLights.h"
 
@@ -28,7 +29,7 @@ namespace Mdk::Engine::Platform
 
 namespace Mdk::Engine::Render
 {
-    class RetroStats;
+    class RetroDebug;
 }
 
 namespace retroeng::render
@@ -227,6 +228,29 @@ namespace Mdk::Engine::Render
         float GpuWait = 0.0f;
 
         bool operator==(const RenderStats&) const = default;
+    };
+
+    // The last frame by what drew it, and the GPU's memory (the debug overlay).
+    struct RenderFigures
+    {
+        // A group's draw calls and triangles.
+        struct Group
+        {
+            int DrawCalls = 0;
+            int Triangles = 0;
+        };
+
+        Group Scene;
+        Group Shadows;
+        Group Canvas;
+        Group Post;
+        int Textures = 0;
+        int Meshes = 0;
+        int Uploads = 0;
+        long long TextureBytes = 0;
+        long long MeshBytes = 0;
+
+        long long Bytes() const { return TextureBytes + MeshBytes; }
     };
 
     // What the scene shows, for debugging; combined with |. The canvas stays as drawn.
@@ -449,8 +473,11 @@ namespace Mdk::Engine::Render
         SceneStyle Style = SceneStyle::Normal;
         GlyphColour Glyphs = GlyphColour::Source;
 
-        // Draws the renderer's figures and graphs over this frame, below top (canvas units).
-        void DrawStats(float top);
+        // Draws the developer tools' panel over this frame; it must live until it is presented.
+        void ShowDebug(const DebugPanel& panel);
+
+        // What the last frame drew by group, and what the GPU holds (summed on each call).
+        RenderFigures Figures() const;
 
         // The render scale (%) of a shown window; a hidden one draws HiddenSize.
         int RenderScale = FullScale;
@@ -557,8 +584,8 @@ namespace Mdk::Engine::Render
 
         Platform::Window& _window;
         std::unique_ptr<retroeng::render::Renderer> _engine;
-        // The engine's figures, made when first asked for.
-        std::unique_ptr<RetroStats> _figures;
+        // The developer tools' panel, made when first asked for.
+        std::unique_ptr<RetroDebug> _debug;
         // The engine's handles by the ids the game holds.
         std::vector<retroeng::render::TextureHandle> _textures;
         std::vector<retroeng::render::MeshHandle> _buffers;

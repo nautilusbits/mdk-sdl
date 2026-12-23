@@ -217,7 +217,7 @@ namespace Mdk::Game::DevTools
 
     std::string GameCommands::Stats()
     {
-        return OverlayText::Stats(_ui.Dev->Profiler.LastSecond(), _ui.Renderer().Stats(), MemorySample::Now());
+        return OverlayText::Stats(_ui.Dev->Profiler.LastSecond(), _ui.Renderer().Stats(), _ui.Renderer().Figures().Bytes(), MemorySample::Now());
     }
 
     std::string GameCommands::Version()

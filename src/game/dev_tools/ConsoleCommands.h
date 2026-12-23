@@ -72,7 +72,7 @@ namespace Mdk::Game::DevTools
         // "fps": the other one; "fps on".
         static std::string Fps(ICommandTarget& target, const Args& args);
 
-        // "debug", "debug 0|1|2" (also off, text, graphs); alone: off, or the last one shown.
+        // "debug", "debug 0|1|2|3" (also off, on); alone: off, or the last one shown.
         static std::string Debug(ICommandTarget& target, const Args& args);
 
         // "view flat wireframe": the scene's debug views together; "view normal": none.

@@ -13,6 +13,7 @@
 #include "formats/MdkData.h"
 #include "formats/Sni.h"
 #include "formats/TextureArchive.h"
+#include "game/dev_tools/DevSession.h"
 #include "game/flow/GameState.h"
 #include "game/flow/Settings.h"
 #include "game/hud/Messages.h"
@@ -101,6 +102,7 @@ namespace Mdk::Game::Fall
         }
 
         _view->DrawEffects(*_sim);
+        auto measure = _ui.Dev->Profiler.Measure(Engine::Diagnostics::Section::Render);
         _ui.Renderer().Present(view, _view->Backdrop(), screenshot);
         return Next();
     }
@@ -116,6 +118,7 @@ namespace Mdk::Game::Fall
 
         _view->DrawEffects(*_sim);
         auto next = _pause->Update(elapsed);
+        auto measure = _ui.Dev->Profiler.Measure(Engine::Diagnostics::Section::Render);
         _ui.Renderer().Present(view, _view->Backdrop(), screenshot);
         if (!_pause->Open() && _ui.Window().Visibility() == Visibility::Shown)
         {

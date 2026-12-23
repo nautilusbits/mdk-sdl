@@ -86,6 +86,7 @@ namespace Mdk::Game::Menu
 
     void Ui::Present(const std::optional<std::string>& screenshot)
     {
+        auto measure = Dev->Profiler.Measure(Engine::Diagnostics::Section::Render);
         _renderer.Present(Engine::Render::View{}, Black, screenshot);
     }
 

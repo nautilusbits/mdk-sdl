@@ -18,7 +18,7 @@ namespace Mdk::Game::DevTools
         constexpr std::array<const char*, 2> GraphicsNames{"Original", "Enhanced"};
         constexpr std::array<const char*, 2> SwitchNames{"Off", "On"};
 
-        constexpr const char* DebugUsage = "debug [off|text|graphs]";
+        constexpr const char* DebugUsage = "debug [0|1|2|3|on|off]";
         constexpr const char* ViewUsage = "view [normal | flat, wireframe, unlit]";
 
         // Enum.TryParse(ignoreCase: true) + Enum.IsDefined: a member's name or its number.
@@ -72,20 +72,22 @@ namespace Mdk::Game::DevTools
 
     std::string ConsoleCommands::Debug(ICommandTarget& target, const Args& args)
     {
-        // The levels' words, by value.
-        static constexpr std::array<const char*, 3> Levels{"off", "text", "graphs"};
+        static const std::map<std::string, DebugLevel> Levels{{"0", DebugLevel::Off}, {"off", DebugLevel::Off}, {"1", DebugLevel::Text},
+            {"on", DebugLevel::Text}, {"2", DebugLevel::Graphs}, {"3", DebugLevel::World}};
         std::optional<DebugLevel> level;
-        auto parsed = DebugLevel::Off;
-        if (args.size() == 1 && TryParseEnum(args[0], Levels, parsed))
+        if (!args.empty())
         {
-            level = parsed;
-        }
-        else if (!args.empty())
-        {
-            return Usage(DebugUsage);
+            auto known = Levels.find(Str::ToLower(args[0]));
+            if (args.size() != 1 || known == Levels.end())
+            {
+                return Usage(DebugUsage);
+            }
+
+            level = known->second;
         }
 
-        return std::format("debug {}", Levels[static_cast<int>(target.SetDebug(level))]);
+        auto shown = target.SetDebug(level);
+        return shown == DebugLevel::Off ? "debug off" : std::format("debug {}", static_cast<int>(shown));
     }
 
     std::string ConsoleCommands::View(ICommandTarget& target, const Args& args)
@@ -178,7 +180,7 @@ namespace Mdk::Game::DevTools
         registry.Add({"fps", "fps [on|off]", [t](const Args& args) { return Fps(*t, args); }, std::nullopt,
             "the FPS line, as F3 (saved); the debug overlay takes its place", First({"on", "off"})});
         registry.Add({"debug", DebugUsage, [t](const Args& args) { return Debug(*t, args); }, std::nullopt,
-            "the debug overlay; graphs are RetroEng's", First({"off", "text", "graphs"})});
+            "the debug overlay: 1 the table, 2 and graphs, 3 and labels at the enemies, 0 off", First({"0", "1", "2", "3", "on", "off"})});
         registry.Add({"view", ViewUsage, [t](const Args& args) { return View(*t, args); }, std::nullopt,
             "RetroEng's debug views of the scene, also together",
             [](size_t) { return std::vector<std::string>{"normal", "flat", "wireframe", "unlit"}; }});

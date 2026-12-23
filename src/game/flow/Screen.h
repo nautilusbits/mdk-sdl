@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "engine/platform/Window.h"
+#include "game/dev_tools/EnemyTags.h"
 
 namespace Mdk::Game::Flow
 {
@@ -49,6 +50,9 @@ namespace Mdk::Game::Flow
 
         // The debug overlay's lines about the screen: its name, its state.
         virtual std::vector<std::string> Status() const = 0;
+
+        // The enemies the debug overlay marks (a level's).
+        virtual std::vector<DevTools::EnemyTag> Enemies() { return {}; }
 
         // A touch screen's keyboard: shown while the screen reads typed text (a save's name).
         virtual Engine::Platform::Typing Typing() const { return Engine::Platform::Typing::Off; }

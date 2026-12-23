@@ -9,6 +9,7 @@
 #include "formats/Fti.h"
 #include "formats/MdkData.h"
 #include "formats/TextureArchive.h"
+#include "game/dev_tools/DevSession.h"
 #include "game/flow/GameState.h"
 #include "game/flow/Settings.h"
 #include "game/menu/Ui.h"
@@ -95,6 +96,7 @@ namespace Mdk::Game::Stream
 
         auto animation = _flight->Bones == nullptr ? KurtAnimation : RescueAnimation;
         _view->Draw(*_flight, animation, _otherModel, _otherAnimation);
+        auto measure = _ui.Dev->Profiler.Measure(Engine::Diagnostics::Section::Render);
         _ui.Renderer().Present(_view->ViewOf(*_flight), Menu::Ui::Black, screenshot);
         if (!_flight->Ended)
         {

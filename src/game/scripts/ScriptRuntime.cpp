@@ -7,6 +7,7 @@
 #include <limits>
 #include <unordered_set>
 
+#include "engine/diagnostics/Zones.h"
 #include "formats/Arena.h"
 #include "formats/BinReader.h"
 #include "formats/Bni.h"
@@ -39,6 +40,7 @@
 namespace Mdk::Game::Scripts
 {
     using namespace ScriptMath;
+    using Engine::Diagnostics::Zone;
     using Formats::Box;
     using Game::Level::LevelData;
     using Game::Level::TriangleGroups;
@@ -765,11 +767,13 @@ namespace Mdk::Game::Scripts
 
         // Then the arenas' own scripts (game_frame: 0x43c7dc, then 0x440bc8). E.g. MEAT_5's
         // arena_show NONE drops CMEAT_4 only after the ridden board there followed Kurt in.
+        Zone zone("Arena scripts");
         RunControllers();
     }
 
     void ScriptRuntime::RunObjects(const std::vector<std::shared_ptr<MdkObject>>& objects, const std::string& arena)
     {
+        Zone zone("Objects");
         for (const auto& obj : objects)
         {
             if (obj->Dead || obj->Arena != arena || !_ranObjects.insert(obj.get()).second)
@@ -787,6 +791,7 @@ namespace Mdk::Game::Scripts
             Vm->Run(*obj);
             if (!obj->Dead)
             {
+                Zone zone("Object motion");
                 Motion->Update(*obj);
             }
 

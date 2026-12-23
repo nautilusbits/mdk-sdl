@@ -6,8 +6,14 @@
 
 namespace Mdk::Engine::Diagnostics
 {
+    namespace
+    {
+        // The sections in the debug overlay's zones, by value.
+        constexpr std::array<const char*, SectionCount> ZoneNames{"Scene", "Render", "Physics", "Scripts", "Audio"};
+    }
+
     Profiler::Measurement::Measurement(Profiler& profiler, Section section)
-        : _profiler(profiler), _section(section), _start(StopwatchTicks())
+        : _profiler(profiler), _section(section), _start(StopwatchTicks()), _zone(ZoneNames[static_cast<int>(section)])
     {
     }
 
@@ -17,6 +23,7 @@ namespace Mdk::Engine::Diagnostics
 
     void Profiler::EndFrame()
     {
+        Zones::EndFrame();
         long long now = StopwatchTicks();
         float frame = Milliseconds(now - _frameStart);
         _frameStart = now;

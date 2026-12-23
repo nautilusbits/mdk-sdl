@@ -199,6 +199,8 @@ namespace Mdk::Game
         // The debug overlay's lines: the pause menu or F2's prompt, Kurt and the level.
         std::vector<std::string> Status() const override;
 
+        std::vector<DevTools::EnemyTag> Enemies() override;
+
         Engine::Platform::Typing Typing() const override;
 
         // The counts of the level (for the statistics).

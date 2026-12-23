@@ -78,6 +78,7 @@ namespace Mdk::Game
     using Collision::ArenaSpace;
     using DevTools::LevelCommands;
     using Engine::Diagnostics::Section;
+    using Engine::Diagnostics::Zone;
     using Engine::Platform::Capture;
     using Engine::Platform::Input;
     using Engine::Platform::Key;
@@ -357,7 +358,18 @@ namespace Mdk::Game
 
     std::vector<std::string> Viewer::Status() const
     {
-        auto level = DevTools::OverlayText::Level(_commands->Where(), static_cast<int>(_scripts->Objects.size()), std::string(Kurt::StateName(_kurt->Current)));
+        DevTools::LevelSample sample{_commands->Where()};
+        sample.Second = _scripts->SecondActive ? _scripts->SecondArena : "";
+        sample.State = Kurt::StateName(_kurt->Current);
+        sample.Health = _kurt->Health;
+        sample.God = _kurt->Mortality == Kurt::Mortality::God ? DevTools::Switch::On : DevTools::Switch::Off;
+        sample.Noclip = _kurt->Clipping == Kurt::Clipping::Off ? DevTools::Switch::On : DevTools::Switch::Off;
+        sample.Objects = static_cast<int>(_scripts->Objects.size());
+        sample.Alive = static_cast<int>(std::count_if(_scripts->Objects.begin(), _scripts->Objects.end(),
+            [](const auto& o) { return !o->Dead && o->Health > 0 && Scripts::GameStats::IsEnemy(o->TypeName); }));
+        sample.Kills = _scripts->Stats->Kills;
+        sample.Enemies = _scripts->Stats->Enemies;
+        auto level = DevTools::OverlayText::Level(sample);
         if (_mods.Mods > 0)
         {
             level.push_back(_mods.Summary());
@@ -375,6 +387,13 @@ namespace Mdk::Game
         }
 
         return level;
+    }
+
+    std::vector<DevTools::EnemyTag> Viewer::Enemies()
+    {
+        const DevTools::EnemyTags::Sight sight{_scripts->Eye, Eye().Forward, _scripts->TargetPosition};
+        return DevTools::EnemyTags::Of(_scripts->Objects, sight,
+            [this](const MdkObject& enemy) { return _objects->CostOf(enemy, ObjectLook(*_level, _looks, enemy.Arena)); });
     }
 
     Engine::Platform::Typing Viewer::Typing() const
@@ -448,6 +467,7 @@ namespace Mdk::Game
         {
             DrawScene(elapsed);
             auto paused = _pause->Update(elapsed);
+            auto measure = _ui.Dev->Profiler.Measure(Section::Render);
             _renderer.Present(SceneView(), Background(), screenshot);
             CaptureMouse();
 
@@ -473,6 +493,7 @@ namespace Mdk::Game
                 shot = screenshot;
             }
 
+            auto measure = _ui.Dev->Profiler.Measure(Section::Render);
             _renderer.Present(*strikeView, Background(), shot);
             if (shot.has_value() && _test)
             {
@@ -802,15 +823,31 @@ namespace Mdk::Game
         auto render = _ui.Dev->Profiler.Measure(Section::Scene);
         // The camera's arena covers the other drawn one (ArenaBand); Kurt and his board are in front.
         const Level::ArenaBand bands(*_level->Dti, _scripts->DrawnArenas(), _scripts->CameraArena(camera.Position), camera.Position);
-        _view->Draw(_scripts->DrawnArenas(), *_scripts->AnimatedTextures, bands);
-        _view->DrawEnd(_scripts->EndLevel.get(), bands);
-        DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands);
-        DrawBoard(camera.Position, eye.Forward);
+        {
+            Zone zone("Arenas");
+            _view->Draw(_scripts->DrawnArenas(), *_scripts->AnimatedTextures, bands);
+            _view->DrawEnd(_scripts->EndLevel.get(), bands);
+        }
+
+        {
+            Zone zone("Models");
+            DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands);
+            DrawBoard(camera.Position, eye.Forward);
+        }
+
         _ropes->Draw(_scripts->Objects, *_blend, bands);
         _sniper->Draw(*_kurt, *_scripts, *_blend, elapsed);
-        _effects->Draw(*_scripts, camera, _blend->Tick(), bands);
-        _sprite->Draw(*_kurt, _blend->Feet, camera.Position, eye.Forward, eye.Up, eye.FieldOfView, *_space);
+        {
+            Zone zone("Effects");
+            _effects->Draw(*_scripts, camera, _blend->Tick(), bands);
+        }
 
+        {
+            Zone zone("Kurt");
+            _sprite->Draw(*_kurt, _blend->Feet, camera.Position, eye.Forward, eye.Up, eye.FieldOfView, *_space);
+        }
+
+        Zone zone("HUD");
         _hud->Messages->Update(elapsed);
         _hud->Draw(HudStateOf(*_kurt, *_scripts, _hudSlots));
         return camera;

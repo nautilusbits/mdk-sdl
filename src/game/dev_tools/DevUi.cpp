@@ -7,12 +7,13 @@
 #include "game/dev_tools/DevSession.h"
 #include "game/dev_tools/DevTextView.h"
 #include "game/dev_tools/OverlayText.h"
-#include "game/dev_tools/OverlayView.h"
 #include "game/hud/FontView.h"
 
 namespace Mdk::Game::DevTools
 {
     using Engine::Platform::RawKey;
+    using Engine::Render::DebugGraphs;
+    using Engine::Render::DebugSide;
 
     ConsoleState DevUi::Update(Engine::Platform::Input& input, float elapsed)
     {
@@ -47,42 +48,54 @@ namespace Mdk::Game::DevTools
         : _renderer(renderer)
     {
         _text = std::make_shared<DevTextView>(renderer, std::move(font));
-        _overlay = std::make_shared<OverlayView>(*_text);
         _console = std::make_shared<ConsoleView>(*_text);
     }
 
     DevUiView::~DevUiView() = default;
 
-    void DevUiView::Draw(DevUi& dev, DevSession& session, const std::function<std::vector<std::string>()>& screen)
+    void DevUiView::Draw(DevUi& dev, DevSession& session, const ScreenSource& screen)
     {
-        auto top = ConsoleView::Bottom(dev.Console());
-        if (session.Debug != DebugLevel::Off)
+        const auto level = session.Debug;
+        _zones.Set(level != DebugLevel::Off ? Engine::Diagnostics::ZoneTiming::On : Engine::Diagnostics::ZoneTiming::Off);
+        if (level != DebugLevel::Off || session.Fps == Switch::On)
         {
-            if (Due(session.Debug))
+            if (Due(level) || _panel.Lines.empty())
             {
-                OverlaySample sample{&session.Profiler, _renderer.Stats(), MemorySample::Now(), screen()};
-                sample.System = System;
-                _lines = OverlayText::Lines(sample);
+                MakeLines(level, session, screen);
             }
 
-            _overlay->Draw(_lines, top);
-        }
-        else if (session.Fps == Switch::On)
-        {
-            if (Due(session.Debug) || _fps.empty())
-            {
-                _fps = OverlayText::Fps(session.Profiler.LastSecond(), _renderer.Stats().DrawCalls);
-            }
-
-            _overlay->DrawRight(_fps, top);
-        }
-
-        if (session.Debug == DebugLevel::Graphs)
-        {
-            _renderer.DrawStats(top);
+            _panel.Top = ConsoleView::Bottom(dev.Console());
+            _panel.Side = level != DebugLevel::Off ? DebugSide::Left : DebugSide::Right;
+            _panel.Graphs = level >= DebugLevel::Graphs ? DebugGraphs::On : DebugGraphs::Off;
+            _panel.Share = level >= DebugLevel::World ? WorldShare : 1.f;
+            MarkEnemies(level >= DebugLevel::World ? screen.Enemies() : std::vector<EnemyTag>());
+            _renderer.ShowDebug(_panel);
         }
 
         _console->Draw(dev.Console(), session.Log);
+    }
+
+    void DevUiView::MakeLines(DebugLevel level, DevSession& session, const ScreenSource& screen)
+    {
+        const auto frames = session.Profiler.LastSecond();
+        const auto figures = _renderer.Figures();
+        if (level == DebugLevel::Off)
+        {
+            _panel.Lines = {{OverlayText::Fps(frames, _renderer.Stats(), figures.Bytes())}};
+            return;
+        }
+
+        _panel.Lines = OverlayText::Lines({frames, _zones.Times(), _renderer.Stats(), figures, MemorySample::Now(), screen.Lines(), System});
+    }
+
+    void DevUiView::MarkEnemies(const std::vector<EnemyTag>& enemies)
+    {
+        EnemyTags::DrawLines(_renderer, enemies);
+        _panel.Tags.clear();
+        for (const auto& enemy : enemies)
+        {
+            _panel.Tags.push_back(enemy.Label);
+        }
     }
 
     bool DevUiView::Due(DebugLevel level)

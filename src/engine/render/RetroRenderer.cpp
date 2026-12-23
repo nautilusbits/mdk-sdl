@@ -4,7 +4,7 @@
 #include "core/DotNet.h"
 #include "core/Embedded.h"
 #include "engine/platform/Window.h"
-#include "engine/render/RetroStats.h"
+#include "engine/render/RetroDebug.h"
 
 #include <retroeng/render/renderer.h>
 #include <retroeng/render/shader_library.h>
@@ -788,14 +788,25 @@ namespace Mdk::Engine::Render
 
     // ---- The engine's debug tools ----
 
-    void Renderer::DrawStats(float top)
+    void Renderer::ShowDebug(const DebugPanel& panel)
     {
-        if (_figures == nullptr)
+        if (_debug == nullptr)
         {
-            _figures = std::make_unique<RetroStats>(*_engine);
+            _debug = std::make_unique<RetroDebug>(*_engine);
         }
 
-        _figures->Show(top / CanvasHeight);
+        const auto safe = CanvasSafeArea();
+        _debug->Show(panel, {safe.Left() / CanvasHeight, std::max(panel.Top, safe.Top()) / CanvasHeight,
+            (CanvasWidth() - safe.Right()) / CanvasHeight, (CanvasHeight - safe.Bottom()) / CanvasHeight});
+    }
+
+    RenderFigures Renderer::Figures() const
+    {
+        const auto stats = _engine->stats();
+        const auto memory = _engine->memory();
+        const auto group = [](const Retro::PassCounts& counts) { return RenderFigures::Group{counts.draw_calls, counts.triangles}; };
+        return {group(stats.scene), group(stats.shadows), group(stats.canvas), group(stats.post), _engine->texture_count(),
+            _engine->mesh_count(), _engine->upload_submits(), memory.texture_bytes, memory.mesh_bytes};
     }
 
     void Renderer::Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot)
@@ -807,6 +818,11 @@ namespace Mdk::Engine::Render
 
         EndInset();
         _eye = view.Position;
+        if (_debug != nullptr)
+        {
+            _debug->Aim(StereoMode == Render::Stereo::Off ? std::optional(ToMat(view.ViewProjection)) : std::nullopt);
+        }
+
         ApplySettings();
         QueueSky();
         QueueFar();
@@ -814,9 +830,9 @@ namespace Mdk::Engine::Render
         Band = DepthBand::Front;
         _hasBack = false;
         _blended = 0;
-        if (_figures != nullptr)
+        if (_debug != nullptr)
         {
-            _figures->EndFrame();
+            _debug->EndFrame();
         }
 
         if (!_engine->presented())

@@ -360,13 +360,16 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.TogglesAndSettings
 
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.DebugTakesALevelOrToggles")
 {
-    CHECK("debug text" == Run("debug 1"));
+    CHECK("debug 1" == Run("debug 1"));
     CHECK(std::optional(DebugLevel::Text) == _game.Debug);
     CHECK("debug off" == Run("debug off"));
     CHECK(std::optional(DebugLevel::Off) == _game.Debug);
-    CHECK("debug text" == Run("debug"));
+    CHECK("debug 1" == Run("debug"));
     CHECK_FALSE(_game.Debug.has_value());
-    CHECK(Str::StartsWith(Run("debug 3"), "Usage"));
+    CHECK("debug 3" == Run("debug 3"));
+    CHECK(std::optional(DebugLevel::World) == _game.Debug);
+    CHECK("debug 1" == Run("debug on"));
+    CHECK(Str::StartsWith(Run("debug 4"), "Usage"));
     CHECK(Str::StartsWith(Run("debug 1 2"), "Usage"));
 }
 
@@ -377,7 +380,7 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GraphsAndViewsAreR
 
     CHECK(Str::StartsWith(Run("view sideways"), "Usage"));
     CHECK("view normal" == Run("view"));
-    CHECK("debug graphs" == Run("debug 2"));
+    CHECK("debug 2" == Run("debug 2"));
     CHECK("view flat wireframe" == Run("view Flat Wireframe"));
     CHECK((SceneView::Flat | SceneView::Wireframe) == _game.ViewSet);
     CHECK("view normal" == Run("view normal"));

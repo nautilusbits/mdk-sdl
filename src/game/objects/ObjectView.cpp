@@ -68,6 +68,25 @@ namespace Mdk::Game::Objects
         }
     }
 
+    ObjectView::Cost ObjectView::CostOf(const MdkObject& obj, const Look& look)
+    {
+        const auto* layout = obj.Model != nullptr ? LayoutOf(obj.Model, look) : nullptr;
+        if (layout == nullptr)
+        {
+            return {};
+        }
+
+        Cost cost;
+        for (const auto& batch : layout->Batches)
+        {
+            auto corners = Visible(*batch, obj.HiddenParts);
+            cost.DrawCalls += corners > 0 ? 1 : 0;
+            cost.Triangles += corners / TriangleVertices;
+        }
+
+        return cost;
+    }
+
     int ObjectView::Arrange(Layout& layout, int hidden)
     {
         auto count = 0;

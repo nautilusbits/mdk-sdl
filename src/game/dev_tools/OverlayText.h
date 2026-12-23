@@ -4,6 +4,8 @@
 #include <vector>
 
 #include "engine/diagnostics/Profiler.h"
+#include "engine/diagnostics/Zones.h"
+#include "engine/render/DebugPanel.h"
 #include "engine/render/Renderer.h"
 #include "game/dev_tools/ICommandTarget.h"
 
@@ -22,47 +24,62 @@ namespace Mdk::Game::DevTools
         static MemorySample Now();
     };
 
-    // What the debug overlay shows of a frame: timings, draws, memory, the GPU and display
-    // (System), and the screen's own lines (a menu's name, the level's Kurt, the stream's segment).
+    // What the debug overlay's table shows: the last second's frames, the zones, draws, memory,
+    // the GPU and display (System), and the screen's own lines (a menu's name, the level's Kurt).
     struct OverlaySample
     {
-        const Engine::Diagnostics::Profiler* Profiler = nullptr;
+        Engine::Diagnostics::FrameSummary Frames;
+        std::vector<Engine::Diagnostics::ZoneTime> Zones;
         Engine::Render::RenderStats Render;
+        Engine::Render::RenderFigures Figures;
         MemorySample Memory;
         std::vector<std::string> Screen;
         // The GPU's and the display's lines (TechInfo.Overlay).
         std::vector<std::string> System;
     };
 
-    // The debug overlay's lines; the last are the screen's (a level's here).
-    //   FPS 60 (16.7 ms)
-    //   scene 0.3  render 5.2  physics 0.4  scripts 1.1  audio 0.2 ms
-    //   draw calls 120, triangles 4500, GPU wait 4.1 ms   (render includes the wait: vsync, the GPU)
-    //   working set 80.0 MB
+    // A level's figures for its lines.
+    struct LevelSample
+    {
+        Placement Kurt;
+        // The other arena in play, "" for none.
+        std::string Second;
+        std::string State;
+        int Health = 0;
+        Switch God = Switch::Off;
+        Switch Noclip = Switch::Off;
+        int Objects = 0;
+        // The enemies alive in the level, and Kurt's kills of those created so far.
+        int Alive = 0;
+        int Kills = 0;
+        int Enemies = 0;
+    };
+
+    // The debug overlay's table: values keep their columns and zones their rows, so nothing moves.
     //   GPU NVIDIA GeForce RTX 3060, Vulkan
-    //   window 1280x960 windowed, target 1280x960, B8G8R8A8_UNORM, VSYNC
-    //   Kurt 1.00 -2.50 30.00 yaw 270 Run
-    //   level 6 arena ARENA_2, objects 42
+    //   FPS          60   frame    16.7 ms avg    18.2 ms max
+    //   GAME                    ms   x  RENDER                  ms   x  ENHANCED LOOK ...
+    //   Physics               0.40   1  Render                0.30   1  Render enhanced ...
+    //   Memory    working set   80.0 MB  GPU textures   300    60.0 MB ...
+    //   Render    draws    120  triangles      4500  GPU wait   4.1 ms ...
+    //   Draws/tri scene  100/   4000  shadows ...
+    //   Display   window 1280x960 windowed, target 1280x960, B8G8R8A8_UNORM, VSYNC
+    //   Level       6  arena ARENA_2 ...
+    //   Enemies   alive   7 ...
+    //   Kurt          1.00     -2.50 ...
     struct OverlayText
     {
-        static std::vector<std::string> Lines(const OverlaySample& sample);
+        static std::vector<Engine::Render::DebugLine> Lines(const OverlaySample& sample);
 
-        // The FPS line, of the last second's frames.
-        //   60 FPS  16.7 ms  max 18.2  120 draws
-        static std::string Fps(const Engine::Diagnostics::FrameSummary& frames, int drawCalls);
+        // The FPS line, of the last second's frames; `gpuBytes`: the textures and meshes.
+        //    60 FPS   16.7 ms    120 draws      4500 triangles    80.0 MB GPU
+        static std::string Fps(const Engine::Diagnostics::FrameSummary& frames, const Engine::Render::RenderStats& render, long long gpuBytes);
 
-        // The FPS line, the triangles and the working set (the console's stats).
-        //   60 FPS  16.7 ms  max 18.2  120 draws, 4500 triangles, working set 80.0 MB
-        static std::string Stats(const Engine::Diagnostics::FrameSummary& frames, const Engine::Render::RenderStats& render,
+        // The FPS line and the working set (the console's stats).
+        static std::string Stats(const Engine::Diagnostics::FrameSummary& frames, const Engine::Render::RenderStats& render, long long gpuBytes,
             const MemorySample& memory);
 
-        // A level's lines: Kurt, his state, the level, his arena and the objects.
-        static std::vector<std::string> Level(const Placement& kurt, int objects, const std::string& state);
-
-    private:
-        static constexpr double Megabyte = 1024.0 * 1024.0;
-
-        // value.ToString(format) for the overlay's formats ("0.0" and the like).
-        static std::string Format(double value, const std::string& format);
+        // A level's lines: the level, its enemies, Kurt.
+        static std::vector<std::string> Level(const LevelSample& level);
     };
 }

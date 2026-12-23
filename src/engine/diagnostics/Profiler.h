@@ -4,6 +4,7 @@
 #include <span>
 
 #include "engine/diagnostics/FrameTimes.h"
+#include "engine/diagnostics/Zones.h"
 
 namespace Mdk::Engine::Diagnostics
 {
@@ -33,6 +34,7 @@ namespace Mdk::Engine::Diagnostics
             Profiler& _profiler;
             Section _section;
             long long _start;
+            Zone _zone;
         };
 
         Profiler();

@@ -339,16 +339,22 @@ only; the original look is unchanged). Other mods override them.
 
 On every screen (menus, briefing, statistics, videos, loading, the fall, the stream, a level),
 F3 (or the console's `fps`, or Options > Game > Show FPS) shows one line at the top right, of the
-last second's frames: `60 FPS  16.7 ms  max 18.2  120 draws`.
+last second's frames: `60 FPS  16.7 ms  120 draws  4500 triangles  80.0 MB GPU` (the GPU's textures
+and meshes).
 
-The console's `debug 1` shows the debug overlay in its place (its text made 4 times a second):
-frames per second and the frame's
-time (scene, render, physics, scripts, audio), draw calls, triangles and the time the frame waited
-for the GPU (in a window, render includes waiting for the display's refresh: vsync), memory (working
-set), then the screen's
-own lines: a menu's name; the fall's time, Kurt's height, health and pickups; the stream's
-segment, speed and health; in a level Kurt's position, yaw and state, the level, his arena and
-the objects. The key left of 1 (`` ` ``, `;` on a Slovak keyboard) opens the console: the game's
+The console's `debug` shows the debug overlay in its place, each level adding to the one before:
+
+- `debug 1`: a table, made 4 times a second, its values in fixed columns: frames, the time of the
+  game's and RetroEng's zones (`ms`: averaged, `x`: runs in the last frame, so 0 between two ticks; `*`: on another thread; "GPU wait" is part of Render: with vsync it includes
+  waiting for the display), memory, draws and triangles by pass (HUD: the overlay too), the display, then the screen's own
+  lines: a menu's name; the fall's time, Kurt's height, health and pickups; the stream's segment, speed
+  and health; in a level the arenas, the objects, the enemies alive and killed, Kurt's position, yaw,
+  state and health.
+- `debug 2`: and graphs of the frame rate, the worst frame, the GPU wait, draws and triangles.
+- `debug 3`: and labels at the 8 nearest enemies ahead (triangles, draws, health, distance in the game's units, movement, animation and its frame),
+  with lines where they look (blue) and go (red), also through walls. No labels in stereo.
+
+The key left of 1 (`` ` ``, `;` on a Slovak keyboard) opens the console: the game's
 output above a command line (Tab completes a command or its argument, Up/Down the history, PageUp/PageDown
 scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`, `pos`, `give`,
 `health`, `kill` and `save` answer "Not in a level"; `god`, `noclip` and `onehit` hold from the next level;
@@ -373,7 +379,7 @@ scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`,
 | `screenshot [file.bmp]` | closes the console and saves the picture |
 | `stats`, `version` | the last second's frames, draws and memory; the build and the GPU |
 | `bind <key> ["command; command"]`, `unbind <key>`, `unbindall`, `bindlist` | keys and mouse buttons that run commands in a level (saved): `bind f5 "god; noclip"`, `bind "left mouse" pos`; the key's game action stays |
-| `debug [off\|text\|graphs]` (or 0, 1, 2) | the debug overlay: off, text, text with RetroEng's figures and graphs; alone: off, or the last one shown |
+| `debug [0\|1\|2\|3\|on\|off]` | the debug overlay (above): 1 (`on`) the table, 2 and graphs, 3 and labels at the enemies; alone: off, or the last one shown |
 | `view [normal \| flat, wireframe, unlit]` | RetroEng's debug views of the scene, also together (`view flat wireframe`); this session only |
 | `fps [on\|off]`, `help [command]`, `echo <text>`, `clear`, `quit` (`exit`) | the FPS line (saved), the commands or one of them, print, clear the log, quit |
 
