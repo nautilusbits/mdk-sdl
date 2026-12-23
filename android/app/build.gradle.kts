@@ -59,8 +59,8 @@ android {
         applicationId = benchId ?: "io.github.nemo22.mdk"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "2.0.0"
+        versionCode = 22
+        versionName = "2.1.0"
         ndk { abiFilters += abi }
         buildConfigField("boolean", "BENCH", (benchId != null).toString())
         manifestPlaceholders["label"] = if (benchId != null) "MDK bench C++" else "MDK"

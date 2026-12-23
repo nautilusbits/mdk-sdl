@@ -1,6 +1,6 @@
 # MDK in C++
 
-![Version: 2.0.0](https://img.shields.io/badge/version-2.0.0-brightgreen)
+![Version: 2.1.0](https://img.shields.io/badge/version-2.1.0-brightgreen)
 [![Release](https://img.shields.io/github/v/release/nautilusbits/mdk-sdl?include_prereleases)](https://github.com/nautilusbits/mdk-sdl/releases)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c?logo=cplusplus&logoColor=white)
 ![SDL3](https://img.shields.io/badge/SDL-3-blue)
@@ -104,7 +104,7 @@ Original | enhanced | enhanced with the HD textures mod (click for full size).
 
 ## Status
 
-**2.0.0.** The whole game can be played through, as in 1.x (playtested level by level); please
+**2.1.0.** The whole game can be played through, as in 1.x (playtested level by level); please
 report bugs (with the console's `pos` output). Every level, the fall before it and the stream
 after it, the rides, menus, briefings, statistics, saves and the end movies; the enhanced look,
 HD textures, mods, stereo 3D and the three levels of the 1996 beta demo

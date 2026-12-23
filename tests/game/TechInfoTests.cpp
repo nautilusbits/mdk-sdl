@@ -31,8 +31,8 @@ namespace
 
 TEST_CASE("TechInfoTests.BuildLine")
 {
-    CHECK(TechInfo::Build(BuildInfo{"2.0.0", "clang 22.1.8", Compilation::NativeAot, "3.5.0"})
-        == "MDK SDL 2.0.0 | clang 22.1.8 | SDL 3.5.0");
+    CHECK(TechInfo::Build(BuildInfo{"2.1.0", "clang 22.1.8", Compilation::NativeAot, "3.5.0"})
+        == "MDK SDL 2.1.0 | clang 22.1.8 | SDL 3.5.0");
 }
 
 TEST_CASE("TechInfoTests.GpuLine")
