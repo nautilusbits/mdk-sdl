@@ -11,6 +11,7 @@
 #include "game/fall/FallSim.h"
 #include "game/fall/FallView.h"
 #include "game/flow/Screen.h"
+#include "game/Rumble.h"
 #include "game/Viewer.h"
 
 namespace Mdk::Game::Flow
@@ -63,6 +64,9 @@ namespace Mdk::Game::Fall
         int _windVoice = 0;
         int _grindVoice = 0;
         float _nextPrint = 0;
+        // The gamepad's vibration, and the health it last saw.
+        Rumble _rumble;
+        std::optional<int> _healthWas;
 
         // A frame under the pause menu: the fall drawn as it stopped, the menu over it.
         Flow::Event Paused(float elapsed, const std::optional<std::string>& screenshot);
@@ -82,6 +86,9 @@ namespace Mdk::Game::Fall
         void Report(const std::string& what);
 
         void UpdateSounds();
+
+        // Hits shake the gamepad.
+        void UpdateRumble(float elapsed);
 
         int Loop(const std::string& name);
 

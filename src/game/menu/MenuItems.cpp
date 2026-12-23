@@ -975,6 +975,12 @@ namespace Mdk::Game::Menu
             [&s](int step) { s.PadSensitivity = SensitivityStep(s.PadSensitivity, step); });
         AddOption([&s] { return std::format("Invert look: {}", OnOff(s.InvertPad)); },
             [&s](int) { s.InvertPad = !s.InvertPad; });
+        AddOption([&s] { return std::format("Vibration: {}", s.Vibration == 0 ? "Off" : std::format("{}%", s.Vibration)); },
+            [this, &s](int step)
+            {
+                s.Vibration = VibrationStep(s.Vibration, step);
+                _ui.Shake(VibrationSample, Ui::ShakeOf::Sample);
+            });
         for (const auto& [key, name] : Flow::Settings::PadActions())
         {
             auto entry = std::make_shared<Entry>(PadBindingText(key, name), Kind::Item, nullptr, nullptr);
@@ -1052,6 +1058,13 @@ namespace Mdk::Game::Menu
         auto index = IndexOf(TouchOpacities, value);
         auto count = static_cast<int>(TouchOpacities.size());
         return TouchOpacities[Wrap((index >= 0 ? index : count - 1) + step, count)];
+    }
+
+    int MenuItems::VibrationStep(int value, int step)
+    {
+        auto index = IndexOf(Vibrations, value);
+        auto count = static_cast<int>(Vibrations.size());
+        return Vibrations[Wrap((index >= 0 ? index : count - 1) + step, count)];
     }
 
     void MenuItems::WaitForControl(Engine::Platform::Input& input)

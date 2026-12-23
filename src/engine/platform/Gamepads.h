@@ -30,9 +30,14 @@ namespace Mdk::Engine::Platform
         // looks (by the time since the last frame).
         void Update(Input& input);
 
+        // Shakes every pad: its low- and high-frequency motors at 0-1 (one without motors ignores it).
+        void Rumble(float low, float high, int milliseconds);
+
     private:
         // An axis' reach (SDL's sticks and triggers run to ±32767).
         static constexpr float AxisReach = INT16_MAX;
+        // A motor's full power.
+        static constexpr float MotorReach = UINT16_MAX;
         // A trigger pulled past this (of its reach) is pressed.
         static constexpr float TriggerPull = 0.5f;
         static constexpr float NanosecondsPerSecond = 1e9f;

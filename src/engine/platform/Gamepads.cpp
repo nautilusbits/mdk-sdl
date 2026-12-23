@@ -53,6 +53,15 @@ namespace Mdk::Engine::Platform
         input.AddPadLook(GamepadMap::Look(_right, seconds));
     }
 
+    void Gamepads::Rumble(float low, float high, int milliseconds)
+    {
+        auto power = [](float share) { return static_cast<Uint16>(Math::Clamp(share, 0.0f, 1.0f) * MotorReach); };
+        for (const auto& [id, pad] : _open)
+        {
+            SDL_RumbleGamepad(pad, power(low), power(high), static_cast<Uint32>(milliseconds));
+        }
+    }
+
     void Gamepads::Open(SDL_JoystickID id)
     {
         if (_open.contains(id))

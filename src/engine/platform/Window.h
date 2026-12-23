@@ -119,6 +119,9 @@ namespace Mdk::Engine::Platform
         // Where the player put the on-screen controls (TouchLayout), and their opacity (0-1).
         void ArrangeTouch(const std::map<TouchPart, TouchPlace>& places, float opacity);
 
+        // Shakes the gamepads (motors 0-1); nothing without one.
+        void Rumble(float low, float high, int milliseconds);
+
         // Handles pending events. Returns false when the window closes.
         bool PumpEvents(Input& input);
 

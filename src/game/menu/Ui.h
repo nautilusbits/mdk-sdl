@@ -12,6 +12,7 @@
 #include "core/Drawing.h"
 #include "core/Numerics.h"
 #include "engine/audio/AudioDevice.h"
+#include "game/Rumble.h"
 
 namespace Mdk::Engine::Platform
 {
@@ -102,6 +103,10 @@ namespace Mdk::Game::Menu
 
         // The settings changed: applied, and saved.
         void ApplySettings();
+
+        // Shakes the gamepad, by the vibration setting: in play only when it was used last.
+        enum class ShakeOf { Play, Sample };
+        void Shake(const Motors& motors, ShakeOf what);
 
         // A 2D frame (no 3D scene) on black.
         void Present(const std::optional<std::string>& screenshot);

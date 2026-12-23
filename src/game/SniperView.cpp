@@ -37,13 +37,17 @@ namespace Mdk::Game
     {
     }
 
-    void SniperView::Draw(Kurt::Kurt& kurt, ScriptRuntime& scripts, FrameBlend& blend, float delta)
+    void SniperView::DrawRounds(ScriptRuntime& scripts, FrameBlend& blend)
     {
         for (const auto& round : scripts.SniperRounds->Visuals())
         {
             _objects.Draw(*round, LookOf(round->Arena), scripts.SniperRounds->TransformOf(*round, blend.Tick()));
         }
+    }
 
+    void SniperView::Draw(Kurt::Kurt& kurt, ScriptRuntime& scripts, FrameBlend& blend, float delta)
+    {
+        DrawRounds(scripts, blend);
         if (!kurt.Sniping)
         {
             _hud.Sniper->Update(delta, std::nullopt);

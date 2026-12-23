@@ -19,6 +19,7 @@
 #include "game/mods/ModReport.h"
 #include "game/objects/ObjectView.h"
 #include "game/RideTest.h"
+#include "game/Rumble.h"
 #include "game/scripts/StrikeScene.h"
 #include "game/SoakTest.h"
 
@@ -79,6 +80,7 @@ namespace Mdk::Game::Level
 
 namespace Mdk::Game::Menu
 {
+    class Fonts;
     class PauseMenu;
     class SavePrompt;
     class Ui;
@@ -101,6 +103,7 @@ namespace Mdk::Game
 {
     class CutsceneCamera;
     class FreeCamera;
+    class PhotoMode;
     class SniperTest;
     class SniperView;
 
@@ -222,6 +225,12 @@ namespace Mdk::Game
         static constexpr float PickupMessageSeconds = 2.f;
         // Quick save and load messages ("Game saved") stay this long.
         static constexpr float NoticeSeconds = 2.f;
+        // Photo mode's hint: its first baseline on the 600 x 360 view, and the next one's distance.
+        static constexpr float PhotoHintY = 328.f;
+        static constexpr float PhotoHintLine = 17.f;
+        // The dark band under it.
+        static constexpr float PhotoHintTop = 312.f;
+        static constexpr Vector4 PhotoHintDim{0.f, 0.f, 0.f, 0.6f};
         // The test's "use" is held from 1 second on, for 0.1 (game time).
         static constexpr float UseStart = 1.f;
         static constexpr float UseTime = 0.1f;
@@ -299,6 +308,11 @@ namespace Mdk::Game
         std::shared_ptr<FrameBlend> _blend;
         Blending _blending{};
         bool _flying = false;
+        // Photo mode, while it's open: the game waits.
+        std::shared_ptr<PhotoMode> _photo;
+        std::shared_ptr<Menu::Fonts> _photoFonts;
+        // The gamepad's vibration.
+        Rumble _rumble;
         float _time = 0;
         float _pending = 0;
         float _strikeTime = 0;
@@ -335,6 +349,21 @@ namespace Mdk::Game
         // The next full collection compacts the large object heap too. Mono (Android)
         // has no such mode: its setter throws, and its collector compacts as it sees fit.
         static void CompactLargeObjects();
+
+        // Photo mode from the game's camera.
+        void OpenPhoto();
+
+        // A frame of photo mode.
+        Flow::Event Photo(float elapsed, const std::optional<std::string>& screenshot);
+
+        // Presents the scene without overlays into a PNG.
+        void TakePhoto(const Engine::Render::View& camera);
+
+        // Photo mode's keys at the bottom.
+        void DrawPhotoHint();
+
+        // The camera flying free of Kurt (photo mode's, F1's), or null.
+        const FreeCamera* Free() const;
 
         // Kurt in fixed steps; the tests' keys by game time.
         void RunSteps(Engine::Platform::Input& input, float elapsed);

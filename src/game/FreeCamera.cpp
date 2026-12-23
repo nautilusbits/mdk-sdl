@@ -34,7 +34,7 @@ namespace Mdk::Game
         move += Axis(input, Key::Forward, Key::Back) * forward;
         move += Axis(input, Key::StrafeRight, Key::StrafeLeft) * right;
         move += Axis(input, Key::Up, Key::Down) * Vector3::UnitZ();
-        auto speed = input.IsDown(Key::Turbo) ? Speed * TurboFactor : Speed;
+        auto speed = input.IsHeld(Key::Turbo) ? Speed * TurboFactor : Speed;
         Position += move * speed * delta;
     }
 

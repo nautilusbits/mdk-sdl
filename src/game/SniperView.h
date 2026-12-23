@@ -58,6 +58,9 @@ namespace Mdk::Game
 
         SniperView(Engine::Render::Renderer& renderer, Objects::ObjectView& objects, Level::LevelData& level, Hud::HudView& hud);
 
+        // The rounds in flight, as `blend` draws them between ticks.
+        void DrawRounds(Scripts::ScriptRuntime& scripts, FrameBlend& blend);
+
         // Each frame: the rounds in flight, then (in sniper mode) the sniper screen's insets
         // and state, as `blend` draws them between ticks and steps.
         void Draw(Kurt::Kurt& kurt, Scripts::ScriptRuntime& scripts, FrameBlend& blend, float delta);

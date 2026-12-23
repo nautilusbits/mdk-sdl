@@ -182,9 +182,13 @@ namespace Mdk::Engine::Platform
 
     bool Input::IsDown(Key key) const
     {
+        return IsHeld(key) || (key == Key::Turbo && (_alwaysRun || CapsRuns()));
+    }
+
+    bool Input::IsHeld(Key key) const
+    {
         return _down.contains(key) || _buttons.contains(key) || _fly.contains(key) || _wheel.contains(key) || _held.contains(key)
-               || _touched.contains(key) || _pad.contains(key)
-               || (key == Key::Turbo && (_alwaysRun || CapsRuns()));
+               || _touched.contains(key) || _pad.contains(key);
     }
 
     bool Input::CapsRuns() const
@@ -347,6 +351,25 @@ namespace Mdk::Engine::Platform
         }
 
         return "-";
+    }
+
+    std::string Input::DescribePad(Key key, PadButton preferred) const
+    {
+        Key bound;
+        return _padKeys.TryGetValue(preferred, bound) && bound == key ? std::string(GamepadMap::Name(preferred)) : DescribePad(key);
+    }
+
+    std::string Input::DescribeMouse(Key key) const
+    {
+        for (const auto& [button, bound] : IsScopeAction(key) ? _scopeButtons : _buttonKeys)
+        {
+            if (bound == key)
+            {
+                return ButtonName(button);
+            }
+        }
+
+        return Describe(key);
     }
 
     std::string Input::Describe(Key key) const
@@ -530,6 +553,7 @@ namespace Mdk::Engine::Platform
             _anyPressed = true;
             const char* name = SDL_GetScancodeName(scancode);
             _lastControl = name != nullptr ? name : "";
+            _lastDevice = Device::Keyboard;
             for (const auto& row : DigitKeys)
             {
                 auto found = std::find(row.begin(), row.end(), scancode);
@@ -584,6 +608,7 @@ namespace Mdk::Engine::Platform
         {
             _anyPressed = true;
             _lastControl = ButtonName(button);
+            _lastDevice = Device::Keyboard;
             AddClick(button);
         }
 
@@ -625,6 +650,7 @@ namespace Mdk::Engine::Platform
 
         MouseButton button = notches > 0.0f ? MouseButton::WheelUp : MouseButton::WheelDown;
         _lastControl = ButtonName(button);
+        _lastDevice = Device::Keyboard;
         if (Scoped)
         {
             std::optional<Key> zoom;
@@ -697,6 +723,11 @@ namespace Mdk::Engine::Platform
 
     void Input::AddPadLook(Vector2 degrees)
     {
+        if (degrees != Vector2::Zero())
+        {
+            _lastDevice = Device::Gamepad;
+        }
+
         AddLook(Vector2(degrees.X, InvertPad ? -degrees.Y : degrees.Y) * PadSensitivity);
     }
 
@@ -709,6 +740,7 @@ namespace Mdk::Engine::Platform
         else if (_padHeld.insert(button).second)
         {
             _lastPadControl = GamepadMap::Name(button);
+            _lastDevice = Device::Gamepad;
         }
 
         Key key;

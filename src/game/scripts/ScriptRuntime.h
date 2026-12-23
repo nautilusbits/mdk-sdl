@@ -321,6 +321,8 @@ namespace Mdk::Game::Scripts
         float Shake = 0.0f;
         // A screen shake was asked (the follow camera shakes).
         std::function<void(float)> ShakeRaised;
+        // An explosion's centre and size.
+        std::function<void(Vector3, float)> Exploded;
         // Frames of arena textures set by arena_texture_frame (opcode 133).
         std::shared_ptr<Scripts::AnimatedTextures> AnimatedTextures;
 

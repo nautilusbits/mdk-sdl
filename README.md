@@ -46,6 +46,9 @@ collector, a smaller program, faster loading.
   anti-aliasing. The original look stays pixel-exact.
 - **Windows, Linux, macOS, Android and Steam Deck** (touch controls on Android, [notes](#android);
   [Steam Deck](#steam-deck)).
+- **Photo mode** (pause menu): the level stands still, a free camera flies around it without the
+  HUD, photos are saved as PNG ([keys](#options)).
+- **Gamepad vibration**: shots, wounds, explosions, landings.
 - Quick save and load (F2, F9), a developer console and overlay, cheats.
 
 [Downloads](https://github.com/nautilusbits/mdk-sdl/releases): `mdk-win-x64.zip`, `mdk-linux-x64.tar.gz`,
@@ -255,7 +258,7 @@ From the main menu or the pause menu; a page per kind, each change applied and s
 - **3D Stereo**: the stereo layout, the eyes' separation and convergence ([above](#stereo-3d)).
 - **Audio**: master, music and effects volumes, the music filter.
 - **Keyboard & mouse**: mouse sensitivity and inversion, key bindings.
-- **Gamepad**: look sensitivity and inversion, button bindings (Start stays pause; a key cancels).
+- **Gamepad**: look sensitivity and inversion, vibration (off, 25-100 %), button bindings (Start stays pause; a key cancels).
 - **Touch** (a touch screen only): the touch controls: Auto (hidden while a gamepad, keyboard or mouse plays; a
   touch brings them back), Off or On; look sensitivity; their opacity; "Edit touch layout": drag a control to
   move it, its corner handle or - / + to resize it (overlaps show red, Done keeps them), Reset,
@@ -284,13 +287,17 @@ Enter or E to use the item, Tab, [ ] or the mouse wheel to select it (or 1-5), t
 (the mouse wheel or PageUp/PageDown zoom, Tab or [ ] select the ammo), F1 for the flying camera (E/Q to go up and
 down), F2 for a quick save (the original's full save: the name is asked, the level's number
 offered), F9 for a quick load (this session's last F2 save, else the newest save; "Nothing to
-load" if none), F3 for the FPS line, the key left of 1 for the console, F12 for a screenshot, Esc for the pause menu (resume, quick save, quick load (greyed out with no save), options, main menu, quit; it names the quick keys). Saving
+load" if none), F3 for the FPS line, the key left of 1 for the console, F12 for a screenshot, Esc for the pause menu (resume, quick save, quick load (greyed out with no save), options, photo mode, main menu, quit; it names the quick keys). Saving
 and loading show "Game saved", "Game loaded" or "Can't save now" (sniper mode, rides) on the HUD;
 outside a level the quick keys do nothing. The bindings
 can be changed in Options, Controls (to any key, mouse button or wheel direction). In the menus: the arrows or the mouse, Enter or a click, Esc
 back; the mouse cursor is the original's arrow. Typing `TOOSCARYFORME` in a level turns gore on or
 off for the session, `SEETHEWHOLEGAME` the main menu's debug keys (3-8 start that level, F the fall before LEVEL8,
 S the stream after LEVEL7, D the statistics with random counts).
+
+Photo mode: the walking keys and the mouse (or the sticks) fly, E and Q (RB and LB) rise and sink, the wheel
+or the zoom keys zoom, "fire" or F12 saves a PNG into the user folder's `photos`, "sniper mode" hides Kurt (his
+pictures only show his back), Esc (B) returns to the game. The fall between levels has no photo mode.
 
 ### HD textures
 

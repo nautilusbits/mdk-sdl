@@ -104,10 +104,17 @@ namespace Mdk::Engine::Platform
         const std::string& LastControl() const { return _lastControl; }
         // The name of the gamepad button pressed this frame (for BindPad), or "".
         const std::string& LastPadControl() const { return _lastPadControl; }
+
+        // What the player used last (a mouse only moved doesn't count).
+        enum class Device { Keyboard, Gamepad };
+        Device LastDevice() const { return _lastDevice; }
         // The digit (0-9) pressed this frame, or NoDigit.
         int Digit() const { return _digit; }
 
         bool IsDown(Key key) const;
+
+        // As IsDown, without "always run".
+        bool IsHeld(Key key) const;
 
         // Turbo stays on, or no longer ("always run" pressed in play).
         void ToggleRun() { _alwaysRun = !_alwaysRun; }
@@ -164,8 +171,14 @@ namespace Mdk::Engine::Platform
         // The name of a key's first gamepad button, or "-".
         std::string DescribePad(Key key) const;
 
+        // `preferred`'s name when it's bound to the key, else its first button's.
+        std::string DescribePad(Key key, PadButton preferred) const;
+
         // The name of a key's first binding, or "-".
         std::string Describe(Key key) const;
+
+        // As Describe, a mouse button before the keys.
+        std::string DescribeMouse(Key key) const;
 
         // The mouse motion was used (by a game step).
         void ClearMouse();
@@ -309,6 +322,7 @@ namespace Mdk::Engine::Platform
         bool _anyPressed = false;
         std::string _lastControl;
         std::string _lastPadControl;
+        Device _lastDevice = Device::Keyboard;
         int _digit = NoDigit;
     };
 }

@@ -127,6 +127,7 @@ TEST_CASE("FlowTests.SettingsRoundTrip")
     settings.PadBindings[Key::Fire] = "RB";
     settings.PadSensitivity = 1.5f;
     settings.InvertPad = true;
+    settings.Vibration = 33;
     settings.Touch = TouchButtons::Off;
 
     auto read = Settings::Parse(settings.Format());
@@ -142,6 +143,7 @@ TEST_CASE("FlowTests.SettingsRoundTrip")
     CHECK(read.PadBindings.At(Key::Fire) == "RB");
     CHECK(read.PadSensitivity == 1.5f);
     CHECK(read.InvertPad);
+    CHECK(read.Vibration == 33);
     CHECK(read.Touch == TouchButtons::Off);
 }
 

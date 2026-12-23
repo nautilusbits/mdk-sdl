@@ -293,6 +293,14 @@ namespace Mdk::Engine::Platform
         }
     }
 
+    void Window::Rumble(float low, float high, int milliseconds)
+    {
+        if (_gamepads != nullptr)
+        {
+            _gamepads->Rumble(low, high, milliseconds);
+        }
+    }
+
     bool Window::PumpEvents(Input& input)
     {
         input.BeginFrame();

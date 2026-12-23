@@ -10,12 +10,13 @@ namespace Mdk::Game
     class FreeCamera
     {
     public:
-        static constexpr float FieldOfView = 60.f;
-
         Vector3 Position;
         // Degrees.
         float Yaw = 0;
         float Pitch = 0;
+        float FieldOfView = 60.f;
+        // Units a second.
+        float Speed = 60.f;
 
         Vector3 Forward() const;
 
@@ -26,7 +27,6 @@ namespace Mdk::Game
         Engine::Render::View View(float aspect) const;
 
     private:
-        static constexpr float Speed = 60.f;
         static constexpr float TurboFactor = 4.f;
         static constexpr float MouseDegrees = 0.15f;
         static constexpr float PitchLimit = 89.f;

@@ -1571,6 +1571,10 @@ namespace Mdk::Game::Scripts
         if (effect != nullptr && effect->Model != nullptr)
         {
             effect->Scale = Size(bounds).Z / MathF::Max(Size(effect->Model->Bounds).Z, MinHeight) * ExplosionSizeFactor;
+            if (Exploded)
+            {
+                Exploded(center, effect->Scale);
+            }
         }
     }
 
@@ -1645,6 +1649,11 @@ namespace Mdk::Game::Scripts
         }
 
         effect->TextureFrame = 0;
+        if (Exploded)
+        {
+            Exploded(center, scale);
+        }
+
         return effect;
     }
 

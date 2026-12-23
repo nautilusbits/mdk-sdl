@@ -84,6 +84,21 @@ namespace Mdk::Game::Menu
         _settings.Save(Flow::Settings::PathIn(_userFolder));
     }
 
+    void Ui::Shake(const Motors& motors, ShakeOf what)
+    {
+        // A pad left on the desk stays still while the keyboard plays.
+        if (what == ShakeOf::Play && Input().LastDevice() != Engine::Platform::Input::Device::Gamepad)
+        {
+            return;
+        }
+
+        auto share = static_cast<float>(_settings.Vibration) / Flow::Settings::MaxVibration;
+        if (share > 0.f)
+        {
+            _window.Rumble(motors.Low * share, motors.High * share, Rumble::HoldMilliseconds);
+        }
+    }
+
     void Ui::Present(const std::optional<std::string>& screenshot)
     {
         auto measure = Dev->Profiler.Measure(Engine::Diagnostics::Section::Render);

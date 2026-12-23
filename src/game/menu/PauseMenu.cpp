@@ -74,6 +74,11 @@ namespace Mdk::Game::Menu
             _page = Page::Options;
             _items->ShowOptions([this] { ShowMain(); });
         });
+        if (_quick.has_value())
+        {
+            _items->AddItem("Photo mode", [this] { ResumeThen(_quick->Photo); });
+        }
+
         _items->AddItem("Main menu", [this] { _next = Flow::Event::Menu; });
         _items->AddItem("Quit", [this] { _next = Flow::Event::Quit; });
         Console::WriteLine(std::format("Menu: {}", _items->Describe()));

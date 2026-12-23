@@ -55,7 +55,7 @@ echo "$OUT" | grep -q "^Hint: Quick save: F2   Quick load: F5"; check "rebound k
 # save asks the name like F2, Quick load then restores the level like F9.
 rm -rf "$MDK_USER_DIR"
 OUT=$(run --level=3 --press=Menu.Back@1,Menu.Down@1.2,Menu.Down@1.3,Menu.Accept@1.4 --wait=2)
-echo "$OUT" | grep -q "^Menu: Resume | Quick save | Quick load | Options | Main menu | Quit$"; check "pause menu items" $?
+echo "$OUT" | grep -q "^Menu: Resume | Quick save | Quick load | Options | Photo mode | Main menu | Quit$"; check "pause menu items" $?
 echo "$OUT" | grep -q "^Menu: Display | " && ! echo "$OUT" | grep -q "Loaded game\|Nothing to load"; check "quick load greyed out with no save" $?
 
 OUT=$(run --level=3 --press=Menu.Back@1,Menu.Down@1.2,Menu.Accept@1.3,Menu.Accept@1.6,Menu.Back@2,Menu.Down@2.2,Menu.Down@2.3,Menu.Accept@2.4 --wait=3.5)

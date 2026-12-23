@@ -160,6 +160,7 @@ namespace Mdk::Game::Flow
             std::format("invert_mouse={}", BoolText(InvertMouse)),
             std::format("pad_sensitivity={}", Str::FromFloat(PadSensitivity)),
             std::format("invert_pad={}", BoolText(InvertPad)),
+            std::format("vibration={}", Vibration),
             std::format("touch_controls={}", EnumNames::Name(Touch, Names::TouchButtons)),
             std::format("touch_opacity={}", TouchOpacity),
             std::format("touch_sensitivity={}", Str::FromFloat(TouchSensitivity)),
@@ -303,6 +304,10 @@ namespace Mdk::Game::Flow
         else if (name == "invert_pad")
         {
             InvertPad = TryParseBool(value, flag) ? flag : InvertPad;
+        }
+        else if (name == "vibration")
+        {
+            Vibration = Volume(value, Vibration);
         }
         else if (name == "touch_controls")
         {

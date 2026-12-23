@@ -8,6 +8,7 @@
 
 #include "core/Console.h"
 #include "core/DotNet.h"
+#include "core/Files.h"
 #include "engine/audio/AudioDevice.h"
 #include "engine/diagnostics/Profiler.h"
 #include "engine/platform/Input.h"
@@ -31,6 +32,7 @@
 #include "game/flow/LoadProgress.h"
 #include "game/flow/Settings.h"
 #include "game/FreeCamera.h"
+#include "game/PhotoMode.h"
 #include "game/hud/FontView.h"
 #include "game/hud/Messages.h"
 #include "game/kurt/FollowCamera.h"
@@ -226,7 +228,12 @@ namespace Mdk::Game
         _follow->ClipView = [scripts](Vector3 from, Vector3 to) { return scripts->ClipView(from, to); };
         _follow->SetLook(options.Look);
         auto follow = _follow;
-        _scripts->ShakeRaised = [follow](float amount) { follow->RaiseShake(amount); };
+        _scripts->ShakeRaised = [this, follow](float amount)
+        {
+            follow->RaiseShake(amount);
+            _rumble.Shake(amount);
+        };
+        _scripts->Exploded = [this](Vector3 center, float scale) { _rumble.Explode(scale, Vector3::Distance(center, _kurt->Feet)); };
         _kurt->Died = [this] { OnDied(); };
         _scripts->LevelEnded = [this](ScriptRuntime::GameOver over)
         {
@@ -283,7 +290,7 @@ namespace Mdk::Game
         _fly->Pitch = options.Pitch;
         _flying = options.Fly;
         _pause = std::make_shared<Menu::PauseMenu>(ui, Menu::PauseMenu::Quick{ [this] { OpenSnapshot(); }, [this] { QuickLoad(); },
-            [this] { return CanQuickLoad(); } });
+            [this] { return CanQuickLoad(); }, [this] { OpenPhoto(); } });
         Console::WriteLine(std::format("Level {}: {} arenas, {} triangles, {} outlines, loaded in {} ms", options.Level, level.Arenas.size(),
             _view->TriangleCount, _view->OutlineCount, ElapsedMilliseconds(loading)));
         auto enabled = static_cast<int>(ui.Mods->Enabled(ui.Settings()).size());
@@ -348,7 +355,7 @@ namespace Mdk::Game
 
     bool Viewer::Paused() const
     {
-        return _pause->Open() || _snapshotPrompt != nullptr;
+        return _pause->Open() || _snapshotPrompt != nullptr || _photo != nullptr;
     }
 
     bool Viewer::ConsoleReady() const
@@ -460,6 +467,11 @@ namespace Mdk::Game
         if (_snapshotPrompt != nullptr)
         {
             return AskSnapshot(elapsed, screenshot);
+        }
+
+        if (_photo != nullptr)
+        {
+            return Photo(elapsed, screenshot);
         }
 
         // The pause menu: the game waits under it.
@@ -600,6 +612,93 @@ namespace Mdk::Game
         return Event::Quit;
     }
 
+    const FreeCamera* Viewer::Free() const
+    {
+        if (_photo != nullptr)
+        {
+            return &_photo->Camera();
+        }
+
+        return _flying ? _fly.get() : nullptr;
+    }
+
+    void Viewer::OpenPhoto()
+    {
+        auto eye = Eye();
+        _photo = std::make_shared<PhotoMode>(SceneView().Position, eye.Forward, eye.FieldOfView,
+            _kurt->Sniping ? PhotoMode::Subject::Absent : PhotoMode::Subject::Shown);
+        // Kept for the next time: their textures live as long as the level.
+        if (_photoFonts == nullptr)
+        {
+            _photoFonts = std::make_shared<Menu::Fonts>(_renderer, *_ui.Fti, nullptr, _ui.CanvasMods());
+        }
+
+        Console::WriteLine("Photo mode");
+    }
+
+    Event Viewer::Photo(float elapsed, const std::optional<std::string>& screenshot)
+    {
+        CaptureMouse();
+        auto request = _photo->Update(_ui.Input(), elapsed);
+        if (request == PhotoMode::Request::Leave)
+        {
+            _photo = nullptr;
+            return Event::None;
+        }
+
+        auto camera = DrawScene(elapsed);
+        if (request == PhotoMode::Request::Take)
+        {
+            TakePhoto(camera);
+            return Event::None;
+        }
+
+        DrawPhotoHint();
+        auto measure = _ui.Dev->Profiler.Measure(Section::Render);
+        _renderer.Present(camera, Background(), screenshot);
+        return Event::None;
+    }
+
+    void Viewer::TakePhoto(const View& camera)
+    {
+        auto path = PhotoMode::PathIn(_ui.UserFolder());
+        auto raw = path + PhotoMode::RawExtension;
+        auto png = path + PhotoMode::Extension;
+
+        // Without the FPS line and the on-screen controls.
+        auto overlay = std::move(_renderer.Overlay);
+        _renderer.Overlay = nullptr;
+        _renderer.Present(camera, Background(), raw);
+        _renderer.Overlay = std::move(overlay);
+
+        auto saved = PhotoMode::Convert(raw, png);
+        _photo->Notify(saved ? std::format("Saved {}/{}", PhotoMode::Folder, Path::GetFileName(png)) : "Can't save the photo");
+        Console::WriteLine(saved ? std::format("Photo saved: {}", png) : std::format("Can't save {}", png));
+    }
+
+    void Viewer::DrawPhotoHint()
+    {
+        // Without a notice a touch screen shows only its own controls.
+        auto notice = _photo->Notice();
+        if (notice == nullptr && _ui.Window().HasTouchScreen())
+        {
+            return;
+        }
+
+        _ui.View->Layout(Menu::ScreenView::Fit::Inside);
+        // Past the view's sides on a wide screen.
+        auto size = Menu::ScreenView::Size;
+        _ui.View->Fill(RectangleF(-size.X, PhotoHintTop, size.X * 3.f, size.Y - PhotoHintTop), PhotoHintDim);
+        auto& font = *_photoFonts->Small;
+        auto y = PhotoHintY;
+        for (const auto& line : notice != nullptr ? std::array{*notice, std::string()} : _photo->Hint(_ui.Input()))
+        {
+            std::vector<byte> text(line.begin(), line.end());
+            _ui.View->Text(font, text, MathF::Round((Menu::ScreenView::Size.X - font.Width(text)) / 2.f), y);
+            y += PhotoHintLine;
+        }
+    }
+
     void Viewer::RunSteps(Input& input, float elapsed)
     {
         const auto& options = _options;
@@ -620,6 +719,16 @@ namespace Mdk::Game
             {
                 auto measure = _ui.Dev->Profiler.Measure(Section::Scripts);
                 _scripts->Update(Step);
+            }
+
+            _rumble.Watch(*_kurt);
+            if (auto motors = _rumble.Step(Step))
+            {
+                _ui.Shake(*motors, Menu::Ui::ShakeOf::Play);
+                if (_options.Trace)
+                {
+                    Console::WriteLine(std::format("rumble {:.2f} {:.2f}", motors->Low, motors->High));
+                }
             }
 
             // The camera follows Kurt where his platform carried him (game_frame: objects, then
@@ -806,7 +915,7 @@ namespace Mdk::Game
         _mixer->ListenerPosition = camera.Position;
         _mixer->ListenerRight = eye.Right;
         // In sniper mode the sounds are heard through the scope.
-        _mixer->ScopeZoom = _kurt->Sniping && !_flying ? _kurt->Scope->Zoom : 0.f;
+        _mixer->ScopeZoom = _kurt->Sniping && Free() == nullptr ? _kurt->Scope->Zoom : 0.f;
         _mixer->ListenerForward = _kurt->SniperForward();
         _mixer->ListenerUp = FollowCamera::UpOf(_kurt->SniperForward());
         {
@@ -814,7 +923,12 @@ namespace Mdk::Game
             _mixer->Update(elapsed);
         }
 
-        _scripts->Eye = camera.Position;
+        // The scripts keep the game's eye while a photo is taken.
+        if (_photo == nullptr)
+        {
+            _scripts->Eye = camera.Position;
+        }
+
         if (_light != nullptr)
         {
             _light->Update(*_scripts, *_kurt);
@@ -836,15 +950,29 @@ namespace Mdk::Game
         }
 
         _ropes->Draw(_scripts->Objects, *_blend, bands);
-        _sniper->Draw(*_kurt, *_scripts, *_blend, elapsed);
+        if (_photo == nullptr)
+        {
+            _sniper->Draw(*_kurt, *_scripts, *_blend, elapsed);
+        }
+        else
+        {
+            _sniper->DrawRounds(*_scripts, *_blend);
+        }
+
         {
             Zone zone("Effects");
             _effects->Draw(*_scripts, camera, _blend->Tick(), bands);
         }
 
+        if (_photo == nullptr || _photo->ShowsKurt())
         {
             Zone zone("Kurt");
             _sprite->Draw(*_kurt, _blend->Feet, camera.Position, eye.Forward, eye.Up, eye.FieldOfView, *_space);
+        }
+
+        if (_photo != nullptr)
+        {
+            return camera;
         }
 
         Zone zone("HUD");
@@ -856,9 +984,9 @@ namespace Mdk::Game
     View Viewer::SceneView()
     {
         auto aspect = _renderer.AspectRatio();
-        if (_flying)
+        if (auto* free = Free())
         {
-            return _fly->View(aspect);
+            return free->View(aspect);
         }
 
         if (_kurt->Sniping)
@@ -879,9 +1007,9 @@ namespace Mdk::Game
 
     Viewer::EyeAxes Viewer::Eye() const
     {
-        if (_flying)
+        if (auto* free = Free())
         {
-            return { _fly->Forward(), Vector3::UnitZ(), _fly->Right(), FreeCamera::FieldOfView };
+            return { free->Forward(), Vector3::UnitZ(), free->Right(), free->FieldOfView };
         }
 
         return CutsceneCamera::Active(*_scripts)

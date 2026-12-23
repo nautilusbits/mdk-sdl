@@ -87,6 +87,7 @@ namespace Mdk::Game::Fall
         HoldTestKeys(input);
         _sim->Update(elapsed, Steering(input));
         UpdateSounds();
+        UpdateRumble(elapsed);
         auto& hud = *_view->Hud;
         if (!_sim->InIntro())
         {
@@ -192,6 +193,16 @@ namespace Mdk::Game::Fall
         auto k = _sim->KurtPosition;
         Console::WriteLine(std::format("{} t {:.1f} kurt {:.2f} {:.2f} {:.1f} camera {:.1f} wind {} health {} pickups {}", what, _sim->Time, k.X, k.Y, k.Z,
             _sim->CameraPosition.Z, _sim->Wind >> FallSim::WindShift, _sim->Health, Str::Join(",", _sim->Collected())));
+    }
+
+    void FallScreen::UpdateRumble(float elapsed)
+    {
+        _rumble.Hurt(_healthWas.value_or(_sim->Health) - _sim->Health);
+        _healthWas = _sim->Health;
+        if (auto motors = _rumble.Step(elapsed))
+        {
+            _ui.Shake(*motors, Menu::Ui::ShakeOf::Play);
+        }
     }
 
     void FallScreen::UpdateSounds()

@@ -32,6 +32,8 @@ namespace Mdk::Game::Menu
             std::function<void()> Save;
             std::function<void()> Load;
             std::function<bool()> CanLoad;
+            // Photo mode takes the screen.
+            std::function<void()> Photo;
         };
 
         explicit PauseMenu(Ui& ui, std::optional<Quick> quick = std::nullopt);

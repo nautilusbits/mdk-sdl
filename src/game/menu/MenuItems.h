@@ -12,6 +12,7 @@
 #include "engine/audio/AudioDevice.h"
 #include "engine/platform/Input.h"
 #include "game/flow/Settings.h"
+#include "game/Rumble.h"
 
 namespace Mdk::Formats
 {
@@ -143,6 +144,9 @@ namespace Mdk::Game::Menu
         // The next opacity of the list (wrapping; from full when it isn't in it).
         static int OpacityStep(int value, int step);
 
+        // The next vibration of the list (wrapping; from full when it isn't in it).
+        static int VibrationStep(int value, int step);
+
         // Volumes go by 10 and wrap (0-100).
         static int VolumeStep(int value, int step)
         {
@@ -195,6 +199,9 @@ namespace Mdk::Game::Menu
         static constexpr int GraphicsCount = 2;
         // The options' sounds (0x42bb6c): the OPTSONG loop on the music bus and OPTBUTT on each change.
         static constexpr const char* OptionSounds = "MISC/MDKSOUND.SNI";
+        // The vibration's steps (%), and what choosing one feels like.
+        static constexpr std::array<int, 5> Vibrations{0, 25, 50, 75, Flow::Settings::MaxVibration};
+        static constexpr Motors VibrationSample{0.6f, 0.6f};
         static constexpr std::array<int, 4> TouchOpacities{Flow::Settings::MinOpacity, 50, 75, Flow::Settings::MaxOpacity};
         static constexpr std::array<const char*, 3> FullscreenNames{"Windowed", "Fullscreen", "Exclusive"};
         // Enum.GetValues<VSync>().Length.

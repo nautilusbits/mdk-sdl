@@ -46,6 +46,7 @@ namespace Mdk::Game::Flow
         // The on-screen controls' opacity (%): never quite invisible.
         static constexpr int MinOpacity = 25;
         static constexpr int MaxOpacity = 100;
+        static constexpr int MaxVibration = 100;
 
         // The window's size until another is chosen (the original's 640 x 480, doubled).
         static constexpr Engine::Platform::Resolution DefaultWindow{1280, 960};
@@ -67,6 +68,8 @@ namespace Mdk::Game::Flow
         // The gamepad's look: its sensitivity (as the mouse's) and inverted vertical look.
         float PadSensitivity = 1.f;
         bool InvertPad = false;
+        // The gamepad's vibration (%; 0: off).
+        int Vibration = MaxVibration;
         // The window (Options, Display): windowed at WindowSize, fullscreen on the desktop, or
         // exclusive at ExclusiveSize (null: the desktop's mode).
         Engine::Platform::Fullscreen Fullscreen = Engine::Platform::Fullscreen::Off;
