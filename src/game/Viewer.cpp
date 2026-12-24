@@ -996,7 +996,7 @@ namespace Mdk::Game
     {
         const auto [animation, frame] = _sprite->Shown(*_kurt);
         const auto seen = _kurt->Visible && !_kurt->Sniping;
-        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space))
+        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space, static_cast<float>(_time)))
         {
             _sprite->Draw(*_kurt, _blend->Feet, camera, eye.Forward, eye.Up, eye.FieldOfView, *_space);
             return;

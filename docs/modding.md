@@ -191,9 +191,14 @@ animations, draws in its place (any level; enhanced look only, lit as objects ar
 - An animation is named as the sprite's (`K_STILL`, `K_RUN`, `K_JUMP`, `K_RJMP`, `K_FALL`, `K_LAND`,
   `K_SIDE`, `K_SHOT`, `K_RUNFIR`...): the names of the `K_*.png` frames `--export-assets` writes.
   Those missing stay the sprite's, so begin with a few.
+- The rest, by where they show: `K_SPWEP` (throw), `K_BANG` (knocked down, dead), `K_BFLIP` (get up),
+  `K_CRASHL` (hard landing), `K_HANG` (ledge), `K_CHUTE`, `K_CHUTEC` (parachute opens, closes; its
+  lines are the model's), `K_IDLE`, `K_TRN45`, `K_SLIP`, `K_SLIDE`, `K_FSLIDE`, `K_BSLIDE` (chutes),
+  `K_SURF`, `K_SURFJ` (snowboard), `K_TAKEOF`, `K_FLOATC` (the level's end).
+- Lying and sliding ones are made on a level floor: the game tilts them to the slope.
 - 24 frames a second in the file: its frame 5 is the sprite's frame 5, whatever speed the game
-  plays it at. Looped ones (`K_RUN`, `K_RUNFIR`, `K_SIDE`, `K_FALL`, `K_SHOT`) need one frame more,
-  the first one again.
+  plays it at. Looped ones (`K_RUN`, `K_RUNFIR`, `K_SIDE`, `K_FALL`, `K_SHOT`, `K_IDLE`, `K_SURF`,
+  `K_FLOATC`...) need one frame more, the first one again.
 - `K_RUN_FAST`, `K_RUNFIR_FAST` (optional): longer steps for turbo, mixed in by speed. A foot on the
   ground should go back 0.667 units a frame in `K_RUN` and 1.067 in the fast one, or it slides.
 - Bones `TOE-L`, `TOE-R` (optional) keep the feet over slopes; `MUZZLE` (optional) places the gun's

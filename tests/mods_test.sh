@@ -185,6 +185,52 @@ expect "huge image: kept" "^Mods: fall's Kurt kept"
 fall kurt_broken --enhanced; check "broken file" $?
 expect "broken file: named" "^Mod model .*KURT"
 
+echo "levels' Kurt"
+# KURT_LEVEL.glb: a skin with the sprite's animations. Those it lacks, a file without any, and the
+# original look keep the sprite.
+mkdir -p "$OUT_DIR/level/mods/level/models" "$OUT_DIR/still/mods/still/models"
+"${PYTHON:-python3}" - "$OUT_DIR" << 'EOF'
+import json, struct, sys
+def glb(path, clip):
+    times = struct.pack("<2f", 0, 1 / 24)
+    parts = [struct.pack("<9f", 0, 0, -2, 0, 0, 2, 0, 4, 0), bytes(12), struct.pack("<12f", *[1, 0, 0, 0] * 3), times,
+        struct.pack("<6f", 0, 0, 0, 0, 1, 0)]
+    views, at = [], 0
+    for p in parts:
+        views.append({"buffer": 0, "byteOffset": at, "byteLength": len(p)})
+        at += len(p)
+    root = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1]}],
+        "nodes": [{"name": "SUIT", "mesh": 0, "skin": 0}, {"name": "CHEST"}], "skins": [{"joints": [1]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}}]}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5121, "count": 3, "type": "VEC4"},
+            {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC4"},
+            {"bufferView": 3, "componentType": 5126, "count": 2, "type": "SCALAR"},
+            {"bufferView": 4, "componentType": 5126, "count": 2, "type": "VEC3"}],
+        "bufferViews": views, "buffers": [{"byteLength": at}]}
+    if clip:
+        root["animations"] = [{"name": clip, "samplers": [{"input": 3, "output": 4}],
+            "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}]}]
+    text = json.dumps(root).encode()
+    text += b" " * (-len(text) % 4)
+    data = b"".join(parts)
+    open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data))
+        + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(data), b"BIN\0") + data)
+glb(sys.argv[1] + "/level/mods/level/models/KURT_LEVEL.glb", "K_STILL")
+glb(sys.argv[1] + "/still/mods/still/models/KURT_LEVEL.glb", None)
+EOF
+check "two models" $?
+shot "$OUT_DIR/level" "$OUT_DIR/level.bmp" --enhanced; check "enhanced" $?
+expect "replaced" "^Mods: Kurt replaced"
+! cmp -s "$OUT_DIR/plain.bmp" "$OUT_DIR/level.bmp"; check "standing: the model" $?
+shot "$PLAIN" "$OUT_DIR/walk.bmp" --enhanced --walk=1; check "running without the mod" $?
+shot "$OUT_DIR/level" "$OUT_DIR/level_walk.bmp" --enhanced --walk=1; check "running with it" $?
+cmp -s "$OUT_DIR/walk.bmp" "$OUT_DIR/level_walk.bmp"; check "no K_RUN in it: the sprite" $?
+shot "$OUT_DIR/level" "$OUT_DIR/level_original.bmp"; check "original" $?
+! echo "$OUT" | grep -q "Kurt replaced"; check "original: kept" $?
+shot "$OUT_DIR/still" "$OUT_DIR/still.bmp" --enhanced; check "a file without animations" $?
+! echo "$OUT" | grep -q "Kurt replaced"; check "without animations: kept" $?
+
 [ $FAILED = 0 ] && echo PASSED && exit 0
 echo FAILED
 exit 1

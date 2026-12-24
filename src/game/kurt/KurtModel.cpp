@@ -1,5 +1,10 @@
 #include "game/kurt/KurtModel.h"
 
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+
+#include "core/Console.h"
 #include "game/Angles.h"
 #include "game/level/MaterialResolver.h"
 #include "game/mods/ModModels.h"
@@ -16,7 +21,22 @@ namespace Mdk::Game::Kurt
         const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level)
     {
         auto skin = Mods::ModModels::Animated(mods, level, FileName);
-        return skin != nullptr ? std::shared_ptr<KurtModel>(new KurtModel(renderer, resolver, std::move(skin))) : nullptr;
+        if (skin == nullptr)
+        {
+            return nullptr;
+        }
+
+        // The GPU's memory or limits: the sprite stays. What was made goes with the level (the
+        // resolver may share it).
+        try
+        {
+            return std::shared_ptr<KurtModel>(new KurtModel(renderer, resolver, std::move(skin)));
+        }
+        catch (const std::runtime_error& e)
+        {
+            Console::Error().WriteLine(std::format("Mod model {}: {}", FileName, e.what()));
+            return nullptr;
+        }
     }
 
     KurtModel::KurtModel(Renderer& renderer, Level::MaterialResolver& resolver, std::shared_ptr<Mods::ModSkin> skin)
@@ -37,7 +57,7 @@ namespace Mdk::Game::Kurt
     }
 
     bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw,
-        Collision::ArenaSpace& space)
+        Collision::ArenaSpace& space, float time)
     {
         const std::string clip = animation == Turning && !_skin->Has(Turning) ? Standing : animation;
         if (!_skin->Has(clip))
@@ -50,7 +70,9 @@ namespace Mdk::Game::Kurt
         if (clip != _clip)
         {
             _fading = !_clip.empty();
+            _fade = FadeOf(_clip, clip);
             _clip = clip;
+            _since = time;
             _skin->Keep();
         }
 
@@ -58,7 +80,7 @@ namespace Mdk::Game::Kurt
         const auto part = kurt.AnimationFrame - MathF::Floor(kurt.AnimationFrame);
         Mods::ModSkin::Mix mix{.Clip = clip, .Frame = static_cast<float>(frame) + part, .Other = clip + FastSuffix};
         mix.OtherShare = _skin->Has(mix.Other) ? FastShare(kurt.ForwardSpeed) : 0.f;
-        mix.KeptShare = _fading ? FadeShare(kurt.StateTime) : 0.f;
+        mix.KeptShare = _fading ? FadeShare(time - _since, _fade) : 0.f;
         _fading = mix.KeptShare > 0.f;
 
         const auto& posed = _skin->Pose(mix);
@@ -71,7 +93,15 @@ namespace Mdk::Game::Kurt
             }
         }
 
-        _world = Matrix4x4::CreateRotationZ(DegreesToRadians(yaw)) * Matrix4x4::CreateTranslation(feet);
+        _world = Matrix4x4::CreateRotationZ(DegreesToRadians(yaw));
+        if (Lies(kurt.Current))
+        {
+            const auto reach = Vector3::UnitZ() * MaxLift;
+            const auto floor = space.FloorCrossing(feet + reach, feet - reach);
+            _world = floor ? _world * Tilt(floor->Normal()) : _world;
+        }
+
+        _world = _world * Matrix4x4::CreateTranslation(feet);
         if (kurt.OnFloor)
         {
             _world = _world * Matrix4x4::CreateTranslation(0.f, 0.f, LiftOf(space));
@@ -84,6 +114,45 @@ namespace Mdk::Game::Kurt
         }
 
         return true;
+    }
+
+    float KurtModel::FadeOf(std::string_view from, std::string_view to)
+    {
+        const auto closes = from.starts_with(ChutePrefix) && !to.starts_with(ChutePrefix);
+        const auto jumps = std::ranges::find(Jumps, to) != Jumps.end();
+        return closes || jumps ? QuickFade : FadeTime;
+    }
+
+    bool KurtModel::Lies(Kurt::State state)
+    {
+        switch (state)
+        {
+            case Kurt::State::Slip:
+            case Kurt::State::Slide:
+            case Kurt::State::SlideFast:
+            case Kurt::State::SlideBrake:
+            case Kurt::State::Knocked:
+            case Kurt::State::Dead:
+            case Kurt::State::GetUp:
+            case Kurt::State::HardLand:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    Matrix4x4 KurtModel::Tilt(Vector3 normal)
+    {
+        // A floor's back face counts as its front.
+        const auto up = normal.Z < 0.f ? normal * -1.f : normal;
+        const auto axis = Vector3::Cross(Vector3::UnitZ(), up);
+        const auto sine = axis.Length();
+        if (sine < LevelSine)
+        {
+            return Matrix4x4::Identity();
+        }
+
+        return Matrix4x4::CreateFromAxisAngle(axis / sine, MathF::Atan2(sine, up.Z));
     }
 
     float KurtModel::LiftOf(Collision::ArenaSpace& space) const

@@ -138,6 +138,19 @@ TEST_CASE("KurtSpriteTests.AFootUnderTheFloorLiftsTheModel")
     CHECK(KurtModel::Lift(10.f, 14.f) == 1.f);
 }
 
+// Lying on a slope, the 3D Kurt's legs or head sank into it.
+TEST_CASE("KurtSpriteTests.ALyingModelFollowsTheSlope")
+{
+    const Vector3 slope(0.6f, 0.f, 0.8f);
+    const auto up = Vector3::Transform(Vector3::UnitZ(), KurtModel::Tilt(slope));
+    CHECK(up.X == doctest::Approx(0.6f));
+    CHECK(up.Z == doctest::Approx(0.8f));
+
+    const auto ahead = Vector3::Transform(Vector3(1.f, 0.f, 0.f), KurtModel::Tilt(slope * -1.f));
+    CHECK(Vector3::Dot(ahead, slope) == doctest::Approx(0.f));
+    CHECK(KurtModel::Tilt(Vector3::UnitZ()) == Matrix4x4::Identity());
+}
+
 // Turbo doubles the speed but not the animation's: longer steps come with it.
 TEST_CASE("KurtSpriteTests.TurboTakesTheModelsFastSteps")
 {
@@ -146,6 +159,11 @@ TEST_CASE("KurtSpriteTests.TurboTakesTheModelsFastSteps")
     CHECK(KurtModel::FastShare(60.f) == 1.f);
     CHECK(KurtModel::FadeShare(0.f) == 1.f);
     CHECK(KurtModel::FadeShare(1.f) == 0.f);
+    // The game's clock went back (a save loaded): over, not stuck in the old pose.
+    CHECK(KurtModel::FadeShare(-1.f) == 0.f);
+    // A jump's crouch (2 frames) isn't swallowed, the chute's lines don't outlast it.
+    CHECK(KurtModel::FadeOf("K_RUN", "K_RJMP") < KurtModel::FadeOf("K_RUN", "K_STILL"));
+    CHECK(KurtModel::FadeOf("K_CHUTE", "K_HANG") < KurtModel::FadeOf("K_CHUTE", "K_CHUTEC"));
 }
 
 // Issue #20: braking, Kurt flickered. damp_animate (0x4646a4, state 0x32a) plays K_BSLIDE's 3
