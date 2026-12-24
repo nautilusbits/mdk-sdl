@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -171,8 +172,11 @@ namespace Mdk::Formats
         {
         }
 
+        // Nodes' own transforms in place of the file's.
+        using Moved = std::unordered_map<const Json*, Matrix4x4>;
+
         // Every node under the scene's roots, with its transform to the scene.
-        std::vector<std::pair<const Json*, Matrix4x4>> Nodes() const
+        std::vector<std::pair<const Json*, Matrix4x4>> Nodes(const Moved& moved = {}) const
         {
             std::vector<std::pair<const Json*, Matrix4x4>> result;
             std::vector<std::pair<int, Matrix4x4>> stack;
@@ -193,7 +197,8 @@ namespace Mdk::Formats
                 }
 
                 auto* node = _nodes[index];
-                auto world = Local(*node) * parent;
+                auto own = moved.find(node);
+                auto world = (own != moved.end() ? own->second : Local(*node)) * parent;
                 result.emplace_back(node, world);
                 auto children = Array(node, "children");
                 for (auto it = children.rbegin(); it != children.rend(); ++it)
@@ -283,6 +288,7 @@ namespace Mdk::Formats
                 throw InvalidDataException("glTF skin of too many joints");
             }
 
+            Spend(listed.size() * NodeCost);
             std::vector<Glb::Joint> joints;
             for (auto* j : listed)
             {
@@ -297,10 +303,61 @@ namespace Mdk::Formats
                     throw InvalidDataException("glTF joint out of bounds");
                 }
 
-                joints.push_back(Glb::Joint{std::move(name), toPose});
+                joints.push_back(Glb::Joint{std::move(name), toPose, bind});
             }
 
             return joints;
+        }
+
+        // Every node of each animation's frames, in the scene.
+        struct Motion
+        {
+            std::string Name;
+            std::vector<std::unordered_map<const Json*, Matrix4x4>> Frames;
+        };
+
+        std::vector<Motion> Motions() const
+        {
+            auto listed = Array(&_root, "animations");
+            if (listed.size() > Glb::MaxClips)
+            {
+                throw InvalidDataException("glTF of too many animations");
+            }
+
+            std::vector<Motion> motions;
+            for (auto* animation : listed)
+            {
+                auto name = Text(animation, "name").value_or("");
+                if (name.size() > Glb::MaxName)
+                {
+                    throw InvalidDataException("glTF animation name too long");
+                }
+
+                auto tracks = Tracks(*animation);
+                auto end = 0.f;
+                for (auto& t : tracks)
+                {
+                    end = std::max(end, t.Times.back());
+                }
+
+                auto frames = std::llround(static_cast<double>(end) * Glb::FramesPerSecond) + 1;
+                if (frames > static_cast<long long>(Glb::MaxClipFrames))
+                {
+                    throw InvalidDataException("glTF animation too long");
+                }
+
+                Motion motion{std::move(name), {}};
+                for (auto f = 0; f < frames; f++)
+                {
+                    Spend((_nodes.size() + tracks.size()) * NodeCost);
+                    auto placed = Nodes(At(tracks, static_cast<float>(f) / Glb::FramesPerSecond));
+                    motion.Frames.emplace_back(placed.begin(), placed.end());
+                }
+
+                motions.push_back(std::move(motion));
+            }
+
+            return motions;
         }
 
         // Each vertex's joints and weights (JOINTS_0, WEIGHTS_0).
@@ -360,6 +417,8 @@ namespace Mdk::Formats
 
     private:
         static constexpr int MatrixSize = 16;
+        // A node's frame against an element read.
+        static constexpr size_t NodeCost = 8;
         // Exporters round weights.
         static constexpr float WeightSlack = 0.01f;
 
@@ -450,6 +509,125 @@ namespace Mdk::Formats
             auto rotation = r.size() == 4 ? Matrix4x4::CreateFromQuaternion(Quaternion(r[0], r[1], r[2], r[3])) : Matrix4x4::Identity();
             auto translation = t.size() == 3 ? Matrix4x4::CreateTranslation(t[0], t[1], t[2]) : Matrix4x4::Identity();
             return scale * rotation * translation;
+        }
+
+        // A node's animated number: its values at rising times.
+        struct Track
+        {
+            const Json* Node = nullptr;
+            std::string Path;
+            bool Steps = false;
+            std::vector<float> Times;
+            std::vector<std::vector<float>> Values;
+
+            // The value at a time; before the first and past the last, theirs.
+            std::vector<float> At(float time) const
+            {
+                auto next = static_cast<size_t>(std::upper_bound(Times.begin(), Times.end(), time) - Times.begin());
+                if (next == 0 || next == Times.size() || Steps)
+                {
+                    return Values[next == 0 ? 0 : next - 1];
+                }
+
+                auto share = (time - Times[next - 1]) / (Times[next] - Times[next - 1]);
+                auto value = Values[next - 1];
+                const auto& to = Values[next];
+                // Rotations the short way round: q and -q are the same turn.
+                auto dot = 0.f;
+                for (size_t c = 0; c < value.size(); c++)
+                {
+                    dot += value[c] * to[c];
+                }
+
+                auto sign = Path == "rotation" && dot < 0.f ? -1.f : 1.f;
+                for (size_t c = 0; c < value.size(); c++)
+                {
+                    value[c] += (to[c] * sign - value[c]) * share;
+                }
+
+                // Between two turns lies a shorter quaternion: it would shrink the node.
+                auto length = std::sqrt(std::inner_product(value.begin(), value.end(), value.begin(), 0.f));
+                for (auto& v : value)
+                {
+                    v = Path == "rotation" ? v / length : v;
+                }
+
+                return value;
+            }
+        };
+
+        std::vector<Track> Tracks(const Json& animation) const
+        {
+            auto samplers = Array(&animation, "samplers");
+            std::vector<Track> tracks;
+            for (auto* channel : Array(&animation, "channels"))
+            {
+                auto* target = Get(channel, "target");
+                auto path = Text(target, "path").value_or("");
+                auto node = Int(target, "node");
+                if (!node || (path != "translation" && path != "rotation" && path != "scale"))
+                {
+                    continue;
+                }
+
+                auto* sampler = ElementAt(samplers, Int(channel, "sampler").value_or(-1));
+                auto interpolation = Text(sampler, "interpolation").value_or("LINEAR");
+                if (interpolation != "LINEAR" && interpolation != "STEP")
+                {
+                    throw InvalidDataException(std::format("glTF animation of {}", interpolation.substr(0, Glb::MaxName)));
+                }
+
+                Track track{ElementAt(_nodes, *node), path, interpolation == "STEP", {}, {}};
+                for (auto& t : Vectors(Int(sampler, "input").value_or(-1), 1))
+                {
+                    if (!std::isfinite(t[0]) || t[0] < 0.f || (!track.Times.empty() && t[0] <= track.Times.back()))
+                    {
+                        throw InvalidDataException("glTF animation times don't rise");
+                    }
+
+                    track.Times.push_back(t[0]);
+                }
+
+                track.Values = Vectors(Int(sampler, "output").value_or(-1), path == "rotation" ? 4 : 3);
+                if (track.Times.empty() || track.Values.size() != track.Times.size())
+                {
+                    throw InvalidDataException("glTF animation of another value count");
+                }
+
+                tracks.push_back(std::move(track));
+            }
+
+            return tracks;
+        }
+
+        // The tracks' nodes at a time; what isn't animated stays the file's.
+        static Moved At(const std::vector<Track>& tracks, float time)
+        {
+            std::unordered_map<const Json*, Json> nodes;
+            for (const auto& t : tracks)
+            {
+                auto [node, added] = nodes.try_emplace(t.Node);
+                if (added)
+                {
+                    for (const char* part : {"translation", "rotation", "scale"})
+                    {
+                        if (auto* own = Get(t.Node, part))
+                        {
+                            node->second[part] = *own;
+                        }
+                    }
+                }
+
+                node->second[t.Path] = t.At(time);
+            }
+
+            Moved moved;
+            for (const auto& [node, transform] : nodes)
+            {
+                moved.emplace(node, Local(transform));
+            }
+
+            return moved;
         }
 
         // An embedded image's bytes (external files aren't read).
@@ -639,6 +817,7 @@ namespace Mdk::Formats
         const auto listed = Array(&root, "meshes");
         const auto placed = file.Nodes();
         const std::unordered_map<const Json*, Matrix4x4> worlds(placed.begin(), placed.end());
+        const auto motions = file.Motions();
         for (auto& [node, world] : placed)
         {
             auto index = Int(node, "mesh");
@@ -683,7 +862,25 @@ namespace Mdk::Formats
                 }
             }
 
-            meshes.push_back(Mesh{name.value_or(std::format("mesh{}", *index)), std::move(primitives), std::move(joints)});
+            std::vector<Clip> clips;
+            for (const auto& motion : skin ? motions : std::vector<Reader::Motion>{})
+            {
+                Clip clip{motion.Name, {}};
+                for (const auto& frame : motion.Frames)
+                {
+                    std::vector<Matrix4x4> pose;
+                    for (auto& joint : file.Joints(*skin, frame))
+                    {
+                        pose.push_back(joint.ToPose);
+                    }
+
+                    clip.Poses.push_back(std::move(pose));
+                }
+
+                clips.push_back(std::move(clip));
+            }
+
+            meshes.push_back(Mesh{name.value_or(std::format("mesh{}", *index)), std::move(primitives), std::move(joints), std::move(clips)});
         }
 
         return Scene{std::move(meshes), std::move(materials)};

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "formats/Glb.h"
 #include "game/mods/ModCatalog.h"
 #include "game/mods/ModFiles.h"
 
@@ -35,6 +38,9 @@ namespace Mdk::Game::Mods
         // The first mod's whole model over a model's parts (ModSkin: Kurt in the fall), or null.
         static std::shared_ptr<ModSkin> Skin(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const Formats::Model& model);
 
+        // The first mod's model of a name with its own animations (ModSkin: Kurt in the levels), or null.
+        static std::shared_ptr<ModSkin> Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name);
+
         std::shared_ptr<ModelSwap> Of(const Formats::Model& model) const;
 
     private:
@@ -51,5 +57,9 @@ namespace Mdk::Game::Mods
         // A file read as Swap (ModelSwap, ModSkin); null when broken or naming no part (and says why).
         template <typename Swap>
         static std::shared_ptr<Swap> Read(const ModFile& path, const Formats::Model& model);
+
+        // What `make` makes of a file; null when broken (and says why).
+        template <typename Made>
+        static std::shared_ptr<Made> Make(const ModFile& path, const std::function<std::shared_ptr<Made>(const Formats::Glb::Scene&)>& make);
     };
 }

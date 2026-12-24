@@ -13,7 +13,7 @@
 namespace Mdk::Formats
 {
     // glTF 2.0 binary files (.glb), the subset mods use: named nodes with triangle meshes
-    // (positions, first UVs, indices), skins, materials of a base colour and an embedded PNG. Read: node
+    // (positions, first UVs, indices), skins, animations, materials of a base colour and an embedded PNG. Read: node
     // transforms (matrix or TRS, parents' included) are applied, normals and the rest ignored; written:
     // one node per mesh, no transform, no skin. Coordinates stay glTF's (Y up); callers convert.
     //   "glTF" u32 version 2, u32 length │ u32 length "JSON" text │ u32 length "BIN\0" data   (little-endian, 4-aligned)
@@ -60,8 +60,24 @@ namespace Mdk::Formats
         {
             std::string Name;
             Matrix4x4 ToPose;
+            // The first half: the mesh point as the joint sees it.
+            Matrix4x4 Bind = Matrix4x4::Identity();
 
             bool operator==(const Joint&) const = default;
+        };
+
+        // An animation: per frame, each joint's way from the mesh to the pose (as Joint.ToPose).
+        //   frame k ─► the file's second k / FramesPerSecond; the last frame is at its end
+        static constexpr int FramesPerSecond = 24;
+        static constexpr size_t MaxClips = 256;
+        static constexpr size_t MaxClipFrames = 1000;
+
+        struct Clip
+        {
+            std::string Name;
+            std::vector<std::vector<Matrix4x4>> Poses;
+
+            bool operator==(const Clip&) const = default;
         };
 
         // Triangles of one material (-1: none).
@@ -84,6 +100,7 @@ namespace Mdk::Formats
             std::string Name;
             std::vector<Primitive> Primitives;
             std::vector<Joint> Joints;
+            std::vector<Clip> Clips = {};
 
             bool operator==(const Mesh&) const = default;
         };

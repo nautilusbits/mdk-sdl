@@ -89,6 +89,44 @@ TEST_CASE("ModSkinTests.UnknownJointsLeaveTheirShareToTheOthers")
     Near(Vector3(1, 0, 5), skin->Pose(Moved(*model, Vector3(0, 0, 10)))[2]);
 }
 
+// A model with its own animations (Kurt in the levels): no original's parts.
+TEST_CASE("ModSkinTests.MovesByItsOwnClips")
+{
+    auto scene = Skinned("MUZZLE");
+    auto& mesh = scene.Meshes[0];
+    mesh.Joints[1].Bind = Matrix4x4::CreateTranslation(0, -5, 0);
+    const auto still = Matrix4x4::Identity();
+    mesh.Clips = {{"K_RUN", {{still, still}, {still, Matrix4x4::CreateTranslation(0, 4, 0)}}}};
+    auto skin = ModSkin::Of(scene);
+
+    REQUIRE(skin != nullptr);
+    CHECK(skin->Has("k_run"));
+    CHECK(!skin->Has("K_FALL"));
+    Near(Vector3(1, 0, 5), skin->Pose("K_RUN", 0.f)[1]);
+    // Between two frames, half the way; past the last, the last.
+    Near(Vector3(1, 0, 7), skin->Pose("K_RUN", 0.5f)[1]);
+    Near(Vector3(1, 0, 9), skin->Pose("K_RUN", 7.f)[1]);
+    REQUIRE(skin->At("MUZZLE").has_value());
+    Near(Vector3(0, 0, 9), *skin->At("MUZZLE"));
+    CHECK(!skin->At("TAIL").has_value());
+
+    mesh.Clips.clear();
+    CHECK(ModSkin::Of(scene) == nullptr);
+}
+
+// The same name twice doesn't fit the joints: that animation goes.
+TEST_CASE("ModSkinTests.DropsClipsOfOneName")
+{
+    auto scene = Skinned("HEAD");
+    const std::vector<Matrix4x4> pose(2, Matrix4x4::Identity());
+    scene.Meshes[0].Clips = {{"K_RUN", {pose}}, {"k_run", {pose}}, {"K_FALL", {pose}}};
+    auto skin = ModSkin::Of(scene);
+
+    REQUIRE(skin != nullptr);
+    CHECK(!skin->Has("K_RUN"));
+    CHECK(skin->Has("K_FALL"));
+}
+
 TEST_CASE("ModSkinTests.NoPartNamedKeepsTheOriginal")
 {
     std::vector<std::string> unknown;

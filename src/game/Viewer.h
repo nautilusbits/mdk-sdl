@@ -67,6 +67,7 @@ namespace Mdk::Game::Kurt
 {
     class FollowCamera;
     class Kurt;
+    class KurtModel;
     class KurtSprite;
 }
 
@@ -282,6 +283,8 @@ namespace Mdk::Game
         std::shared_ptr<Audio::LevelMusic> _music;
         std::shared_ptr<Collision::ArenaSpace> _space;
         std::shared_ptr<Kurt::KurtSprite> _sprite;
+        // A mod's 3D Kurt (the enhanced look's), or null.
+        std::shared_ptr<Kurt::KurtModel> _model;
         std::shared_ptr<Kurt::Kurt> _kurt;
         std::shared_ptr<Scripts::ScriptRuntime> _scripts;
         std::shared_ptr<Hud::HudView> _hud;
@@ -403,6 +406,9 @@ namespace Mdk::Game
         Engine::Render::View DrawScene(float elapsed);
 
         Engine::Render::View SceneView();
+
+        // The mod's 3D Kurt with his gun's flash, else his sprite.
+        void DrawKurt(Vector3 camera, const EyeAxes& eye);
 
         // Sniper mode's view as drawn: from Kurt between steps, the scope's tilt and zoom too.
         Engine::Render::View ScopeView(float aspect);

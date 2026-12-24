@@ -1,13 +1,17 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/Numerics.h"
 #include "formats/Glb.h"
 #include "formats/Model.h"
+#include "game/mods/ModCatalog.h"
 #include "game/mods/ModelSwap.h"
 #include "game/mods/PartFit.h"
 
@@ -37,6 +41,19 @@ namespace Mdk::Game::Mods
         static std::shared_ptr<ModSkin> Of(const Formats::Glb::Scene& scene, const Formats::Model& model,
             std::vector<std::string>& unknown);
 
+        // A model of its own: its joints move by the file's animations, no original's parts. The feet
+        // are at the origin, facing +X. Null without a skin or an animation.
+        static std::shared_ptr<ModSkin> Of(const Formats::Glb::Scene& scene);
+
+        // Whether an animation (any case) is in the file.
+        bool Has(const std::string& clip) const { return _clips.contains(clip); }
+
+        // The vertices in an animation's frame, between two for a fraction; past the last, the last.
+        const std::vector<Vector3>& Pose(const std::string& clip, float frame);
+
+        // Where a joint is in the last pose; none without one of that name.
+        std::optional<Vector3> At(const std::string& joint) const;
+
         // The vertices as the original's parts stand in a pose.
         const std::vector<Vector3>& Pose(const std::vector<std::vector<Vector3>>& pose);
 
@@ -55,6 +72,12 @@ namespace Mdk::Game::Mods
             Matrix4x4 ToRest;
         };
 
+        // Per frame, the joints' ways to the pose.
+        using Clip = std::vector<std::vector<Matrix4x4>>;
+
+        std::map<std::string, Clip, FolderLess> _clips;
+        // Joints' own points on the mesh, by name (Of a scene alone).
+        std::map<std::string, std::pair<int, Vector3>, FolderLess> _points;
         std::vector<PartFit> _fits;
         std::vector<Joint> _joints;
         std::vector<Vector3> _vertices;
@@ -69,6 +92,12 @@ namespace Mdk::Game::Mods
 
         // Shares of the joints that name a part, 1 together; the first such joint's when none has any.
         Influence Known(Influence influence, int firstJoint, int fallback) const;
+
+        // The vertices moved by _moves.
+        const std::vector<Vector3>& Blend();
+
+        // The surfaces, and room for the poses.
+        void Finish(const Formats::Glb::Scene& scene);
 
         // One batch per surface; `plain` for those without a material.
         void Join(int plain);

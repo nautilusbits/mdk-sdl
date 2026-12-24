@@ -200,6 +200,53 @@ TEST_CASE("GlbTests.ReadsSkins")
     CHECK(0.8f == doctest::Approx(primitive.Skin[2].Weights[1]));
 }
 
+namespace
+{
+    // SkinnedFile with ARM moving from (0, 1, 0) to the middle in a second (numbers of the bind matrices).
+    std::vector<byte> MovingFile(const std::string& from = "\"LINEAR\"", const std::string& to = "\"LINEAR\"")
+    {
+        std::string clip = R"("animations":[{"name":"K_RUN","channels":[{"sampler":0,"target":{"node":1,"path":"translation"}}],
+ "samplers":[{"input":4,"output":5,"interpolation":"LINEAR"}]}],
+ "buffers":)";
+        clip.replace(clip.find(from), from.size(), to);
+        return SkinnedFile(1, R"("count":2,"type":"MAT4"}])", R"("count":2,"type":"MAT4"},
+              {"bufferView":3,"byteOffset":16,"componentType":5126,"count":2,"type":"SCALAR"},
+              {"bufferView":3,"byteOffset":16,"componentType":5126,"count":2,"type":"VEC3"}])", "\"buffers\":", clip);
+    }
+}
+
+// An animation: the joints' ways to each frame's pose, FramesPerSecond of them a second and the last.
+TEST_CASE("GlbTests.ReadsClips")
+{
+    auto scene = Glb::Read(MovingFile());
+
+    auto& mesh = scene.Meshes[0];
+    REQUIRE(mesh.Clips.size() == 1);
+    auto& clip = mesh.Clips[0];
+    CHECK("K_RUN" == clip.Name);
+    REQUIRE(clip.Poses.size() == Glb::FramesPerSecond + 1);
+    REQUIRE(clip.Poses[0].size() == 2);
+    CHECK(Vector3(-3, 1, 0) == Vector3::Transform(Vector3(1, 0, 0), clip.Poses[0][0]));
+    CHECK(Vector3(-3, 0.5f, 0) == Vector3::Transform(Vector3(1, 0, 0), clip.Poses[Glb::FramesPerSecond / 2][0]));
+    CHECK(Vector3(-3, 0, 0) == Vector3::Transform(Vector3(1, 0, 0), clip.Poses.back()[0]));
+    // HEAD isn't animated: it stays.
+    CHECK(mesh.Joints[1].ToPose == clip.Poses[5][1]);
+
+    auto stepped = Glb::Read(MovingFile("\"LINEAR\"", "\"STEP\""));
+    CHECK(Vector3(-3, 1, 0) == Vector3::Transform(Vector3(1, 0, 0), stepped.Meshes[0].Clips[0].Poses[12][0]));
+}
+
+TEST_CASE("GlbTests.RefusesBrokenClips")
+{
+    CHECK_THROWS_AS(Glb::Read(MovingFile("\"LINEAR\"", "\"CUBICSPLINE\"")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(MovingFile("\"node\":1", "\"node\":9")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(MovingFile("\"sampler\":0", "\"sampler\":7")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(MovingFile("\"output\":5", "\"output\":0")), InvalidDataException);
+    // Times that don't rise: the bind matrix's 1, 0.
+    CHECK_THROWS_AS(Glb::Read(MovingFile("\"input\":4", "\"input\":3")), InvalidDataException);
+    CHECK_THROWS_AS(Glb::Read(MovingFile("K_RUN", std::string(5000, 'A'))), InvalidDataException);
+}
+
 TEST_CASE("GlbTests.RefusesJointsOutOfRange")
 {
     CHECK_THROWS_AS(Glb::Read(SkinnedFile(2)), InvalidDataException);

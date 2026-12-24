@@ -81,6 +81,21 @@ namespace Mdk::Game::Mods
         return nullptr;
     }
 
+    std::shared_ptr<ModSkin> ModModels::Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name)
+    {
+        for (const auto& m : mods)
+        {
+            const auto files = Files(m, level);
+            const auto found = files.find(name);
+            if (found != files.end())
+            {
+                return Make<ModSkin>(found->second, [](const Formats::Glb::Scene& scene) { return ModSkin::Of(scene); });
+            }
+        }
+
+        return nullptr;
+    }
+
     std::shared_ptr<ModelSwap> ModModels::Of(const Formats::Model& model) const
     {
         const auto found = _swaps.find(&model);
@@ -120,16 +135,25 @@ namespace Mdk::Game::Mods
     template <typename Swap>
     std::shared_ptr<Swap> ModModels::Read(const ModFile& path, const Formats::Model& model)
     {
-        try
+        return Make<Swap>(path, [&](const Formats::Glb::Scene& scene)
         {
             std::vector<std::string> unknown;
-            auto swap = Swap::Of(Formats::Glb::Read(path.Read()), model, unknown);
+            auto swap = Swap::Of(scene, model, unknown);
             if (!unknown.empty())
             {
                 Console::Error().WriteLine(std::format("Mod model {}: no part {} in {}", path.ToString(), Str::Join(", ", unknown), model.Name));
             }
 
             return swap;
+        });
+    }
+
+    template <typename Made>
+    std::shared_ptr<Made> ModModels::Make(const ModFile& path, const std::function<std::shared_ptr<Made>(const Formats::Glb::Scene&)>& make)
+    {
+        try
+        {
+            return make(Formats::Glb::Read(path.Read()));
         }
         catch (const std::exception& e)
         {

@@ -37,6 +37,7 @@
 #include "game/hud/Messages.h"
 #include "game/kurt/FollowCamera.h"
 #include "game/kurt/Kurt.h"
+#include "game/kurt/KurtModel.h"
 #include "game/kurt/KurtSprite.h"
 #include "game/kurt/Scope.h"
 #include "game/kurt/StateName.h"
@@ -270,7 +271,13 @@ namespace Mdk::Game
                 }
             }
 
-            swaps = Mods::ModModels::Load(ui.Mods->Files(ui.Settings()), level.Number, models);
+            const auto files = ui.Mods->Files(ui.Settings());
+            swaps = Mods::ModModels::Load(files, level.Number, models);
+            _model = Kurt::KurtModel::Load(renderer, *surfaces, files, level.Number);
+            if (_model != nullptr)
+            {
+                Console::WriteLine("Mods: Kurt replaced");
+            }
         }
 
         _objects = std::make_shared<ObjectView>(renderer, surfaces);
@@ -967,7 +974,7 @@ namespace Mdk::Game
         if (_photo == nullptr || _photo->ShowsKurt())
         {
             Zone zone("Kurt");
-            _sprite->Draw(*_kurt, _blend->Feet, camera.Position, eye.Forward, eye.Up, eye.FieldOfView, *_space);
+            DrawKurt(camera.Position, eye);
         }
 
         if (_photo != nullptr)
@@ -979,6 +986,22 @@ namespace Mdk::Game
         _hud->Messages->Update(elapsed);
         _hud->Draw(HudStateOf(*_kurt, *_scripts, _hudSlots, _blend->Step()));
         return camera;
+    }
+
+    void Viewer::DrawKurt(Vector3 camera, const EyeAxes& eye)
+    {
+        const auto [animation, frame] = _sprite->Shown(*_kurt);
+        const auto seen = _kurt->Visible && !_kurt->Sniping;
+        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw))
+        {
+            _sprite->Draw(*_kurt, _blend->Feet, camera, eye.Forward, eye.Up, eye.FieldOfView, *_space);
+            return;
+        }
+
+        if (const auto flash = _model->FlashOf(*_kurt, frame))
+        {
+            _sprite->DrawFlash(flash->Frame, flash->At, camera, eye.Forward, eye.Up, eye.FieldOfView);
+        }
     }
 
     View Viewer::SceneView()

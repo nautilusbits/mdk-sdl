@@ -1,0 +1,76 @@
+#pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/Numerics.h"
+#include "engine/render/Renderer.h"
+#include "game/kurt/Kurt.h"
+
+namespace Mdk::Game::Level
+{
+    class MaterialResolver;
+}
+
+namespace Mdk::Game::Mods
+{
+    class ModFiles;
+    class ModSkin;
+}
+
+namespace Mdk::Game::Kurt
+{
+    // A mod's 3D Kurt in the levels (models/KURT_LEVEL.glb), lit as the enhanced look's objects,
+    // instead of his sprite. The file's animations have the sprite's names (K_RUN) and frames, 24 a
+    // second, smooth between them; a looped one ends with its first frame again. What it lacks stays
+    // the sprite's.
+    //   sprite's animation and frame ─► the file's clip ─► skin posed ─(feet, yaw)─► renderer
+    class KurtModel
+    {
+    public:
+        static constexpr const char* FileName = "KURT_LEVEL";
+
+        // The first mod's; null: none, or broken.
+        static std::shared_ptr<KurtModel> Load(Engine::Render::Renderer& renderer, Level::MaterialResolver& resolver,
+            const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level);
+
+        // Queues Kurt in a frame of the sprite's animation; false: the file hasn't it.
+        bool Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw);
+
+        // A muzzle flash: K_MUZZF's frame, and where.
+        struct Flash
+        {
+            int Frame = 0;
+            Vector3 At;
+        };
+
+        // The flash of the last frame drawn; none when the gun doesn't show one.
+        std::optional<Flash> FlashOf(const Kurt& kurt, int frame) const;
+
+    private:
+        // The joint at the gun's end.
+        static constexpr const char* Muzzle = "MUZZLE";
+        // Turning on the spot: the sprite steps round with the yaw, the model stands and turns.
+        static constexpr const char* Turning = "K_TRN45";
+        static constexpr const char* Standing = "K_STILL";
+
+        struct Batch
+        {
+            int First = 0;
+            int Count = 0;
+            Engine::Render::Material Material;
+        };
+
+        KurtModel(Engine::Render::Renderer& renderer, Level::MaterialResolver& resolver, std::shared_ptr<Mods::ModSkin> skin);
+
+        Engine::Render::Renderer& _renderer;
+        std::shared_ptr<Mods::ModSkin> _skin;
+        int _mesh = 0;
+        std::vector<Batch> _batches;
+        std::vector<Engine::Render::Vertex> _vertices;
+        // The last frame's place in the world.
+        Matrix4x4 _world;
+    };
+}

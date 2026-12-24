@@ -66,14 +66,75 @@ namespace Mdk::Game::Mods
             skin->_fits.emplace_back(p->Vertices, p->TriangleIndices);
         }
 
-        // A primitive without a material takes the white one at the end.
-        skin->Surfaces = ModelSwap::SurfacesOf(scene);
-        skin->Surfaces.push_back(ModelSwap::Surface{"", Vector4::One(), std::nullopt});
-        skin->Join(static_cast<int>(skin->Surfaces.size()) - 1);
-        skin->_partMoves.resize(skin->_fits.size());
-        skin->_moves.resize(skin->_joints.size());
-        skin->_posed.resize(skin->_vertices.size());
+        skin->Finish(scene);
         return skin;
+    }
+
+    std::shared_ptr<ModSkin> ModSkin::Of(const Glb::Scene& scene)
+    {
+        auto skin = std::make_shared<ModSkin>();
+        for (const auto& mesh : scene.Meshes)
+        {
+            // Meshes of another skin have the same animations: one after another's joints.
+            if (mesh.Joints.empty())
+            {
+                continue;
+            }
+
+            const auto first = static_cast<int>(skin->_joints.size());
+            for (const auto& j : mesh.Joints)
+            {
+                Matrix4x4 toMesh;
+                const auto toRest = ToMdk(j.ToPose);
+                skin->_joints.push_back(Joint{0, toRest});
+                if (Matrix4x4::Invert(ToMdk(j.Bind), toMesh))
+                {
+                    skin->_points.try_emplace(j.Name, static_cast<int>(skin->_joints.size()) - 1, toMesh.Translation());
+                }
+            }
+
+            for (const auto& clip : mesh.Clips)
+            {
+                auto& frames = skin->_clips[clip.Name];
+                frames.resize(std::max(frames.size(), clip.Poses.size()));
+                for (size_t f = 0; f < clip.Poses.size(); f++)
+                {
+                    for (const auto& toPose : clip.Poses[f])
+                    {
+                        frames[f].push_back(ToMdk(toPose));
+                    }
+                }
+            }
+
+            for (const auto& primitive : mesh.Primitives)
+            {
+                skin->Add(primitive, first, first);
+            }
+        }
+
+        // Animations of one name twice, or of some meshes only, don't fit.
+        std::erase_if(skin->_clips, [&](const auto& clip)
+        {
+            return std::any_of(clip.second.begin(), clip.second.end(), [&](const auto& f) { return f.size() != skin->_joints.size(); });
+        });
+        if (skin->_vertices.empty() || skin->_clips.empty())
+        {
+            return nullptr;
+        }
+
+        skin->Finish(scene);
+        return skin;
+    }
+
+    void ModSkin::Finish(const Glb::Scene& scene)
+    {
+        // A primitive without a material takes the white one at the end.
+        Surfaces = ModelSwap::SurfacesOf(scene);
+        Surfaces.push_back(ModelSwap::Surface{"", Vector4::One(), std::nullopt});
+        Join(static_cast<int>(Surfaces.size()) - 1);
+        _partMoves.resize(_fits.size());
+        _moves.resize(_joints.size());
+        _posed.resize(_vertices.size());
     }
 
     void ModSkin::Join(int plain)
@@ -165,6 +226,39 @@ namespace Mdk::Game::Mods
             _moves[j] = part == NoPart ? Matrix4x4::Identity() : _joints[j].ToRest * _partMoves[part];
         }
 
+        return Blend();
+    }
+
+    const std::vector<Vector3>& ModSkin::Pose(const std::string& clip, float frame)
+    {
+        const auto& frames = _clips.at(clip);
+        const auto last = static_cast<float>(frames.size() - 1);
+        const auto at = frame > 0.f ? std::min(frame, last) : 0.f;
+        const auto from = static_cast<size_t>(at);
+        const auto& a = frames[from];
+        const auto& b = frames[std::min(from + 1, frames.size() - 1)];
+        for (size_t j = 0; j < _joints.size(); j++)
+        {
+            _moves[j] = Matrix4x4::Lerp(a[j], b[j], at - static_cast<float>(from));
+        }
+
+        return Blend();
+    }
+
+    std::optional<Vector3> ModSkin::At(const std::string& joint) const
+    {
+        const auto found = _points.find(joint);
+        if (found == _points.end())
+        {
+            return std::nullopt;
+        }
+
+        const auto& [index, point] = found->second;
+        return Vector3::Transform(point, _moves[index]);
+    }
+
+    const std::vector<Vector3>& ModSkin::Blend()
+    {
         for (size_t v = 0; v < _vertices.size(); v++)
         {
             auto sum = Vector3::Zero();
