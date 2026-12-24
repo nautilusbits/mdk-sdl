@@ -135,12 +135,22 @@ namespace Mdk::Game::Fall
         // would take in the other side's.
         static constexpr float HdTrim = 0.5f;
 
+        // A mod's image: as high as the original, and past its sides when it is wider.
+        struct HdImage
+        {
+            int Texture = 0;
+            float Aspect = 0;
+        };
+
         // An index texture and its size; a mod's image of it, drawn instead.
         struct Image
         {
             int Texture = 0;
             Vector2 Size{};
-            std::optional<int> Hd;
+            std::optional<HdImage> Hd;
+
+            // The size drawn, in the original's texels.
+            Vector2 Shown() const { return Hd ? Vector2(Size.Y * Hd->Aspect, Size.Y) : Size; }
         };
 
         // A quad's corner: on the view (pixels) and in its texture (0-1).
@@ -166,7 +176,7 @@ namespace Mdk::Game::Fall
         std::unique_ptr<FallGround> _ground;
         // Mods' images of the ground and the track are drawn apart: the track isn't written into them.
         Image _groundImage;
-        std::optional<int> _track;
+        std::optional<HdImage> _track;
         size_t _hdBytes = 0;
         std::vector<Image> _crawler;
         Image _space;
@@ -194,7 +204,7 @@ namespace Mdk::Game::Fall
         Image MakeImage(const Formats::Texture& texture, const Formats::Palette& palette, const std::shared_ptr<Mods::ModImages>& mods);
 
         // A mod's image of a texture, if any; none past the memory they may take together.
-        std::optional<int> HdOf(const Formats::Texture& texture, const Formats::Palette& palette,
+        std::optional<HdImage> HdOf(const Formats::Texture& texture, const Formats::Palette& palette,
             const std::shared_ptr<Mods::ModImages>& mods);
 
         // A haze frame as 8 stacked masks, one per blend offset b (1-8): index 1 where the

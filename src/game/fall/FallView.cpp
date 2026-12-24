@@ -136,7 +136,7 @@ namespace Mdk::Game::Fall
             Vector2(static_cast<float>(texture.Width), static_cast<float>(texture.Height)), HdOf(texture, palette, mods) };
     }
 
-    std::optional<int> FallView::HdOf(const Formats::Texture& texture, const Palette& palette, const std::shared_ptr<Mods::ModImages>& mods)
+    std::optional<FallView::HdImage> FallView::HdOf(const Formats::Texture& texture, const Palette& palette, const std::shared_ptr<Mods::ModImages>& mods)
     {
         if (mods == nullptr)
         {
@@ -158,8 +158,13 @@ namespace Mdk::Game::Fall
             if (_hdBytes + image->Rgba.size() <= HdLimit)
             {
                 const auto id = _renderer.CreateImage(image->Width, image->Height, image->Rgba);
-                _hdBytes += id ? image->Rgba.size() : 0;
-                return id;
+                if (!id)
+                {
+                    return std::nullopt;
+                }
+
+                _hdBytes += image->Rgba.size();
+                return HdImage{ *id, static_cast<float>(image->Width) / static_cast<float>(image->Height) };
             }
         }
         catch (const std::bad_alloc& e)
@@ -284,8 +289,9 @@ namespace Mdk::Game::Fall
     {
         auto f = 1.f - sim.IntroLeft() / static_cast<float>(FallSim::IntroTicks);
         auto origin = Vector2((width - ViewSize().X) / 2.f, 0.f);
-        Quad(camera, width, RectangleF(origin.X, origin.Y, ViewSize().X, ViewSize().Y), BackDepth,
-            _space.Hd ? Coloured(*_space.Hd, Pass::DoubleSided) : Plain(_space.Texture, _spacePalette));
+        const auto space = _space.Shown().X;
+        Quad(camera, width, RectangleF((width - space) / 2.f, origin.Y, space, ViewSize().Y), BackDepth,
+            _space.Hd ? Coloured(_space.Hd->Texture, Pass::DoubleSided) : Plain(_space.Texture, _spacePalette));
         auto grow = [f](Vector2 scale) { return (scale.X + scale.Y * f) / SpriteUnit; };
         auto moon = origin + MoonStart() - Vector2(0.f, MoonRise * f);
         Sprite(camera, width, _moon, moon, Vector2(grow(MoonScale())), BackDepth - LayerStep, _spacePalette);
@@ -389,7 +395,7 @@ namespace Mdk::Game::Fall
     {
         constexpr auto size = static_cast<float>(FallGround::Size);
         const auto uv = RectangleF(texels.X / size, texels.Y / size, texels.Width / size, texels.Height / size);
-        Quad(camera, width, screen, BackDepth + LayerStep, Coloured(*_groundImage.Hd, Pass::DoubleSided), uv);
+        Quad(camera, width, screen, BackDepth + LayerStep, Coloured(_groundImage.Hd->Texture, Pass::DoubleSided), uv);
 
         // The track's image is as wide as the track at its widest, its rows the ground's.
         const auto scale = screen.Width / texels.Width;
@@ -404,14 +410,14 @@ namespace Mdk::Game::Fall
         {
             Quad(camera, width, { corner(top, -MathF::Min(topHalf, widest)), corner(top, MathF::Min(topHalf, widest)),
                     corner(bottom, MathF::Min(bottomHalf, widest)), corner(bottom, -MathF::Min(bottomHalf, widest)) },
-                BackDepth, Coloured(*_track, Pass::Blended));
+                BackDepth, Coloured(_track->Texture, Pass::Blended));
         }
     }
 
     // An image centred on centre (view pixels), scaled.
     void FallView::Sprite(Vector3 camera, float width, const Image& image, Vector2 centre, Vector2 scale, float depth, int palette)
     {
-        auto size = image.Size * scale;
+        auto size = image.Shown() * scale;
         const auto place = RectangleF(centre.X - size.X / 2.f, centre.Y - size.Y / 2.f, size.X, size.Y);
         if (!image.Hd)
         {
@@ -419,10 +425,10 @@ namespace Mdk::Game::Fall
             return;
         }
 
-        const auto trim = Vector2(HdTrim) / image.Size;
+        const auto trim = Vector2(HdTrim) / image.Shown();
         const auto uv = RectangleF(trim.X, trim.Y, 1.f - 2.f * trim.X, 1.f - 2.f * trim.Y);
         const auto inner = RectangleF(place.X + uv.X * size.X, place.Y + uv.Y * size.Y, uv.Width * size.X, uv.Height * size.Y);
-        Quad(camera, width, inner, depth, Coloured(*image.Hd, Pass::Blended), uv);
+        Quad(camera, width, inner, depth, Coloured(image.Hd->Texture, Pass::Blended), uv);
     }
 
     // A quad covering screen (view pixels) at depth below the camera.

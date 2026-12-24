@@ -117,7 +117,8 @@ as-is: see the legal note.
   (the logo, then the publishers), the slides `MDKS_001.png` ... `MDKS_008.png`.
 - The fall, by name only too: `SPACE.png`, `MOON.png`, `EARTH.png`, the ground `LEVELn.png` (1024 x
   1024) with the crawler's track `PODn.png` (64 x 1024), the crawler `Ln_C0001.png` ...
-  `Ln_C0008.png`; n = 1-5, the falls' order. The ground needs its track. A ground from a mod also gets a
+  `Ln_C0008.png`; n = 1-5, the falls' order. The space and the earth may be wider than the
+  original's shape: they then go on past its sides, for wide screens. The ground needs its track. A ground from a mod also gets a
   smooth haze instead of the dithered one.
 - Videos, a PNG per frame counted from 1: the menu's `images/MDK12_1.png` ... `MDK12_82.png`, the end's
   `MDKEND_<n>.png` and `MDKBZK_<n>.png`. Frames without one stay. Each is read as it is shown,
