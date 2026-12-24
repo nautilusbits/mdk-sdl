@@ -69,6 +69,7 @@ namespace Mdk::Game::Kurt
         // A new animation fades in over the last pose.
         if (clip != _clip)
         {
+            _shift = Runs(clip) && Runs(_clip) ? _stride - kurt.AnimationFrame * Cadence : 0.f;
             _fading = !_clip.empty();
             _fade = FadeOf(_clip, clip);
             _clip = clip;
@@ -78,7 +79,8 @@ namespace Mdk::Game::Kurt
 
         // Smooth between the sprite's frames.
         const auto part = kurt.AnimationFrame - MathF::Floor(kurt.AnimationFrame);
-        Mods::ModSkin::Mix mix{.Clip = clip, .Frame = static_cast<float>(frame) + part, .Other = clip + FastSuffix};
+        _stride = StrideAt(kurt.AnimationFrame, _shift, RunFrames);
+        Mods::ModSkin::Mix mix{.Clip = clip, .Frame = Runs(clip) ? _stride : static_cast<float>(frame) + part, .Other = clip + FastSuffix};
         mix.OtherShare = _skin->Has(mix.Other) ? FastShare(kurt.ForwardSpeed) : 0.f;
         mix.KeptShare = _fading ? FadeShare(time - _since, _fade) : 0.f;
         _fading = mix.KeptShare > 0.f;
@@ -125,6 +127,12 @@ namespace Mdk::Game::Kurt
         }
 
         return true;
+    }
+
+    float KurtModel::StrideAt(float frame, float shift, float count)
+    {
+        const auto at = frame * Cadence + shift;
+        return at - MathF::Floor(at / count) * count;
     }
 
     void KurtModel::Shade(const Kurt& kurt, Vector3 feet, Collision::ArenaSpace& space)

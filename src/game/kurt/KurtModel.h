@@ -76,6 +76,13 @@ namespace Mdk::Game::Kurt
         // fast one FastPace, so the feet don't slide.
         static float FastShare(float speed) { return Math::Clamp((MathF::Abs(speed) - RunPace) / (FastPace - RunPace), 0.f, 1.f); }
 
+        // How much faster than the sprite's a run's steps go: at the sprite's pace his run (20 units a
+        // second) takes a 16 unit stride, 6.8 m on his scale, and he floats between the steps.
+        static constexpr float Cadence = 1.6f;
+
+        // The frame (0 to `count`) of a run's clip at Kurt's animation frame, `shift` on.
+        static float StrideAt(float frame, float shift, float count);
+
         // The old animation's share this long (seconds) after a new one began, fading for `length`.
         static float FadeShare(float time, float length = FadeTime) { return time < 0.f ? 0.f : Math::Clamp(1.f - time / length, 0.f, 1.f); }
 
@@ -115,6 +122,7 @@ namespace Mdk::Game::Kurt
         static constexpr float RunPace = 20.f;
         static constexpr float FastPace = 40.f;
         static constexpr const char* FastSuffix = "_FAST";
+        static constexpr float RunFrames = 24.f;
         static constexpr float FadeTime = 0.12f;
         static constexpr float QuickFade = 0.03f;
         // Turning on the spot: the sprite steps round with the yaw, the model stands and turns.
@@ -139,6 +147,9 @@ namespace Mdk::Game::Kurt
         int _mesh = 0;
         std::vector<Batch> _batches;
         std::vector<Engine::Render::Vertex> _vertices;
+        // Whether an animation is a run, firing or not.
+        static bool Runs(std::string_view clip) { return clip == "K_RUN" || clip == "K_RUNFIR"; }
+
         // Whether he lies or sits: his whole body follows the floor's slope, not only his feet.
         static bool Lies(Kurt::State state);
 
@@ -161,6 +172,10 @@ namespace Mdk::Game::Kurt
         // The last frame's animation (empty: the sprite's), since when, and whether the one before still
         // fades. Not Kurt's StateTime: it stands on the snowboard and in a slide.
         std::string _clip;
+        // The run's frame drawn last, and what keeps the legs in step from one run to another (firing
+        // starts the animation again).
+        float _stride = 0.f;
+        float _shift = 0.f;
         float _since = 0.f;
         float _fade = FadeTime;
         bool _fading = false;

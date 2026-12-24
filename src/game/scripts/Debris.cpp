@@ -318,7 +318,7 @@ namespace Mdk::Game::Scripts
             if (piece->TrailTicks >= piece->TrailEvery)
             {
                 piece->TrailTicks = 0;
-                Trail(piece->Arena, piece->Center);
+                Trail(*piece);
             }
         }
     }

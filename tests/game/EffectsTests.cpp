@@ -274,7 +274,7 @@ TEST_CASE("EffectsTests.EffectsAreLimited")
     auto effects = NewEffects();
     for (int i = 0; i < Effects::MaxEffects + 5; i++)
     {
-        effects.SpawnTrail(Arena, Vector3::Zero());
+        effects.SpawnTrail(Arena, Vector3::Zero(), Game::Scripts::Effects::Source::Piece);
     }
 
     CHECK(effects.All().size() == Effects::MaxEffects);

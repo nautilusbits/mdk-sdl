@@ -73,15 +73,18 @@ namespace Mdk::Game::Objects
         if (stuff == Stuff::Slime && age < MistTicks)
         {
             const auto gone = age / MistTicks;
-            _drops.push_back(Glow{burst.At, MistSize * (0.6f + gone), Vector4(colour, 0.8f * (1.f - gone))});
+            const auto& any = burst.Thrown.front();
+            _drops.push_back(Glow{burst.At, MistSize * (0.5f + gone), Vector4(colour, MistCover * (1.f - gone)), any.Ticks, any.Speed * Lumps});
         }
 
-        for (const auto& mote : burst.Thrown)
+        for (int i = 0; i < Motes; i++)
         {
+            const auto& mote = burst.Thrown[i];
+            const auto made = i < HotMotes ? Stuff::Hot : stuff;
             const auto slowed = MathF::Exp(-Drag * age);
             const auto fall = Vector3::UnitZ() * (Scripts::Debris::Gravity * age);
             const auto at = burst.At + mote.Way * (mote.Speed * (1.f - slowed) / Drag) - fall * (age * 0.5f);
-            AddStreak(at, mote.Way * (mote.Speed * slowed) - fall, stuff == Stuff::Slime ? SplashWidth : MoteWidth, age / mote.Ticks, stuff, colour);
+            AddStreak(at, mote.Way * (mote.Speed * slowed) - fall, made == Stuff::Slime ? SplashWidth : MoteWidth, age / mote.Ticks, made, colour);
         }
     }
 
@@ -92,17 +95,23 @@ namespace Mdk::Game::Objects
             return;
         }
 
-        // A still one is a dot.
-        const auto way = velocity * Trail;
-        const auto axis = way.Length() > width ? way : Vector3::Zero();
+        const auto speed = velocity.Length();
+        const auto ahead = speed > 0.f ? velocity / speed : -Vector3::UnitZ();
+        const auto axis = ahead * MathF::Max(speed * Trail, width * Stretch);
+        const auto nose = axis * -Nose;
+        const auto left = 1.f - gone * gone;
         if (stuff == Stuff::Slime)
         {
-            _drops.push_back(Glow{at, width, Vector4(colour, 1.f - gone * gone), 0.f, 0.f, axis});
+            // A drop thins as it goes instead of turning to glass.
+            const auto thin = width * (0.4f + 0.6f * left);
+            _drops.push_back(Glow{at, thin, Vector4(colour, 1.f), 0.f, 0.f, axis});
+            _drops.push_back(Glow{at + axis * ((1.f + Nose) * 0.5f), thin, Vector4(colour, 1.f), 0.f, 0.f, nose});
+            _lights.push_back(Glow{at, thin * CoreWidth, Vector4(colour * (CoreShine * left), 1.f), 0.f, 0.f, axis});
             return;
         }
 
         // White-yellow, cooling to dark orange.
-        const auto light = Vector3::Lerp(Vector3(3.2f, 2.f, 0.9f), Vector3(1.3f, 0.28f, 0.04f), gone) * (1.f - gone * gone);
+        const auto light = Vector3::Lerp(Vector3(3.2f, 2.f, 0.9f), Vector3(1.3f, 0.28f, 0.04f), gone) * left;
         _lights.push_back(Glow{at, width, Vector4(light, 1.f), 0.f, 0.f, axis});
     }
 }

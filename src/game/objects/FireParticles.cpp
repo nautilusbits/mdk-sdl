@@ -306,7 +306,8 @@ namespace Mdk::Game::Objects
     {
         for (const auto& effect : effects)
         {
-            if (effect->Kind != Scripts::Effects::Kind::Trail)
+            // A spark is its own streak: puffs behind it were a string of beads.
+            if (effect->Kind != Scripts::Effects::Kind::Trail || effect->Source == Scripts::Effects::Source::Spark)
             {
                 continue;
             }

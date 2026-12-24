@@ -36,6 +36,9 @@ namespace Mdk::Game::Scripts
     public:
         enum class Kind { Wound, Drop, Bubble, Pop, Trail };
 
+        // What leaves a trail: the enhanced look draws none behind sparks.
+        enum class Source { Piece, Spark };
+
         // Most effects alive at once.
         static constexpr int MaxEffects = 96;
         // Sprites are scale / 256 units per texel.
@@ -103,6 +106,7 @@ namespace Mdk::Game::Scripts
             float Burst = 0.0f;
             Vector3 Jitter;
             bool Done = false;
+            Effects::Source Source = Effects::Source::Piece;
 
             // A tick starts: frames until the next are drawn from here to the tick's.
             void Remember() { _ticked = Position; }
@@ -139,7 +143,7 @@ namespace Mdk::Game::Scripts
 
         // A puff of the smoke trail of sparks and pieces (0x406070): TRAIL, one frame per tick
         // for 11 ticks, falling.
-        void SpawnTrail(const std::string& arena, Vector3 point);
+        void SpawnTrail(const std::string& arena, Vector3 point, Source source);
 
         // A bubble (0x406434): BUBB, rising, growing and wobbling, then popping.
         void SpawnBubble(const std::string& arena, Vector3 point);

@@ -138,6 +138,14 @@ TEST_CASE("FireParticlesTests.ATrailCoolsToSmoke")
     fire.AddTrails(effects, 1.f);
     CHECK(fire.Fire().empty());
     CHECK(fire.Smoke().size() == 1);
+
+    // Behind a hit's spark, none.
+    puff->Life = Game::Scripts::Effects::TrailLife;
+    puff->Source = Game::Scripts::Effects::Source::Spark;
+    fire.Update(List{}, Began, Began, Still);
+    fire.AddTrails(effects, 1.f);
+    CHECK(fire.Fire().empty());
+    CHECK(fire.Smoke().empty());
 }
 
 TEST_CASE("FireParticlesTests.NoTonguesSeenFromAbove")

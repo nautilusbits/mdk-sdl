@@ -616,9 +616,9 @@ namespace Mdk::Game::Kurt
             case State::RunFire:
             {
                 auto count = _frameCount(Current);
-                auto previous = Wrap(ToInt(MathF::Floor(AnimationFrame)), count);
+                auto previous = Wrap(ToInt(MathF::Floor(AnimationFrame * StepRate)), count);
                 AnimationFrame += RunRate() * Ticks * delta;
-                auto current = Wrap(ToInt(MathF::Floor(AnimationFrame)), count);
+                auto current = Wrap(ToInt(MathF::Floor(AnimationFrame * StepRate)), count);
                 Footstep(previous, current);
                 break;
             }
@@ -667,7 +667,8 @@ namespace Mdk::Game::Kurt
             return;
         }
 
-        auto firing = Current == State::RunFire;
+        // A model's runs both start with the left foot.
+        auto firing = Current == State::RunFire && StepRate == 1.f;
         auto left = firing ? FireLeftStep : LeftStep;
         auto right = firing ? FireRightStep : RightStep;
         if (current == left)

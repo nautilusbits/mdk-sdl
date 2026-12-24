@@ -86,6 +86,8 @@ namespace Mdk::Game::Kurt
         float StateTime = 0;
         // Animation position in frames.
         float AnimationFrame = 0;
+        // How much faster than the run's animation its steps sound (a model's, KurtModel::Cadence).
+        float StepRate = 1;
         std::shared_ptr<Game::Kurt::CameraRoll> CameraRoll;
         // Counts the teleports: a frame draws him where he is, not on the way there.
         int Teleports = 0;

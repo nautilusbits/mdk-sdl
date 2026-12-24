@@ -280,6 +280,7 @@ namespace Mdk::Game
             _model = Kurt::KurtModel::Load(renderer, *surfaces, files, level.Number);
             if (_model != nullptr)
             {
+                _kurt->StepRate = Kurt::KurtModel::Cadence;
                 Console::WriteLine("Mods: Kurt replaced");
             }
         }

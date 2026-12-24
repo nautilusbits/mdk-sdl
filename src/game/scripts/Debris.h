@@ -161,8 +161,8 @@ namespace Mdk::Game::Scripts
 
         // The arena's nearest hit along a segment: (arena, from, to).
         std::function<std::optional<RayHit>(const std::string&, Vector3, Vector3)> Ray;
-        // Leaves a smoke puff (see SpawnTrail).
-        std::function<void(const std::string&, Vector3)> Trail;
+        // Leaves a piece's or a spark's smoke puff (see SpawnTrail).
+        std::function<void(const Piece&)> Trail;
         // The fans' push: (arena, point, vertical speed u/s, seconds) → the new speed, or NaN.
         std::function<float(const std::string&, Vector3, float, float)> Updraft;
         // The triangles of an arena's group, or null.

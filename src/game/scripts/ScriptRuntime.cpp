@@ -107,7 +107,10 @@ namespace Mdk::Game::Scripts
         Fans->IsLive = [this](const std::string& arena) { return IsLiveArena(arena); };
         Debris = std::make_shared<Scripts::Debris>(Rng);
         Debris->Ray = [this](const std::string& arena, Vector3 from, Vector3 to) { return RayIn(arena, from, to); };
-        Debris->Trail = [this](const std::string& arena, Vector3 point) { Effects->SpawnTrail(arena, point); };
+        Debris->Trail = [this](const Scripts::Debris::Piece& piece)
+        {
+            Effects->SpawnTrail(piece.Arena, piece.Center, piece.IsSpark() ? Scripts::Effects::Source::Spark : Scripts::Effects::Source::Piece);
+        };
         Debris->Updraft = [this](const std::string& arena, Vector3 point, float vz, float dt) { return Fans->Query(arena, point, vz, Scripts::Fans::MaskEffects, dt); };
         Debris->GroupFacets = [this](const std::string& arena, int number) { return GroupFacets(arena, number); };
         Game::Kurt::Kurt* kurtPtr = kurt.get();

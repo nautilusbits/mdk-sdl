@@ -29,13 +29,13 @@ namespace
     }
 }
 
-TEST_CASE("HitSparksTests.MetalGlowsAndSlimeDoesNot")
+TEST_CASE("HitSparksTests.OnlySlimeLeavesDrops")
 {
     HitSparks sparks;
     CHECK(Lights(sparks, Spark(Metal, 60), 0.f) > 0);
     CHECK(sparks.Drops().empty());
 
-    CHECK(Lights(sparks, Spark(GreenSlime, 60), 1.f) == 0);
+    Lights(sparks, Spark(GreenSlime, 60), 1.f);
     CHECK_FALSE(sparks.Drops().empty());
 }
 
@@ -51,6 +51,19 @@ TEST_CASE("HitSparksTests.ABurstIsShortAndTheEmberDies")
 
     piece.Ticks = 10;
     CHECK(Lights(sparks, piece, 50.f) == 0);
+}
+
+// Plain round drops looked like glass beads: all are streaks, or a mist with lumps.
+TEST_CASE("HitSparksTests.SlimeIsNeverABead")
+{
+    HitSparks sparks;
+    auto still = Spark(GreenSlime, 60);
+    still.Velocity = Vector3::Zero();
+    Lights(sparks, still, 0.f);
+    for (const auto& drop : sparks.Drops())
+    {
+        CHECK((drop.Axis.Length() > drop.Size || drop.Seed != 0.f));
+    }
 }
 
 // The game keeps its pieces and uses them again.

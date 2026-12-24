@@ -16,7 +16,8 @@ namespace Mdk::Game::Objects
     // spark still flies and bounces; it is drawn as an ember, with a burst thrown where it began.
     //   Debris::Piece (spark) ──► new? ──► burst: flash, short sparks ─► Lights()
     //                        └──────────► ember along its way ────────┘
-    //   an alien's slime: drops and a mist, not glowing ──────────────► Drops()
+    //   an alien's slime: long drops (Drops()) with a glowing core (Lights()), a torn mist, and
+    //   the bullet's own few hot sparks. Nothing round: discs looked like glass beads.
     class HitSparks
     {
     public:
@@ -43,28 +44,38 @@ namespace Mdk::Game::Objects
         static Stuff StuffOf(const Piece& piece);
 
     private:
-        static constexpr int Motes = 7;
+        static constexpr int Motes = 5;
+        // A hit throws 16 of the game's sparks. Of a slime one's motes, this many are the bullet's hot sparks.
+        static constexpr int HotMotes = 1;
         // Ticks (30 a second).
         static constexpr float FlashTicks = 3.f;
-        static constexpr float MistTicks = 11.f;
+        static constexpr float MistTicks = 8.f;
         static constexpr float MoteTicksMin = 5.f;
         static constexpr float MoteTicksMax = 13.f;
         static constexpr float EmberTicks = 36.f;
         // Units, and units per tick.
         static constexpr float FlashSize = 0.9f;
-        static constexpr float MistSize = 1.4f;
+        static constexpr float MistSize = 1.3f;
+        // Picks the mist's lumps.
+        static constexpr float Lumps = 97.f;
+        static constexpr float MistCover = 0.12f;
         static constexpr float MoteWidth = 0.09f;
         static constexpr float EmberWidth = 0.13f;
-        static constexpr float DropWidth = 0.6f;
-        static constexpr float SplashWidth = 0.4f;
-        // Slime is brighter than its palette colour: it was lost before the walls.
+        static constexpr float DropWidth = 0.34f;
+        static constexpr float SplashWidth = 0.24f;
+        // Slime is brighter than its palette colour, its core more: it was lost before the walls.
         static constexpr float SlimeShine = 1.7f;
+        static constexpr float CoreShine = 2.6f;
+        static constexpr float CoreWidth = 0.45f;
         static constexpr float MoteSpeedMin = 0.15f;
-        static constexpr float MoteSpeedMax = 0.6f;
+        static constexpr float MoteSpeedMax = 0.75f;
         // The air stops a spark by e in 1 / Drag ticks.
         static constexpr float Drag = 0.12f;
-        // A streak shows the way of this many ticks, and is never shorter than its width.
-        static constexpr float Trail = 1.3f;
+        // A streak shows the way of this many ticks, and is at least so many times as long as wide.
+        static constexpr float Trail = 1.6f;
+        static constexpr float Stretch = 3.5f;
+        // Its blunt bright end gets a short point: this share of its length.
+        static constexpr float Nose = 0.35f;
 
         struct Mote
         {

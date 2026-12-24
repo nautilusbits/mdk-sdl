@@ -68,12 +68,13 @@ namespace Mdk::Game::Scripts
         effect->Life = static_cast<float>(effect->Frames * 4 - 1);
     }
 
-    void Effects::SpawnTrail(const std::string& arena, Vector3 point)
+    void Effects::SpawnTrail(const std::string& arena, Vector3 point, Source source)
     {
         auto effect = Create(arena, TrailTexture, Kind::Trail, point, TrailScale, 1.0f);
         if (effect != nullptr)
         {
             effect->Life = TrailLife;
+            effect->Source = source;
         }
     }
 

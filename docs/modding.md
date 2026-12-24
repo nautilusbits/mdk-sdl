@@ -216,10 +216,10 @@ animations, draws in its place (any level; enhanced look only, lit as objects ar
   `K_SURF`, `K_SURFJ` (snowboard), `K_TAKEOF`, `K_FLOATC` (the level's end).
 - Lying and sliding ones are made on a level floor: the game tilts them to the slope.
 - 24 frames a second in the file: its frame 5 is the sprite's frame 5, whatever speed the game
-  plays it at. Looped ones (`K_RUN`, `K_RUNFIR`, `K_SIDE`, `K_FALL`, `K_SHOT`, `K_IDLE`, `K_SURF`,
+  plays it at. The runs go 1.6 times as fast as the sprite's, whose steps are too long for legs. Looped ones (`K_RUN`, `K_RUNFIR`, `K_SIDE`, `K_FALL`, `K_SHOT`, `K_IDLE`, `K_SURF`,
   `K_FLOATC`...) need one frame more, the first one again.
 - `K_RUN_FAST`, `K_RUNFIR_FAST` (optional): longer steps for turbo, mixed in by speed. A foot on the
-  ground should go back 0.667 units a frame in `K_RUN` and 1.067 in the fast one, or it slides.
+  ground should go back 0.417 units a frame in `K_RUN` and 0.667 in the fast one, or it slides.
 - Bones `TOE-L`, `TOE-R` (optional) keep the feet over slopes; `MUZZLE` (optional) places the gun's
   flash.
 - Linear or stepped keys, no cubic splines; at most 256 animations of 1000 frames.
