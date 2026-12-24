@@ -402,6 +402,16 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.RendererSetsViewsA
     CHECK(SceneView::Unlit == _game.ViewSet);
     CHECK("view unlit" == Run("renderer view"));
 
+    // The lit scene under its edges, not the edges alone.
+    CHECK("view normal wireframe" == Run("renderer view normal|wireframe"));
+    CHECK(Has(_game.ViewSet, SceneView::Normal));
+    CHECK(Has(_game.ViewSet, SceneView::Wireframe));
+    CHECK("view normal wireframe" == Run("view"));
+    Run("renderer view wireframe");
+    CHECK(!Has(_game.ViewSet, SceneView::Normal));
+    CHECK("view wireframe" == Run("view"));
+    Run("renderer view unlit");
+
     CHECK("style ascii green" == Run("renderer ascii green"));
     CHECK(SceneStyle::Ascii == _game.SceneStyleSet);
     CHECK("style ascii\nview unlit" == Run("renderer"));

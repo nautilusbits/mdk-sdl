@@ -19,7 +19,7 @@ namespace Mdk::Game::DevTools
         constexpr std::array<const char*, 2> SwitchNames{"Off", "On"};
 
         constexpr const char* DebugUsage = "debug [0|1|2|3|on|off]";
-        constexpr const char* ViewUsage = "view [normal | flat, wireframe, unlit]";
+        constexpr const char* ViewUsage = "view [normal, flat, wireframe, unlit]";
         constexpr const char* RendererUsage =
             "renderer [normal|ascii|engraving] [source|green|amber] | renderer view [normal|flat|wireframe|unlit]";
         constexpr const char* ViewWord = "view";
@@ -113,7 +113,7 @@ namespace Mdk::Game::DevTools
             return "view" + (shown.empty() ? " normal" : shown);
         }
 
-        auto view = SceneView::Normal;
+        auto view = SceneView{};
         auto words = Str::Split(Str::Join(" ", args), std::string{' ', ViewJoint});
         for (const auto& word : words)
         {

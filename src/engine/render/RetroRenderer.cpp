@@ -70,8 +70,14 @@ namespace Mdk::Engine::Render
 
         Retro::ViewFlags ToEngine(SceneView view)
         {
-            // Not from Normal: the engine takes only Wireframe by itself as lines alone.
+            // Only what's asked for: the engine draws Wireframe by itself as lines alone, and with
+            // Normal as edges over the lit scene.
             auto flags = Retro::ViewFlags{};
+            if (Has(view, SceneView::Normal))
+            {
+                flags = flags | Retro::ViewFlags::Normal;
+            }
+
             if (Has(view, SceneView::Flat))
             {
                 flags = flags | Retro::ViewFlags::Flat;

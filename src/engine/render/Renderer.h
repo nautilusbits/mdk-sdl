@@ -261,13 +261,14 @@ namespace Mdk::Engine::Render
     // What the scene shows, for debugging; combined with |. The canvas stays as drawn.
     enum class SceneView : byte
     {
-        Normal = 0,
+        // As lit; a flag of its own, so that Wireframe can go over it.
+        Normal = 1,
         // Each object in a plain colour of its own.
-        Flat = 1,
+        Flat = 2,
         // Triangle edges: alone, or over the others' scene.
-        Wireframe = 2,
+        Wireframe = 4,
         // Textures only: no light, shadows or haze.
-        Unlit = 4,
+        Unlit = 8,
     };
 
     constexpr SceneView operator|(SceneView a, SceneView b) { return static_cast<SceneView>(static_cast<int>(a) | static_cast<int>(b)); }
