@@ -34,7 +34,7 @@ namespace Mdk
         void Copy(const std::string& from, const std::string& to, bool overwrite = false);
         void Move(const std::string& from, const std::string& to, bool overwrite = false);
         long long Length(const std::string& path);
-        // Last write time, seconds since an arbitrary epoch (comparisons only).
+        // Last write time in the file system's ticks since an arbitrary epoch (comparisons only).
         long long LastWriteTime(const std::string& path);
     }
 

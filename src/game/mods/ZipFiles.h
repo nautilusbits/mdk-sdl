@@ -5,6 +5,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/mods/ModCatalog.h"
@@ -88,8 +89,18 @@ namespace Mdk::Game::Mods
         // Why an entry is refused (too large, a bomb), or null.
         static std::optional<std::string> Refusal(const ZipEntry& entry);
 
+        // The file was replaced since it was opened (a mod updated while the game runs): the
+        // directory read then no longer fits it.
+        bool Changed() const;
+
+        // The replaced file's directory; while the file is only half copied, the old one stays.
+        void Refresh();
+
         // The zip again (after Close); no access is an IOException, as a folder's.
         std::unique_ptr<Archive> Reopen();
+
+        // The file's size and time of the last write.
+        static std::pair<long long, long long> Stamp(const std::string& path);
 
         // Open for reading; the user may still delete or replace the file.
         static std::unique_ptr<Archive> OpenRead(const std::string& path);

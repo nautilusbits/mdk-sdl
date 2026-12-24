@@ -19,6 +19,7 @@ namespace Mdk::Game::Mods
     {
         mz_zip_archive Zip{};
         std::ifstream Stream;
+        std::pair<long long, long long> Stamp;
 
         ~Archive() { mz_zip_end(&Zip); }
 
@@ -290,6 +291,10 @@ namespace Mdk::Game::Mods
         {
             _archive = Reopen();
         }
+        else if (Changed())
+        {
+            Refresh();
+        }
 
         const auto index = mz_zip_reader_locate_file(&_archive->Zip, name.c_str(), nullptr, MZ_ZIP_FLAG_CASE_SENSITIVE);
         const auto entry = index >= 0 ? _archive->EntryAt(static_cast<mz_uint>(index)) : std::nullopt;
@@ -313,6 +318,44 @@ namespace Mdk::Game::Mods
         return bytes;
     }
 
+    bool ZipFiles::Changed() const
+    {
+        try
+        {
+            return Stamp(_path) != _archive->Stamp;
+        }
+        catch (const std::exception& e)
+        {
+            // Just being replaced: gone for a moment.
+            if (!IsIOException(e))
+            {
+                throw;
+            }
+
+            return false;
+        }
+    }
+
+    void ZipFiles::Refresh()
+    {
+        try
+        {
+            _archive = Reopen();
+        }
+        catch (const std::exception& e)
+        {
+            if (!IsReadError(e))
+            {
+                throw;
+            }
+        }
+    }
+
+    std::pair<long long, long long> ZipFiles::Stamp(const std::string& path)
+    {
+        return {File::Length(path), File::LastWriteTime(path)};
+    }
+
     std::unique_ptr<ZipFiles::Archive> ZipFiles::Reopen()
     {
         return OpenRead(_path);
@@ -321,6 +364,7 @@ namespace Mdk::Game::Mods
     std::unique_ptr<ZipFiles::Archive> ZipFiles::OpenRead(const std::string& path)
     {
         auto archive = std::make_unique<Archive>();
+        archive->Stamp = Stamp(path);
         archive->Stream = FileStream::OpenRead(path);
         if (!archive->Stream)
         {

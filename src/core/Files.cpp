@@ -210,7 +210,7 @@ namespace Mdk
             return 0;
         }
 
-        return std::chrono::duration_cast<std::chrono::seconds>(t.time_since_epoch()).count();
+        return static_cast<long long>(t.time_since_epoch().count());
     }
 
     // ---- Directory ----

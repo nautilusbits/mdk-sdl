@@ -355,6 +355,20 @@ TEST_CASE("ZipModsTests.RefusesEntriesLargerThanDeclared")
     CHECK_FALSE(ModImages::Open({files}, 3)->Texture("WALL", TextureOf("WALL"), Palette()).has_value());
 }
 
+// A zip replaced while the game runs (a mod's update) is read anew, not by its old directory.
+TEST_CASE("ZipModsTests.ReadsAReplacedZip")
+{
+    Fixture fixture;
+    const Bytes before(10, 1);
+    const Bytes after(5000, 2);
+    auto files = fixture.Open(fixture.Zip("mod.zip", {{"images/A.png", before}}));
+    REQUIRE(files->Read("images/A.png") == before);
+
+    fixture.Zip("mod.zip", {{"images/B.png", after}, {"images/A.png", after}});
+
+    CHECK(files->Read("images/A.png") == after);
+}
+
 // A broken zip is no mod (and no crash).
 TEST_CASE("ZipModsTests.SkipsABrokenZip")
 {
