@@ -133,6 +133,13 @@ namespace Mdk::Game
         // Seconds before the held keys start (like the Godot port's --delay).
         float Delay = 0;
         bool Jump = false;
+        // Lets "jump" go after this many seconds; 0: never.
+        float JumpTime = 0;
+        // Seconds "jump" starts after the other held keys (a jump on the run).
+        float JumpDelay = 0;
+        // Walk to the right instead of forward; hold "turbo".
+        bool Strafe = false;
+        bool Turbo = false;
         // Hold "fire".
         bool Fire = false;
         // Pickups Kurt starts with (SW_HBOMB...), and press "use" once he has landed.

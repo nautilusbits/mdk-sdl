@@ -853,8 +853,12 @@ namespace Mdk::Game
     {
         const auto& options = _options;
         auto started = _time >= options.Delay;
-        input.Hold(Key::Forward, started && _time <= options.Delay + options.Walk ? Input::State::Down : Input::State::Up);
-        input.Hold(Key::Jump, started && options.Jump ? Input::State::Down : Input::State::Up);
+        input.Hold(options.Strafe ? Key::StrafeRight : Key::Forward,
+            started && _time <= options.Delay + options.Walk ? Input::State::Down : Input::State::Up);
+        input.Hold(Key::Turbo, started && options.Turbo ? Input::State::Down : Input::State::Up);
+        const auto jumping = _time - options.Delay - options.JumpDelay;
+        const auto jumps = options.Jump && jumping >= 0.f && (options.JumpTime <= 0.f || jumping <= options.JumpTime);
+        input.Hold(Key::Jump, jumps ? Input::State::Down : Input::State::Up);
         input.Hold(Key::Fire, started && options.Fire ? Input::State::Down : Input::State::Up);
         input.Hold(Key::UseItem, options.Use && _time >= UseStart && _time <= UseStart + UseTime ? Input::State::Down : Input::State::Up);
         if (options.Roll.has_value())

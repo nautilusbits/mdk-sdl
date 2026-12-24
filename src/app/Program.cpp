@@ -36,7 +36,10 @@
 //   --wait=seconds          game time before the screenshot
 //   --walk=seconds          hold "forward" for this long (tests)
 //   --delay=seconds         start the held keys this late (tests; as the Godot port's --delay)
-//   --jump                  hold "jump" (tests)
+//   --strafe                --walk to the right instead of forward (tests)
+//   --turbo                 hold "turbo" (tests)
+//   --jump[=seconds]        hold "jump", this long (tests)
+//   --jump-delay=seconds    "jump" this much later than the other held keys (tests)
 //   --fire                  hold "fire" (tests)
 //   --give=SW_HBOMB,...     pickups Kurt starts with (tests)
 //   --use                   press "use" after 1 second (tests)

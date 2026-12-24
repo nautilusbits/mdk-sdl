@@ -213,7 +213,7 @@ mdk-sdl.exe
   `-bloodyes`, `-nobloodno`).
 - `--gpu=d3d12|vulkan|metal|auto`: the GPU backend instead of the settings' (not saved).
 - Tests: `--screenshot=file.bmp` (after `--wait=seconds` of game time, then quit),
-  `--walk=seconds`, `--delay=seconds` (held keys start later), `--jump`, `--fire`, `--give=SW_HBOMB,...` (pickups to start with), `--use`
+  `--walk=seconds`, `--delay=seconds` (held keys start later), `--jump[=seconds]`, `--jump-delay=seconds`, `--strafe` (walk to the right), `--turbo`, `--fire`, `--give=SW_HBOMB,...` (pickups to start with), `--use`
   (uses the item after 1 second), `--profile` (prints the objects of Kurt's arena every second),
   `--trace` (prints Kurt, the camera and what carries him every frame),
   `--sniper[=zoom[,pitch]]` (sniper mode once Kurt stands), `--zoom=seconds` (zooms in),

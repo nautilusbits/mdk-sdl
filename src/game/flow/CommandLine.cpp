@@ -137,6 +137,10 @@ namespace Mdk::Game::Flow
         viewer.Look = Seconds("look");
         viewer.Delay = Seconds("delay");
         viewer.Jump = has("jump");
+        viewer.JumpTime = get("jump").value_or("").empty() ? 0.f : Seconds("jump");
+        viewer.JumpDelay = Seconds("jump-delay");
+        viewer.Strafe = has("strafe");
+        viewer.Turbo = has("turbo");
         viewer.Fire = has("fire");
         if (auto give = get("give"))
         {
