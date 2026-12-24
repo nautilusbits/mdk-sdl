@@ -5,6 +5,7 @@
 #include "game/audio/SoundMixer.h"
 #include "game/collision/ArenaSpace.h"
 #include "game/kurt/Kurt.h"
+#include "game/kurt/KurtModel.h"
 #include "game/kurt/KurtSprite.h"
 
 #include <optional>
@@ -16,6 +17,7 @@ using namespace Mdk::Engine::Audio;
 using namespace Mdk::Game;
 using namespace Mdk::Game::Audio;
 using namespace Mdk::Game::Collision;
+using Mdk::Game::Kurt::KurtModel;
 using Mdk::Game::Kurt::KurtSprite;
 using KurtState = Mdk::Game::Kurt::Kurt::State;
 
@@ -126,6 +128,14 @@ TEST_CASE("KurtSpriteTests.MirrorsOnlyTheLeftRoll")
 
         CHECK(KurtSprite::Mirror(*kurt) == mirror);
     }
+}
+
+// The 3D Kurt's foot sank into a slope he ran up: it lifts him; a foot in the air doesn't pull him down.
+TEST_CASE("KurtSpriteTests.AFootUnderTheFloorLiftsTheModel")
+{
+    CHECK(KurtModel::Lift(10.f, 10.42f) == doctest::Approx(0.5f));
+    CHECK(KurtModel::Lift(10.f, 9.5f) == 0.f);
+    CHECK(KurtModel::Lift(10.f, 14.f) == 1.f);
 }
 
 // Issue #20: braking, Kurt flickered. damp_animate (0x4646a4, state 0x32a) plays K_BSLIDE's 3

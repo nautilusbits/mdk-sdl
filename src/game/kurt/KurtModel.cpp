@@ -36,7 +36,8 @@ namespace Mdk::Game::Kurt
         _mesh = _renderer.CreateDynamicMesh(static_cast<int>(_vertices.size()));
     }
 
-    bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw)
+    bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw,
+        Collision::ArenaSpace& space)
     {
         const std::string clip = animation == Turning && !_skin->Has(Turning) ? Standing : animation;
         if (!_skin->Has(clip))
@@ -57,6 +58,11 @@ namespace Mdk::Game::Kurt
         }
 
         _world = Matrix4x4::CreateRotationZ(DegreesToRadians(yaw)) * Matrix4x4::CreateTranslation(feet);
+        if (kurt.OnFloor)
+        {
+            _world = _world * Matrix4x4::CreateTranslation(0.f, 0.f, LiftOf(space));
+        }
+
         _renderer.UpdateMesh(_mesh, _vertices);
         for (const auto& b : _batches)
         {
@@ -64,6 +70,29 @@ namespace Mdk::Game::Kurt
         }
 
         return true;
+    }
+
+    float KurtModel::LiftOf(Collision::ArenaSpace& space) const
+    {
+        auto lift = 0.f;
+        for (const auto* joint : Balls)
+        {
+            const auto local = _skin->At(joint);
+            if (!local)
+            {
+                continue;
+            }
+
+            const auto ball = Vector3::Transform(*local, _world);
+            const auto reach = Vector3::UnitZ() * MaxLift;
+            Vector3 floor;
+            if (space.Floor(ball + reach, ball - reach, floor))
+            {
+                lift = MathF::Max(lift, Lift(ball.Z, floor.Z));
+            }
+        }
+
+        return lift;
     }
 
     std::optional<KurtModel::Flash> KurtModel::FlashOf(const Kurt& kurt, int frame) const

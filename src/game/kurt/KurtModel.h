@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -7,6 +8,7 @@
 
 #include "core/Numerics.h"
 #include "engine/render/Renderer.h"
+#include "game/collision/ArenaSpace.h"
 #include "game/kurt/Kurt.h"
 
 namespace Mdk::Game::Level
@@ -36,8 +38,13 @@ namespace Mdk::Game::Kurt
         static std::shared_ptr<KurtModel> Load(Engine::Render::Renderer& renderer, Level::MaterialResolver& resolver,
             const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level);
 
-        // Queues Kurt in a frame of the sprite's animation; false: the file hasn't it.
-        bool Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw);
+        // Queues Kurt in a frame of the sprite's animation, on the space's floor; false: the file hasn't it.
+        bool Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw, Collision::ArenaSpace& space);
+
+        // How far a foot under the floor lifts Kurt (a step up a slope, off his middle); one above it, none.
+        //        ／ floor
+        //   ──●／   the ball under it ─► up, at most MaxLift
+        static float Lift(float ball, float floor) { return Math::Clamp(floor + SoleBelow - ball, 0.f, MaxLift); }
 
         // A muzzle flash: K_MUZZF's frame, and where.
         struct Flash
@@ -52,6 +59,10 @@ namespace Mdk::Game::Kurt
     private:
         // The joint at the gun's end.
         static constexpr const char* Muzzle = "MUZZLE";
+        // The feet's joints: their balls, this high over the soles.
+        static constexpr std::array<const char*, 2> Balls{"TOE-L", "TOE-R"};
+        static constexpr float SoleBelow = 0.08f;
+        static constexpr float MaxLift = 1.f;
         // Turning on the spot: the sprite steps round with the yaw, the model stands and turns.
         static constexpr const char* Turning = "K_TRN45";
         static constexpr const char* Standing = "K_STILL";
@@ -70,6 +81,9 @@ namespace Mdk::Game::Kurt
         int _mesh = 0;
         std::vector<Batch> _batches;
         std::vector<Engine::Render::Vertex> _vertices;
+        // The most a foot needs, the model posed and placed; 0 without the feet's joints.
+        float LiftOf(Collision::ArenaSpace& space) const;
+
         // The last frame's place in the world.
         Matrix4x4 _world;
     };
