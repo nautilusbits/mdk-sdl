@@ -1,6 +1,8 @@
 #include "game/mods/AssetExport.h"
 
+#include <algorithm>
 #include <format>
+#include <limits>
 #include <unordered_set>
 #include <vector>
 
@@ -88,6 +90,16 @@ namespace Mdk::Game::Mods
                 images++;
             }
 
+            // The panoramas behind the level and in its mirrors (Viewer's CreatePanorama).
+            const auto& dti = *level.Dti;
+            WriteTexture(imageFolder, "SKY", *dti.Sky, *dti.Palette, Zero::Colour);
+            images++;
+            if (dti.MirrorSky != dti.Sky)
+            {
+                WriteTexture(imageFolder, "MIRRORSKY", *dti.MirrorSky, *dti.Palette, Zero::Colour);
+                images++;
+            }
+
             const auto modelFolder = Path::Combine(folder, ModModels::FolderName, levelFolder);
             models += WriteModels(modelFolder, level, *cmi);
             Console::WriteLine(std::format("LEVEL{}: {} textures, {} images, {} models so far", number, textures, images, models));
@@ -105,13 +117,21 @@ namespace Mdk::Game::Mods
     }
 
     void AssetExport::WriteTexture(const std::string& folder, const std::string& name, const Formats::Texture& texture,
-        const Formats::Palette& palette)
+        const Formats::Palette& palette, Zero zero)
     {
+        constexpr size_t PixelBytes = 4;
         Directory::CreateDirectory(folder);
         for (int f = 0; f < texture.FrameCount; f++)
         {
             const auto file = texture.FrameCount == 1 ? std::format("{}.png", name) : std::format("{}_{}.png", name, f);
-            const auto rgba = HdTextures::TextureExport::Frame(texture, palette, f);
+            auto rgba = HdTextures::TextureExport::Frame(texture, palette, f);
+            for (size_t i = 0; zero == Zero::Colour && i < rgba.size(); i += PixelBytes)
+            {
+                const auto index = static_cast<size_t>(texture.Indices[i / PixelBytes]);
+                std::copy_n(palette.Rgba.begin() + index * PixelBytes, PixelBytes - 1, rgba.begin() + i);
+                rgba[i + PixelBytes - 1] = std::numeric_limits<byte>::max();
+            }
+
             File::WriteAllBytes(Path::Combine(folder, file), Formats::Png::Encode(texture.Width, texture.Height, rgba, Formats::Png::Channels::Rgba));
         }
     }

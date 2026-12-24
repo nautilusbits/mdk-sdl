@@ -18,7 +18,12 @@
 #define SAMPLING int(material_parameters.w)
 #define SAMPLING_LINEAR 1
 
-COMBINED_SAMPLER(0) Texture2D<float> panorama_texture : register(t0, space2);
+// Palette indices, or a mod's image.
+#ifndef PANORAMA_TEXEL
+#define PANORAMA_TEXEL float
+#endif
+
+COMBINED_SAMPLER(0) Texture2D<PANORAMA_TEXEL> panorama_texture : register(t0, space2);
 COMBINED_SAMPLER(0) SamplerState panorama_sampler : register(s0, space2);
 COMBINED_SAMPLER(1) Texture2D<float4> palette_texture : register(t1, space2);
 COMBINED_SAMPLER(1) SamplerState palette_sampler : register(s1, space2);
@@ -55,8 +60,24 @@ float2 panorama_position(float3 direction)
     return float2(column, HORIZON_ROW - elevation * pixels_per_radian);
 }
 
+// The columns past the wrap width, the first ones again (Dti's SkyWrapExtra).
+#define WRAP_EXTRA 4
+
+// A mod's image at a position; `smooth_position` changes evenly between pixels but for the seam,
+// whose jump would take the smallest mip.
+float3 panorama_texel(float2 position, float2 smooth_position)
+{
+    float2 size = float2(WRAP_WIDTH + WRAP_EXTRA, PANORAMA_HEIGHT);
+    float2 across = ddx(smooth_position);
+    float2 down = ddy(smooth_position);
+    across.x -= WRAP_WIDTH * round(across.x / WRAP_WIDTH);
+    down.x -= WRAP_WIDTH * round(down.x / WRAP_WIDTH);
+    float4 texel = panorama_texture.SampleGrad(panorama_sampler, position / size, across / size, down / size);
+    return texel.rgb;
+}
+
 int panorama_index(int column, int row)
 {
     int wrapped = (column % int(WRAP_WIDTH) + int(WRAP_WIDTH)) % int(WRAP_WIDTH);
-    return int(round(panorama_texture.Load(int3(wrapped, row, 0)) * 255.0));
+    return int(round(panorama_texture.Load(int3(wrapped, row, 0)).x * 255.0));
 }

@@ -58,6 +58,8 @@ expect "summary" "^Exported to .*: [0-9]* textures, [0-9]* images, [0-9]* models
 [ -s "$EXPORT/textures/LEVEL3/K_RUN_0.png" ]; check "Kurt's frame" $?
 [ -s "$EXPORT/images/LEVEL3/SC_STAT.png" ]; check "the HUD's panel" $?
 [ -s "$EXPORT/images/FONTBIG.png" ]; check "a font" $?
+[ -s "$EXPORT/images/LEVEL3/SKY.png" ]; check "a sky" $?
+[ -s "$EXPORT/images/LEVEL6/MIRRORSKY.png" ]; check "a mirrors' sky" $?
 [ -s "$EXPORT/models/LEVEL3/XG.glb" ]; check "the grunt's model" $?
 [ -s "$EXPORT/models/KURT.glb" ]; check "the fall's Kurt" $?
 
@@ -125,6 +127,28 @@ open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + ch
 EOF
 check "a huge PNG" $?
 shot "$HUGE" "$OUT_DIR/huge.bmp" --enhanced; check "screenshot" $?
+
+echo "sky"
+# LEVEL6 with its two skies swapped: other above, other in the mirrors; the original look keeps them.
+SKY=$OUT_DIR/sky/mods/sky/images/LEVEL6
+mkdir -p "$SKY"
+printf 'name=Sky\n' > "$OUT_DIR/sky/mods/sky/mod.txt"
+mirrors() {
+	rm -f "$2"
+	MDK_USER_DIR=$1 timeout 60 "$MDK" --mute --level=6 --delay=0.3 --teleport=OLYM_7,-2190.3,2867,-2857 --wait=0.5 --screenshot="$2" $3 > /dev/null 2>&1
+	[ -s "$2" ]
+}
+cp "$EXPORT/images/LEVEL6/MIRRORSKY.png" "$SKY/SKY.png"
+mirrors "$PLAIN" "$OUT_DIR/sky_plain.bmp" --enhanced; check "screenshot" $?
+mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_modded.bmp" --enhanced; check "modded" $?
+! cmp -s "$OUT_DIR/sky_plain.bmp" "$OUT_DIR/sky_modded.bmp"; check "the sky changes" $?
+rm "$SKY/SKY.png"
+cp "$EXPORT/images/LEVEL6/SKY.png" "$SKY/MIRRORSKY.png"
+mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_mirrors.bmp" --enhanced; check "modded mirrors" $?
+! cmp -s "$OUT_DIR/sky_plain.bmp" "$OUT_DIR/sky_mirrors.bmp"; check "the mirrors change" $?
+mirrors "$PLAIN" "$OUT_DIR/sky_plain.bmp"; check "original" $?
+mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_modded.bmp"; check "original, modded" $?
+cmp -s "$OUT_DIR/sky_plain.bmp" "$OUT_DIR/sky_modded.bmp"; check "original: kept" $?
 
 echo "fall's Kurt"
 # One mesh on bones named as parts (KURT.glb) replaces him in the enhanced look only; one whose

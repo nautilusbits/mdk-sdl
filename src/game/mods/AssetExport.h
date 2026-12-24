@@ -29,9 +29,12 @@ namespace Mdk::Game::Mods
     {
         static std::string Run(const std::shared_ptr<Formats::MdkData>& data, const std::string& folder);
 
-        // A texture through a palette as PNG: one file, or one per frame (index 0 clear).
+        // Whether colour 0 is a hole (sprites, surfaces) or a colour (the sky).
+        enum class Zero { Clear, Colour };
+
+        // A texture through a palette as PNG: one file, or one per frame.
         static void WriteTexture(const std::string& folder, const std::string& name, const Formats::Texture& texture,
-            const Formats::Palette& palette);
+            const Formats::Palette& palette, Zero zero = Zero::Clear);
 
     private:
         // The fall's Kurt: the parts a mod's skin follows (ModSkin).

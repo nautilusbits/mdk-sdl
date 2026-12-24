@@ -191,6 +191,9 @@ namespace Mdk::Engine::Render
         int TopColour = 0;
         int BottomColour = 0;
         Render::Sampling Sampling = Render::Sampling::Nearest;
+        // Mods' images of them (CreateImage), drawn instead.
+        std::optional<int> SkyImage = std::nullopt;
+        std::optional<int> MirrorImage = std::nullopt;
 
         bool operator==(const Panorama&) const = default;
     };
@@ -603,6 +606,8 @@ namespace Mdk::Engine::Render
         // The game's shaders (shaders/retroeng) and the sky's box around the eye.
         int _skyShader = 0;
         int _mirrorShader = 0;
+        int _skyImageShader = 0;
+        int _mirrorImageShader = 0;
         int _farShader = 0;
         int _imageShader = 0;
         retroeng::render::MeshHandle _skyBox;

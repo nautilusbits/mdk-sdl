@@ -107,9 +107,15 @@ as-is: see the legal note.
   palette (`<key>`: a hash of the texture's size, indices and the colours it uses). The HD
   textures use this; hand-made mods rarely need it.
 
-Not replaceable: the sky, effects' sprites (explosions, sparks), the fall's and the stream's 3D
-views (but Kurt in the fall: "One mesh over many parts"), videos, the statistics pages
-are by name only (not exported).
+- Fonts and all other PNGs: at most 8192 a side.
+- The sky: `images/LEVEL3/SKY.png`, a 360-degree panorama; levels 5 and 6 have another for their
+  mirrors, `MIRRORSKY.png`. Its last 4 columns (of the export's 1804 or 904) repeat the first ones:
+  keep them, scaled, and the ends meet.
+- The briefings' pictures, by name only (not exported): `images/L1_INTRM.png`, `L1_MAP.png` ...
+  `L5_MAP.png`, 600 x 360.
+
+Not replaceable: effects' sprites (explosions, sparks), the fall's and the stream's 3D views (but
+Kurt in the fall: "One mesh over many parts"), videos.
 
 ### Example: replace a floor texture (LEVEL3's start)
 

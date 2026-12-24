@@ -526,7 +526,8 @@ namespace Mdk::Game
         float ArenaPitch(const std::string& name);
 
         // The level's sky and the panorama its mirrors show, through the level's palette.
-        static Engine::Render::Panorama CreatePanorama(Engine::Render::Renderer& renderer, const Formats::Dti& dti);
+        // The level's sky and mirrors, a mod's images of them (SKY, MIRRORSKY) if any.
+        static Engine::Render::Panorama CreatePanorama(Engine::Render::Renderer& renderer, const Formats::Dti& dti, Mods::ModImages* mods);
 
         // The background the scripts want (sky, black or the last frame) and its clear colour.
         Vector4 Background();

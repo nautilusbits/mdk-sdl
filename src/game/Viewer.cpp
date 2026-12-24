@@ -176,7 +176,7 @@ namespace Mdk::Game
             : Formats::Cmi::Load(data.PathOf(std::format("TRAVERSE/LEVEL{}/LEVEL{}.CMI", level.Number, level.Number)));
         _music = std::make_shared<Audio::LevelMusic>(*_mixer, cmi->ArenaMusic);
         _music->Ambience = cmi->ArenaAmbience;
-        auto panorama = CreatePanorama(renderer, *level.Dti);
+        auto panorama = CreatePanorama(renderer, *level.Dti, mods.get());
         panorama.Sampling = EnhancedLook::Sky(graphics);
         renderer.Panorama = panorama;
         renderer.Lighting = std::nullopt;
@@ -1508,14 +1508,23 @@ namespace Mdk::Game
         return _pitches[name] = entry != nullptr ? entry->Pitch : DefaultPitch;
     }
 
-    Engine::Render::Panorama Viewer::CreatePanorama(Renderer& renderer, const Formats::Dti& dti)
+    Engine::Render::Panorama Viewer::CreatePanorama(Renderer& renderer, const Formats::Dti& dti, Mods::ModImages* mods)
     {
+        auto imageOf = [&](const char* name, const Formats::Texture& texture) -> std::optional<int>
+        {
+            const auto image = mods != nullptr ? mods->Image(name, texture, *dti.Palette) : std::nullopt;
+            return image ? renderer.CreateImage(image->Width, image->Height, image->Rgba) : std::nullopt;
+        };
+
         auto sky = renderer.CreateIndexTexture(dti.Sky->Width, dti.Sky->Height, dti.Sky->Indices);
         auto mirrorSky = dti.MirrorSky == dti.Sky ? sky : renderer.CreateIndexTexture(dti.MirrorSky->Width, dti.MirrorSky->Height, dti.MirrorSky->Indices);
         auto palette = renderer.CreatePalette(dti.Palette->Rgba);
-        return Engine::Render::Panorama{ sky, mirrorSky, palette, static_cast<float>(dti.SkyWrapWidth), static_cast<float>(dti.SkyHorizonRow), static_cast<float>(dti.SkyOffset),
+        auto panorama = Engine::Render::Panorama{ sky, mirrorSky, palette, static_cast<float>(dti.SkyWrapWidth), static_cast<float>(dti.SkyHorizonRow), static_cast<float>(dti.SkyOffset),
             static_cast<float>(dti.Sky->Height),
             dti.SkyTopColor, dti.SkyBottomColor };
+        panorama.SkyImage = imageOf("SKY", *dti.Sky);
+        panorama.MirrorImage = dti.MirrorSky == dti.Sky ? panorama.SkyImage : imageOf("MIRRORSKY", *dti.MirrorSky);
+        return panorama;
     }
 
     Vector4 Viewer::Background()

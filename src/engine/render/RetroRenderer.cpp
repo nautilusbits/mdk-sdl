@@ -466,6 +466,8 @@ namespace Mdk::Engine::Render
         auto& shaders = _engine->shaders();
         _skyShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_sky", PanoramaTextures, false), &Shaders);
         _mirrorShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_mirror", PanoramaTextures, false), &Shaders);
+        _skyImageShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_sky_image", PanoramaTextures, false), &Shaders);
+        _mirrorImageShader = shaders.register_shader(Retro::ShaderDesc::standard("mdk_mirror_image", PanoramaTextures, false), &Shaders);
 
         // Texture 0, what an id never set names: one empty pixel.
         CreateRgbaTexture(1, 1, std::array<byte, sizeof(uint)>{});
@@ -576,7 +578,9 @@ namespace Mdk::Engine::Render
     {
         if (material.Pass == Pass::Mirror)
         {
-            auto mirror = PanoramaMaterial(*Panorama, Panorama->MirrorSky, _mirrorShader, material.RowShift);
+            const auto image = Panorama->MirrorImage;
+            auto mirror = PanoramaMaterial(*Panorama, image.value_or(Panorama->MirrorSky), image ? _mirrorImageShader : _mirrorShader, material.RowShift);
+            mirror.sampling = image ? Retro::Sampling::Linear : Retro::Sampling::Nearest;
             mirror.depth_layer = material.DepthLayer;
             return mirror;
         }
@@ -731,7 +735,9 @@ namespace Mdk::Engine::Render
 
     void Renderer::DrawSky()
     {
-        auto material = PanoramaMaterial(*Panorama, Panorama->Sky, _skyShader, 0.0f);
+        const auto image = Panorama->SkyImage;
+        auto material = PanoramaMaterial(*Panorama, image.value_or(Panorama->Sky), image ? _skyImageShader : _skyShader, 0.0f);
+        material.sampling = image ? Retro::Sampling::Linear : Retro::Sampling::Nearest;
         material.state = Retro::RenderState::sky();
         _engine->draw(_skyBox, 0, SkyBoxVertices, material);
     }
