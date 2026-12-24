@@ -6,15 +6,26 @@ namespace Mdk::Formats
 {
     std::vector<byte> Fall3d::Haze(const Bni& bni, const std::string& name)
     {
+        constexpr uint RowGroups = HazeWidth / HazeGroup;
+        const auto groups = [](uint count, uint room)
+        {
+            if (count > room)
+            {
+                throw InvalidDataException("haze record longer than its row");
+            }
+
+            return static_cast<int>(count) * HazeGroup;
+        };
+
         std::vector<byte> pixels(HazeWidth * HazeRows);
         BinReader r(*bni.Bytes(), bni.Entries().At(name).Offset + static_cast<int>(sizeof(uint)));
         for (auto row = 0; row < HazeRows; row++)
         {
-            auto left = static_cast<int>(r.U32()) * HazeGroup;
+            auto left = groups(r.U32(), RowGroups);
             auto leftBytes = r.Buffer(left);
             std::copy(leftBytes.begin(), leftBytes.end(), pixels.begin() + row * HazeWidth);
-            auto middle = static_cast<int>(r.U32()) * HazeGroup;
-            auto right = static_cast<int>(r.U32()) * HazeGroup;
+            auto middle = groups(r.U32(), RowGroups - left / HazeGroup);
+            auto right = groups(r.U32(), RowGroups - (left + middle) / HazeGroup);
             auto rightBytes = r.Buffer(right);
             std::copy(rightBytes.begin(), rightBytes.end(), pixels.begin() + row * HazeWidth + left + middle);
         }

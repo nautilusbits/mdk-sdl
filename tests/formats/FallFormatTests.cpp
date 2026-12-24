@@ -51,6 +51,27 @@ DATA_TEST_CASE("FallFormatTests.HazeFrames600By180")
     }
 }
 
+// A record longer than its row (a broken or crafted file) is refused, not written past the frame.
+DATA_TEST_CASE("FallFormatTests.HazeRefusesLongRows")
+{
+    constexpr uint RowGroups = 150;
+    constexpr uint TooLong = RowGroups + 1;
+    std::vector<uint> words{0};
+    for (auto row = 1; row < Fall3d::HazeRows; row++)
+    {
+        words.insert(words.end(), {0, RowGroups, 0});
+    }
+
+    words.push_back(TooLong);
+    words.resize(words.size() + TooLong + 2);
+
+    auto bni = FallBni();
+    auto* data = reinterpret_cast<const byte*>(words.data());
+    bni->Add("ZOOM_LONG", std::span(data, words.size() * sizeof(uint)));
+
+    CHECK_THROWS_AS(Fall3d::Haze(*bni, "ZOOM_LONG"), InvalidDataException);
+}
+
 // Every model's textures and colours are in each fall's MTI (or PEN_n colours).
 DATA_TEST_CASE("FallFormatTests.ModelMaterialsResolve")
 {
