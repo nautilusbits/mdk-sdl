@@ -46,6 +46,13 @@ namespace Mdk::Game::Kurt
         //   ──●／   the ball under it ─► up, at most MaxLift
         static float Lift(float ball, float floor) { return Math::Clamp(floor + SoleBelow - ball, 0.f, MaxLift); }
 
+        // How much of a run's fast steps (K_RUN_FAST) a speed takes: the file's run fits RunPace, the
+        // fast one FastPace, so the feet don't slide.
+        static float FastShare(float speed) { return Math::Clamp((MathF::Abs(speed) - RunPace) / (FastPace - RunPace), 0.f, 1.f); }
+
+        // The old animation's share this long (seconds) after a new one began.
+        static float FadeShare(float time) { return Math::Clamp(1.f - time / FadeTime, 0.f, 1.f); }
+
         // A muzzle flash: K_MUZZF's frame, and where.
         struct Flash
         {
@@ -63,6 +70,11 @@ namespace Mdk::Game::Kurt
         static constexpr std::array<const char*, 2> Balls{"TOE-L", "TOE-R"};
         static constexpr float SoleBelow = 0.08f;
         static constexpr float MaxLift = 1.f;
+        // Kurt's running and turbo speeds (units/s).
+        static constexpr float RunPace = 20.f;
+        static constexpr float FastPace = 40.f;
+        static constexpr const char* FastSuffix = "_FAST";
+        static constexpr float FadeTime = 0.12f;
         // Turning on the spot: the sprite steps round with the yaw, the model stands and turns.
         static constexpr const char* Turning = "K_TRN45";
         static constexpr const char* Standing = "K_STILL";
@@ -84,6 +96,9 @@ namespace Mdk::Game::Kurt
         // The most a foot needs, the model posed and placed; 0 without the feet's joints.
         float LiftOf(Collision::ArenaSpace& space) const;
 
+        // The last frame's animation (empty: the sprite's), and whether the one before still fades.
+        std::string _clip;
+        bool _fading = false;
         // The last frame's place in the world.
         Matrix4x4 _world;
     };

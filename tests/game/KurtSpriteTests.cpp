@@ -138,6 +138,16 @@ TEST_CASE("KurtSpriteTests.AFootUnderTheFloorLiftsTheModel")
     CHECK(KurtModel::Lift(10.f, 14.f) == 1.f);
 }
 
+// Turbo doubles the speed but not the animation's: longer steps come with it.
+TEST_CASE("KurtSpriteTests.TurboTakesTheModelsFastSteps")
+{
+    CHECK(KurtModel::FastShare(20.f) == 0.f);
+    CHECK(KurtModel::FastShare(-30.f) == doctest::Approx(0.5f));
+    CHECK(KurtModel::FastShare(60.f) == 1.f);
+    CHECK(KurtModel::FadeShare(0.f) == 1.f);
+    CHECK(KurtModel::FadeShare(1.f) == 0.f);
+}
+
 // Issue #20: braking, Kurt flickered. damp_animate (0x4646a4, state 0x32a) plays K_BSLIDE's 3
 // frames once and holds the last; the port looped them 10 times a second.
 TEST_CASE("KurtSpriteTests.TheBrakeHoldsItsLastFrame")

@@ -51,6 +51,22 @@ namespace Mdk::Game::Mods
         // The vertices in an animation's frame, between two for a fraction; past the last, the last.
         const std::vector<Vector3>& Pose(const std::string& clip, float frame);
 
+        // An animation's frame with a share of another's same frame, and of the pose kept by Keep.
+        //   Clip ─(OtherShare)─ Other ─(KeptShare)─ the kept pose
+        struct Mix
+        {
+            std::string Clip;
+            float Frame = 0.f;
+            std::string Other;
+            float OtherShare = 0.f;
+            float KeptShare = 0.f;
+        };
+
+        const std::vector<Vector3>& Pose(const Mix& mix);
+
+        // Keeps the last pose, to fade from it.
+        void Keep() { _kept = _moves; }
+
         // Where a joint is in the last pose; none without one of that name.
         std::optional<Vector3> At(const std::string& joint) const;
 
@@ -86,12 +102,16 @@ namespace Mdk::Game::Mods
         std::vector<Matrix4x4> _partMoves;
         std::vector<Matrix4x4> _moves;
         std::vector<Vector3> _posed;
+        std::vector<Matrix4x4> _kept;
 
         // A glTF transform (Y up) between MDK coordinates (Z up).
         static Matrix4x4 ToMdk(const Matrix4x4& gltf);
 
         // Shares of the joints that name a part, 1 together; the first such joint's when none has any.
         Influence Known(Influence influence, int firstJoint, int fallback) const;
+
+        // A joint's way in an animation's frame, between two for a fraction; past the last, the last.
+        static Matrix4x4 Way(const Clip& clip, float frame, size_t joint);
 
         // The vertices moved by _moves.
         const std::vector<Vector3>& Blend();

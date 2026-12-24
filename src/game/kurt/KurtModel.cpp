@@ -42,12 +42,26 @@ namespace Mdk::Game::Kurt
         const std::string clip = animation == Turning && !_skin->Has(Turning) ? Standing : animation;
         if (!_skin->Has(clip))
         {
+            _clip.clear();
             return false;
+        }
+
+        // A new animation fades in over the last pose.
+        if (clip != _clip)
+        {
+            _fading = !_clip.empty();
+            _clip = clip;
+            _skin->Keep();
         }
 
         // Smooth between the sprite's frames.
         const auto part = kurt.AnimationFrame - MathF::Floor(kurt.AnimationFrame);
-        const auto& posed = _skin->Pose(clip, static_cast<float>(frame) + part);
+        Mods::ModSkin::Mix mix{.Clip = clip, .Frame = static_cast<float>(frame) + part, .Other = clip + FastSuffix};
+        mix.OtherShare = _skin->Has(mix.Other) ? FastShare(kurt.ForwardSpeed) : 0.f;
+        mix.KeptShare = _fading ? FadeShare(kurt.StateTime) : 0.f;
+        _fading = mix.KeptShare > 0.f;
+
+        const auto& posed = _skin->Pose(mix);
         auto at = _vertices.begin();
         for (const auto& b : _skin->Batches)
         {

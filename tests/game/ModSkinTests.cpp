@@ -114,6 +114,24 @@ TEST_CASE("ModSkinTests.MovesByItsOwnClips")
     CHECK(ModSkin::Of(scene) == nullptr);
 }
 
+// Turbo's longer steps over the run's, and a new animation fading in over the old one's pose.
+TEST_CASE("ModSkinTests.MixesClips")
+{
+    auto scene = Skinned("MUZZLE");
+    const auto still = Matrix4x4::Identity();
+    auto up = [&](float z) { return std::vector<std::vector<Matrix4x4>>{{still, Matrix4x4::CreateTranslation(0, z, 0)}}; };
+    scene.Meshes[0].Clips = {{"K_RUN", up(0)}, {"K_RUN_FAST", up(4)}, {"K_FALL", up(8)}};
+    auto skin = ModSkin::Of(scene);
+    REQUIRE(skin != nullptr);
+
+    Near(Vector3(1, 0, 6), skin->Pose({.Clip = "K_RUN", .Other = "K_RUN_FAST", .OtherShare = 0.25f})[1]);
+
+    // Kept at 6; the fall is at 13.
+    skin->Keep();
+    Near(Vector3(1, 0, 9.5f), skin->Pose({.Clip = "K_FALL", .KeptShare = 0.5f})[1]);
+    Near(Vector3(1, 0, 13), skin->Pose("K_FALL", 0.f)[1]);
+}
+
 // The same name twice doesn't fit the joints: that animation goes.
 TEST_CASE("ModSkinTests.DropsClipsOfOneName")
 {

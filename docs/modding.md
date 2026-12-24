@@ -181,6 +181,25 @@ Kurt in the fall between levels can be one mesh that bends, not separate parts: 
 - The mesh draws unlit, as the original does: paint the light into the texture.
 - At most 200,000 triangles and 256 materials (posed again every frame).
 
+### Kurt in the levels (animations)
+
+In the levels Kurt is a sprite. `models/KURT_LEVEL.glb`, one mesh on an armature with its own
+animations, draws in its place (any level; enhanced look only, lit as objects are). The output says
+`Mods: Kurt replaced`.
+
+- Feet at the origin, facing +X, about 4.4 units tall.
+- An animation is named as the sprite's (`K_STILL`, `K_RUN`, `K_JUMP`, `K_RJMP`, `K_FALL`, `K_LAND`,
+  `K_SIDE`, `K_SHOT`, `K_RUNFIR`...): the names of the `K_*.png` frames `--export-assets` writes.
+  Those missing stay the sprite's, so begin with a few.
+- 24 frames a second in the file: its frame 5 is the sprite's frame 5, whatever speed the game
+  plays it at. Looped ones (`K_RUN`, `K_RUNFIR`, `K_SIDE`, `K_FALL`, `K_SHOT`) need one frame more,
+  the first one again.
+- `K_RUN_FAST`, `K_RUNFIR_FAST` (optional): longer steps for turbo, mixed in by speed. A foot on the
+  ground should go back 0.667 units a frame in `K_RUN` and 1.067 in the fast one, or it slides.
+- Bones `TOE-L`, `TOE-R` (optional) keep the feet over slopes; `MUZZLE` (optional) places the gun's
+  flash.
+- Linear or stepped keys, no cubic splines; at most 256 animations of 1000 frames.
+
 ### Example: replace the grunt's head
 
 1. Export, open `models/LEVEL3/XG.glb` in Blender.

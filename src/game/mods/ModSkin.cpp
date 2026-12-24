@@ -231,18 +231,35 @@ namespace Mdk::Game::Mods
 
     const std::vector<Vector3>& ModSkin::Pose(const std::string& clip, float frame)
     {
-        const auto& frames = _clips.at(clip);
-        const auto last = static_cast<float>(frames.size() - 1);
-        const auto at = frame > 0.f ? std::min(frame, last) : 0.f;
-        const auto from = static_cast<size_t>(at);
-        const auto& a = frames[from];
-        const auto& b = frames[std::min(from + 1, frames.size() - 1)];
+        return Pose(Mix{.Clip = clip, .Frame = frame});
+    }
+
+    const std::vector<Vector3>& ModSkin::Pose(const Mix& mix)
+    {
+        const auto& clip = _clips.at(mix.Clip);
+        const auto* other = mix.OtherShare > 0.f ? &_clips.at(mix.Other) : nullptr;
+        const auto fades = mix.KeptShare > 0.f && !_kept.empty();
         for (size_t j = 0; j < _joints.size(); j++)
         {
-            _moves[j] = Matrix4x4::Lerp(a[j], b[j], at - static_cast<float>(from));
+            auto way = Way(clip, mix.Frame, j);
+            if (other != nullptr)
+            {
+                way = Matrix4x4::Lerp(way, Way(*other, mix.Frame, j), mix.OtherShare);
+            }
+
+            _moves[j] = fades ? Matrix4x4::Lerp(way, _kept[j], mix.KeptShare) : way;
         }
 
         return Blend();
+    }
+
+    Matrix4x4 ModSkin::Way(const Clip& clip, float frame, size_t joint)
+    {
+        const auto last = static_cast<float>(clip.size() - 1);
+        const auto at = frame > 0.f ? std::min(frame, last) : 0.f;
+        const auto from = static_cast<size_t>(at);
+        const auto to = std::min(from + 1, clip.size() - 1);
+        return Matrix4x4::Lerp(clip[from][joint], clip[to][joint], at - static_cast<float>(from));
     }
 
     std::optional<Vector3> ModSkin::At(const std::string& joint) const
