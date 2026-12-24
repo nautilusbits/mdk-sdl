@@ -96,6 +96,7 @@ namespace Mdk::Game::Kurt
     private:
         // The joint at the gun's end.
         static constexpr const char* Muzzle = "MUZZLE";
+        static constexpr const char* Hips = "ABDOMEN";
         // The feet's joints: their balls, this high over the soles.
         static constexpr std::array<const char*, 2> Balls{"TOE-L", "TOE-R"};
         static constexpr float SoleBelow = 0.08f;

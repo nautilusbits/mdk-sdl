@@ -20,6 +20,7 @@
 #include "game/fall/FallModels.h"
 #include "game/fall/FallPalette.h"
 #include "game/fall/FallSim.h"
+#include "game/objects/FireParticles.h"
 
 namespace Mdk::Game::Mods
 {
@@ -45,6 +46,10 @@ namespace Mdk::Game::Fall
     public:
         std::shared_ptr<FallModels> Models;
         std::shared_ptr<FallHud> Hud;
+
+        // How explosions are drawn: the original's sprite, or the enhanced look's particles.
+        enum class Explosions { Sprites, Particles };
+        Explosions Exploding = Explosions::Sprites;
 
         FallView(Engine::Render::Renderer& renderer, std::shared_ptr<Formats::Bni> bni, std::shared_ptr<Formats::TextureArchive> mti, int index,
             std::shared_ptr<Formats::Fti> fti, std::shared_ptr<Mods::ModImages> mods = nullptr);
@@ -126,6 +131,21 @@ namespace Mdk::Game::Fall
         // The explosion is pitched 90° (+0x13c), before its random yaw: the model is a fireball
         // thin along x, so this turns its face to the camera above. Unpitched, it was seen edge-on, a
         // sliver beside Kurt.
+        // The sim's explosions as the level's fire knows them, and that fire.
+        struct Blast
+        {
+            const FallSim::Explosion* Of = nullptr;
+            std::shared_ptr<Objects::MdkObject> Object;
+        };
+
+        std::vector<Blast> _blasts;
+        std::vector<std::shared_ptr<Objects::MdkObject>> _burning;
+        Objects::FireParticles _fire;
+        // Its size to a level's explosion.
+        static constexpr float BlastScale = 1.f;
+
+        void QueueFire(const FallSim& sim);
+
         static Matrix4x4 ExplosionTurn();
         static constexpr float ExplosionMinScale = 0.01f;
 

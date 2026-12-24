@@ -1,6 +1,7 @@
 #include "game/objects/LightSources.h"
 
 #include "game/kurt/Kurt.h"
+#include "game/objects/FireParticles.h"
 #include "game/objects/MdkObject.h"
 #include "game/scripts/ScriptMath.h"
 #include "game/scripts/ScriptRuntime.h"
@@ -28,6 +29,12 @@ namespace Mdk::Game::Objects
         for (size_t i = 0; i < objects.size(); i++)
         {
             const auto& obj = objects[i];
+            if (const auto shot = FireParticles::ShotLight(*obj))
+            {
+                lights.Add(PointLight{obj->Position, *shot * ShotStrength, ShotReach});
+                continue;
+            }
+
             if (obj->Dead || obj->EffectFrames <= 0)
             {
                 continue;
@@ -41,7 +48,7 @@ namespace Mdk::Game::Objects
         for (size_t i = 0; i < boxes.size(); i++)
         {
             const auto& box = boxes[i];
-            if (box->Dead || !box->Visible || box->Model == nullptr || box->Model->Name != FireTexture)
+            if (!FireParticles::IsFire(*box))
             {
                 continue;
             }

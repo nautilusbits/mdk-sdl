@@ -88,11 +88,14 @@ namespace Mdk::Game::Fall
         }
     }
 
-    void FallScreen::ShowKurt()
+    void FallScreen::TakeLook()
     {
         using Skins = FallModels::Skins;
+        using Explosions = FallView::Explosions;
 
-        const auto wanted = _hasModKurt && _ui.Settings().Graphics == Flow::Graphics::Enhanced ? Skins::Shown : Skins::Hidden;
+        const auto isEnhanced = _ui.Settings().Graphics == Flow::Graphics::Enhanced;
+        _view->Exploding = isEnhanced ? Explosions::Particles : Explosions::Sprites;
+        const auto wanted = _hasModKurt && isEnhanced ? Skins::Shown : Skins::Hidden;
         auto& skinning = _view->Models->Skinning;
         if (skinning == wanted)
         {
@@ -106,7 +109,7 @@ namespace Mdk::Game::Fall
     Event FallScreen::Frame(float elapsed, const std::optional<std::string>& screenshot)
     {
         auto& input = _ui.Input();
-        ShowKurt();
+        TakeLook();
 
         // The pause menu: the fall waits under it.
         if (_pause->Open())

@@ -249,25 +249,6 @@ namespace Mdk::Game::Kurt
         }
     }
 
-    void KurtSprite::DrawFlash(int frame, Vector3 at, Vector3 eye, Vector3 forward, Vector3 up, float fieldOfView)
-    {
-        float depth = Vector3::Dot(at - eye, forward);
-        int count = FrameCount(MuzzleFlash);
-        if (depth <= 0.f || count == 0)
-        {
-            return;
-        }
-
-        float pixel = 2.f * depth * MathF::Tan(DegreesToRadians(fieldOfView) / 2.f) / ViewHeight;
-        Vector3 right = Vector3::Normalize(Vector3::Cross(forward, up));
-        Formats::SpriteAnimation::Frame image = Animation(MuzzleFlash)->GetFrame(frame % count);
-
-        // The image's middle at the point: DrawFrame puts its hotspot FeetOffset above.
-        int dx = image.HotspotX - image.Image->Width / 2;
-        int dy = image.HotspotY + FeetOffset - image.Image->Height / 2;
-        DrawFrame(_muzzleMesh, MuzzleFlash, frame % count, Quad{at, right * pixel, up * pixel}, dx, dy, Pull{eye, 1.f, 1.f, 0.f});
-    }
-
     // Draws a frame with its hotspot 101 pixels above the feet, moved by (dx, dy) pixels (y down),
     // brought nearer by the pull.
     void KurtSprite::DrawFrame(int mesh, const std::string& name, int frame, const Quad& at, int dx, int dy, const Pull& pull)

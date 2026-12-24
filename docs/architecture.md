@@ -196,7 +196,8 @@ light, exposure, shadows, glow) and the frame's
 ```
  sky panorama (SkyLight) ─► mean colour above / below the horizon ─► sun, sky, ground ─┐
  arena faces (ArenaShape) ─► covered? (ceilings ≥ ½ floors) mean up, mean sun facing ──┴─► Lighting
- Kurt's muzzle, sniper rounds, explosions, FIRE boxes (LightSources) ─► PointLights (64 ─► nearest 16)
+ Kurt's muzzle, sniper rounds, explosions, shots, FIRE boxes (LightSources) ─► PointLights (64 ─► nearest 16)
+ the same as soft particles in place of their sprites (FireParticles; also the fall's) ─► Renderer::DrawGlows
 ```
 
 - Per arena (`EnhancedLook.Lighting`): open arenas get a sun (tinted by the sky, stronger under

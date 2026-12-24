@@ -77,9 +77,6 @@ namespace Mdk::Game::Kurt
         // The animation and frame Kurt is drawn with.
         std::pair<std::string, int> Shown(const Kurt& kurt) const { return Pick(kurt); }
 
-        // Queues the muzzle flash's frame at a point (the 3D Kurt's gun), as large as the sprite's.
-        void DrawFlash(int frame, Vector3 at, Vector3 eye, Vector3 forward, Vector3 up, float fieldOfView);
-
         // The scale towards the eye bringing a frame at the feet's depth in front of a floor at
         // floorDepth (1: none).
         static float InFront(float depth, std::optional<float> floorDepth)

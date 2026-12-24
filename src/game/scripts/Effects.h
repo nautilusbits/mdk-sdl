@@ -40,6 +40,8 @@ namespace Mdk::Game::Scripts
         static constexpr int MaxEffects = 96;
         // Sprites are scale / 256 units per texel.
         static constexpr float TexelsPerUnit = 256.0f;
+        // A trail's puff lasts this many ticks.
+        static constexpr float TrailLife = 11.0f;
 
     private:
         // Gravity of drops and trails, units per tick² (about 64 units/s²).
@@ -65,9 +67,8 @@ namespace Mdk::Game::Scripts
         static constexpr float BubbleGrowth = 4.0f;
         static constexpr float BubbleDrift = 1e-4f;
         static constexpr float BubbleRise = 0.5f;
-        // Trails: scale 4, one frame per tick for 11 ticks.
+        // Trails: scale 4, one frame per tick (TrailLife).
         static constexpr float TrailScale = 4.0f;
-        static constexpr float TrailLife = 11.0f;
         static constexpr float TicksPerSecond = 30.0f;
         static constexpr float ContactBackoff = 0.01f;
         static constexpr std::string_view WoundTexture = "SL_BIG";

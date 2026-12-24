@@ -21,6 +21,7 @@ namespace Mdk::Game::Objects
     // animation plays) and spawn_box fires (flickering).
     //   Kurt.Muzzle ──────────────┐
     //   SniperRounds.Visuals ─────┤
+    //   bolts (FireParticles) ────┤
     //   explosions (EffectFrames) ┼──► PointLights ──► Renderer
     //   Boxes "FIRE" ─────────────┘
     struct LightSources
@@ -46,7 +47,10 @@ namespace Mdk::Game::Objects
         static constexpr float MuzzleHeight = 3.5f;
         static Vector3 RoundColour() { return Vector3(1.f, 0.9f, 0.6f) * 3.f; }
         static constexpr float RoundReach = 15.f;
-        static Vector3 ExplosionColour() { return Vector3(1.f, 0.55f, 0.2f) * 20.f; }
+        // The aliens' bolts (their colour: FireParticles).
+        static constexpr float ShotStrength = 2.2f;
+        static constexpr float ShotReach = 18.f;
+        static Vector3 ExplosionColour() { return Vector3(1.f, 0.55f, 0.2f) * 8.f; }
         static constexpr float ExplosionReach = 60.f;
         static Vector3 FireColour() { return Vector3(1.f, 0.5f, 0.15f) * 3.f; }
         // A fire reaches this many times its box's widest side, at least the minimum.

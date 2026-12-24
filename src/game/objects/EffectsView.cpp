@@ -5,6 +5,7 @@
 
 #include "core/DotNet.h"
 #include "game/level/ArenaBand.h"
+#include "game/objects/FireParticles.h"
 #include "game/objects/MdkObject.h"
 #include "game/scripts/Effects.h"
 #include "game/scripts/Items.h"
@@ -47,6 +48,13 @@ namespace Mdk::Game::Objects
         for (size_t i = 0; i < effects.size(); i++)
         {
             const auto& effect = effects[i];
+
+            // FireParticles' in the enhanced look.
+            if (_sparks != nullptr && effect->Kind == Scripts::Effects::Kind::Trail)
+            {
+                continue;
+            }
+
             auto sprite = Sprite(effect->Arena, effect->Texture);
             if (sprite.has_value())
             {
@@ -59,7 +67,7 @@ namespace Mdk::Game::Objects
         // 0x316 and 0x31e, e.g. a 64 × 36 BONEFLC shown 9 × 6), playing at 30 frames per second.
         for (const auto& box : scripts.Boxes())
         {
-            if (box->Dead || !box->Visible || box->Model == nullptr)
+            if (box->Dead || !box->Visible || box->Model == nullptr || (_sparks != nullptr && FireParticles::IsFire(*box)))
             {
                 continue;
             }

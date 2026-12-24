@@ -74,7 +74,7 @@ namespace Mdk::Game::Fall
         void LoadKurt();
 
         // The mods' Kurt in the enhanced look, else the original's.
-        void ShowKurt();
+        void TakeLook();
 
         // A frame under the pause menu: the fall drawn as it stopped, the menu over it.
         Flow::Event Paused(float elapsed, const std::optional<std::string>& screenshot);

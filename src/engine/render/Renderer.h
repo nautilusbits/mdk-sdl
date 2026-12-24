@@ -469,7 +469,7 @@ namespace Mdk::Engine::Render
 
         // Queues soft particles over the scene, mixed by alpha or added; softness: how deep
         // (units) they fade out where they meet a surface.
-        void DrawGlows(std::span<const Glow> glows, Blend blend, float softness);
+        void DrawGlows(std::span<const Glow> glows, Blend blend, float softness, NearFade fade = NearFade::Far);
 
         // Draws the queued batches (opaque first, then blended) and shows them. With
         // screenshot, also saves the frame as a BMP (a failed write is only reported).

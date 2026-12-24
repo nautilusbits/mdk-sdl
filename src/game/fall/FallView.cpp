@@ -500,6 +500,12 @@ namespace Mdk::Game::Fall
             }
         }
 
+        if (Exploding == Explosions::Particles)
+        {
+            QueueFire(sim);
+            return;
+        }
+
         // Explosions grow and play their texture's frames, over everything (sorted at camera z + 5).
         for (const auto& explosion : sim.Explosions())
         {
@@ -508,6 +514,42 @@ namespace Mdk::Game::Fall
             auto world = Matrix4x4::CreateScale(scale) * ExplosionTurn() * Matrix4x4::CreateRotationZ(explosion->Yaw) * Matrix4x4::CreateTranslation(explosion->Position);
             Models->Draw("EXPLODE", world, "", 0, frame, Pass::OnTop);
         }
+    }
+
+    void FallView::QueueFire(const FallSim& sim)
+    {
+        const auto& explosions = sim.Explosions();
+        std::erase_if(_blasts, [&](const Blast& blast)
+        {
+            return std::ranges::none_of(explosions, [&](const auto& explosion) { return explosion.get() == blast.Of; });
+        });
+
+        _burning.clear();
+        for (const auto& explosion : explosions)
+        {
+            auto known = std::ranges::find(_blasts, explosion.get(), &Blast::Of);
+            if (known == _blasts.end())
+            {
+                auto object = std::make_shared<Objects::MdkObject>();
+                object->EffectFrames = FallSim::ExplosionTicks;
+                object->Scale = BlastScale;
+                known = _blasts.insert(_blasts.end(), Blast{explosion.get(), std::move(object)});
+            }
+
+            known->Object->Position = explosion->Position;
+            known->Object->EffectTime = explosion->Ticks;
+            _burning.push_back(known->Object);
+        }
+
+        // How deep (units) a puff fades out where it meets Kurt.
+        constexpr float Softness = 1.5f;
+        const auto now = sim.Time * FallSim::TicksPerSecond;
+        _fire.SeenAlong(-Vector3::UnitZ());
+        _fire.Update(_burning, static_cast<int>(now), now, [](Objects::MdkObject& object) { return object.Position; });
+        using Engine::Render::NearFade;
+        _renderer.DrawGlows(_fire.Flames(), Engine::Render::Blend::Alpha, Softness, NearFade::Close);
+        _renderer.DrawGlows(_fire.Smoke(), Engine::Render::Blend::Alpha, Softness, NearFade::Close);
+        _renderer.DrawGlows(_fire.Fire(), Engine::Render::Blend::Add, Softness, NearFade::Close);
     }
 
     // Points the model's +y along a direction, z up (0x4123e8).

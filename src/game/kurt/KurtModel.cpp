@@ -118,7 +118,10 @@ namespace Mdk::Game::Kurt
         // On a board he has none: it flies along as fast as the board.
         if (!ride)
         {
-            Shade(kurt, feet, space);
+            // Under his hips: lying, they are far from where he stood.
+            const auto hips = _skin->At(Hips);
+            const auto middle = hips ? Vector3::Transform(*hips, _world) : feet;
+            Shade(kurt, Vector3(middle.X, middle.Y, feet.Z), space);
         }
 
         return true;

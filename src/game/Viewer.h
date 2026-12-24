@@ -16,8 +16,10 @@
 #include "game/FrameBlend.h"
 #include "game/FrameDump.h"
 #include "game/hud/HudView.h"
+#include "game/kurt/KurtModel.h"
 #include "game/level/ArenaBand.h"
 #include "game/mods/ModReport.h"
+#include "game/objects/FireParticles.h"
 #include "game/objects/ObjectView.h"
 #include "game/RideTest.h"
 #include "game/Rumble.h"
@@ -68,7 +70,6 @@ namespace Mdk::Game::Kurt
 {
     class FollowCamera;
     class Kurt;
-    class KurtModel;
     class KurtSprite;
 }
 
@@ -338,6 +339,8 @@ namespace Mdk::Game
         Flow::Graphics _look = Flow::Graphics::Original;
         // The enhanced look's light; null in the original look.
         std::shared_ptr<Level::LevelLight> _light;
+        // The enhanced look's explosions and glowing shots; null in the original look.
+        std::unique_ptr<Objects::FireParticles> _fire;
         // What the level took from the mods (the enhanced look's).
         Mods::ModReport _mods = Mods::ModReport::None();
         // Whether the load's garbage was collected (Settle).
@@ -427,8 +430,8 @@ namespace Mdk::Game
         // Its list, kept: none new per frame.
         std::vector<std::string> _seen;
 
-        // The mod's 3D Kurt with his gun's flash, else his sprite.
-        void DrawKurt(Vector3 camera, const EyeAxes& eye);
+        // The mod's 3D Kurt, else his sprite; returns the model's gun flash (DrawFire's; the sprite has its own).
+        std::optional<Kurt::KurtModel::Flash> DrawKurt(Vector3 camera, const EyeAxes& eye);
 
         // Sniper mode's view as drawn: from Kurt between steps, the scope's tilt and zoom too.
         Engine::Render::View ScopeView(float aspect);
@@ -495,8 +498,15 @@ namespace Mdk::Game
         static void Preload(Level::MaterialResolver& surfaces, Level::LevelData& level);
 
         // The visible objects, each with its arena's palette, textures and depth band.
+        // How explosions are drawn: the original's sprites, or not here (DrawFire).
+        enum class Explosions { Sprites, Particles };
+
         static void DrawObjects(Engine::Render::Renderer& renderer, Objects::ObjectView& view, Scripts::ScriptRuntime& scripts,
-            Level::LevelData& level, Looks& looks, FrameBlend& blend, const Level::ArenaBand& bands, const std::string& below);
+            Level::LevelData& level, Looks& looks, FrameBlend& blend, const Level::ArenaBand& bands, const std::string& below,
+            Explosions explosions);
+
+        // The enhanced look's particles, over the scene.
+        void DrawFire(const std::optional<Kurt::KurtModel::Flash>& muzzle, Vector3 forward);
 
         static bool IsBoard(Scripts::ScriptRuntime& scripts, const Objects::MdkObject& obj);
 

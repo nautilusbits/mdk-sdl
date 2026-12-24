@@ -687,7 +687,7 @@ namespace Mdk::Engine::Render
         _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Placed(material));
     }
 
-    void Renderer::DrawGlows(std::span<const Glow> glows, Blend blend, float softness)
+    void Renderer::DrawGlows(std::span<const Glow> glows, Blend blend, float softness, NearFade fade)
     {
         if (glows.empty())
         {
@@ -700,10 +700,21 @@ namespace Mdk::Engine::Render
             Retro::Particle particle{ToVec(glow.Position), glow.Size, ToVec(glow.Colour), glow.Spin, glow.Seed};
             particle.shape = glow.Axis == Vector3::Zero() ? Retro::ParticleShape::Disc : Retro::ParticleShape::Streak;
             particle.axis = ToVec(glow.Axis);
+            if (glow.Flame > 0.f)
+            {
+                particle.shape = Retro::ParticleShape::Flame;
+                particle.stretch = glow.Flame;
+                particle.up = ToVec(Vector3::UnitZ());
+            }
+
             _particles.push_back(particle);
         }
 
-        _engine->draw_particles(_particles.data(), _particles.size(), blend == Blend::Add ? Retro::ParticleBlend::Add : Retro::ParticleBlend::Alpha, softness);
+        // The engine fades large ones out up to 60 units from the eye; Kurt fights at a tenth of that.
+        constexpr float CloseFade = 0.1f;
+
+        _engine->draw_particles(_particles.data(), _particles.size(), blend == Blend::Add ? Retro::ParticleBlend::Add : Retro::ParticleBlend::Alpha, softness,
+            true, fade == NearFade::Close ? CloseFade : 1.f);
     }
 
     void Renderer::DrawImage(int texture, int palette, Vector2 textureSize, RectangleF source, RectangleF target, Vector4 tint)

@@ -18,6 +18,7 @@
 #include "formats/Cmi.h"
 #include "formats/Dti.h"
 #include "formats/MdkData.h"
+#include "game/Angles.h"
 #include "game/audio/LevelMusic.h"
 #include "game/audio/SoundBank.h"
 #include "game/audio/SoundMixer.h"
@@ -183,6 +184,7 @@ namespace Mdk::Game
         renderer.Panorama = panorama;
         renderer.Lighting = std::nullopt;
         _light = graphics == Flow::Graphics::Enhanced ? std::make_shared<Level::LevelLight>(renderer, level) : nullptr;
+        _fire = _light != nullptr ? std::make_unique<Objects::FireParticles>() : nullptr;
         progress.Report(Loaded::Light);
 
         _space = std::make_shared<ArenaSpace>();
@@ -966,7 +968,8 @@ namespace Mdk::Game
 
         {
             Zone zone("Models");
-            DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands, below);
+            DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands, below,
+                _fire != nullptr ? Explosions::Particles : Explosions::Sprites);
             DrawBoard(camera.Position, eye.Forward);
         }
 
@@ -985,11 +988,14 @@ namespace Mdk::Game
             _effects->Draw(*_scripts, camera, _blend->Tick(), bands);
         }
 
+        std::optional<Kurt::KurtModel::Flash> flash;
         if (_photo == nullptr || _photo->ShowsKurt())
         {
             Zone zone("Kurt");
-            DrawKurt(camera.Position, eye);
+            flash = DrawKurt(camera.Position, eye);
         }
+
+        DrawFire(flash, eye.Forward);
 
         if (_photo != nullptr)
         {
@@ -1000,6 +1006,34 @@ namespace Mdk::Game
         _hud->Messages->Update(elapsed);
         _hud->Draw(HudStateOf(*_kurt, *_scripts, _hudSlots, _blend->Step()));
         return camera;
+    }
+
+    void Viewer::DrawFire(const std::optional<Kurt::KurtModel::Flash>& muzzle, Vector3 forward)
+    {
+        if (_fire == nullptr)
+        {
+            return;
+        }
+
+        // How deep (units) light, and a fire's large body, fade out where they meet a wall.
+        constexpr float Softness = 1.5f;
+        constexpr float BodySoftness = 5.f;
+        const auto tick = _scripts->TickCount();
+        const auto now = static_cast<float>(tick) - 1.f + _blend->Tick();
+        _fire->SeenAlong(forward);
+        _fire->Update(_scripts->Objects, tick, now, [this](MdkObject& obj) { return _blend->PositionOf(obj); });
+        _fire->AddFires(_scripts->Boxes(), now);
+        _fire->AddTrails(_scripts->Effects->All(), _blend->Tick());
+        if (muzzle)
+        {
+            const auto yaw = DegreesToRadians(_blend->Yaw);
+            _fire->AddMuzzle(muzzle->At, Vector3(MathF::Cos(yaw), MathF::Sin(yaw), 0.f), muzzle->Frame);
+        }
+
+        using Engine::Render::NearFade;
+        _renderer.DrawGlows(_fire->Flames(), Engine::Render::Blend::Alpha, BodySoftness, NearFade::Close);
+        _renderer.DrawGlows(_fire->Smoke(), Engine::Render::Blend::Alpha, BodySoftness, NearFade::Close);
+        _renderer.DrawGlows(_fire->Fire(), Engine::Render::Blend::Add, Softness, NearFade::Close);
     }
 
     std::string Viewer::ArenaBelow() const
@@ -1025,7 +1059,7 @@ namespace Mdk::Game
         return _seen;
     }
 
-    void Viewer::DrawKurt(Vector3 camera, const EyeAxes& eye)
+    std::optional<Kurt::KurtModel::Flash> Viewer::DrawKurt(Vector3 camera, const EyeAxes& eye)
     {
         const auto [animation, frame] = _sprite->Shown(*_kurt);
         const auto seen = _kurt->Visible && !_kurt->Sniping;
@@ -1040,13 +1074,10 @@ namespace Mdk::Game
         if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space, static_cast<float>(_time), ride))
         {
             _sprite->Draw(*_kurt, _blend->Feet, camera, eye.Forward, eye.Up, eye.FieldOfView, *_space);
-            return;
+            return std::nullopt;
         }
 
-        if (const auto flash = _model->FlashOf(*_kurt, frame))
-        {
-            _sprite->DrawFlash(flash->Frame, flash->At, camera, eye.Forward, eye.Up, eye.FieldOfView);
-        }
+        return _model->FlashOf(*_kurt, frame);
     }
 
     View Viewer::SceneView()
@@ -1309,12 +1340,17 @@ namespace Mdk::Game
     }
 
     void Viewer::DrawObjects(Renderer& renderer, ObjectView& view, ScriptRuntime& scripts, LevelData& level, Looks& looks, FrameBlend& blend,
-        const Level::ArenaBand& bands, const std::string& below)
+        const Level::ArenaBand& bands, const std::string& below, Explosions explosions)
     {
         for (const auto& obj : scripts.Objects)
         {
             const auto isSeen = obj->Visible || (!below.empty() && obj->Arena == below && !scripts.Rides->Hides(*obj));
             if (!isSeen || IsBoard(scripts, *obj))
+            {
+                continue;
+            }
+
+            if (explosions == Explosions::Particles && Objects::FireParticles::Replaces(*obj))
             {
                 continue;
             }
