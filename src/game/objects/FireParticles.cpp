@@ -231,7 +231,7 @@ namespace Mdk::Game::Objects
                 continue;
             }
 
-            AddFire(*box, now, number);
+            AddFire(*box, now);
             number++;
             if (number == MostFires)
             {
@@ -240,11 +240,21 @@ namespace Mdk::Game::Objects
         }
     }
 
-    void FireParticles::AddFire(const MdkObject& box, float now, int number)
+    float FireParticles::Burning(const MdkObject& box)
+    {
+        const auto age = box.Variables.empty() ? 0.f : box.Variables[0];
+        return Math::Clamp(BoxStart + age / BoxCatch, 0.f, 1.f) * Math::Clamp((BoxSeconds - age) / BoxDying, 0.f, 1.f);
+    }
+
+    void FireParticles::AddFire(const MdkObject& box, float now)
     {
         constexpr int Rolls = 8;
         constexpr int Cycles = 64;
-        const auto size = Scripts::ScriptMath::Size(box.Model->Bounds);
+        // Its own flames by its number, not its place in the list: that changes when another goes out.
+        constexpr int Numbers = 4096;
+        const auto number = Math::Max(box.InstanceId, 0) % Numbers;
+        const auto whole = Scripts::ScriptMath::Size(box.Model->Bounds);
+        const auto size = whole * Burning(box);
         const auto width = Math::Max(size.X, size.Y);
 
         // A saved game's box may be any size.
@@ -253,7 +263,7 @@ namespace Mdk::Game::Objects
             return;
         }
 
-        const auto foot = box.Position - Vector3::UnitZ() * (size.Z * 0.5f);
+        const auto foot = box.Position - Vector3::UnitZ() * (whole.Z * 0.5f);
 
         // The tongues, narrower and lower to the sides.
         for (int i = 0; i < BoxSheets; i++)

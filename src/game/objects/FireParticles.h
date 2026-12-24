@@ -120,6 +120,12 @@ namespace Mdk::Game::Objects
         static constexpr float BoxFlameTicksMin = 12.f;
         static constexpr float BoxFlameTicksMax = 24.f;
         static constexpr float BoxPuffTicks = 55.f;
+        // XC leaves these where he charges. Their script counts their only second in its first
+        // variable: they catch, burn and die down.
+        static constexpr float BoxSeconds = 1.f;
+        static constexpr float BoxStart = 0.35f;
+        static constexpr float BoxCatch = 0.2f;
+        static constexpr float BoxDying = 0.5f;
         // A trail's puff: units across, new and old.
         static constexpr float TrailNew = 0.55f;
         static constexpr float TrailOld = 1.5f;
@@ -179,7 +185,10 @@ namespace Mdk::Game::Objects
         //   (tail ──►|◄── tail)
         void AddSpindle(Vector3 at, float width, Vector4 colour, Vector3 axis);
 
-        void AddFire(const MdkObject& box, float now, int number);
+        // How much a box burns by its age: 0 out, 1 full.
+        static float Burning(const MdkObject& box);
+
+        void AddFire(const MdkObject& box, float now);
 
         // A flame's light by how much of its life is gone: white-yellow, orange, dark red.
         static Vector3 FireLight(float gone);

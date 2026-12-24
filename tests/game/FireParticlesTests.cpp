@@ -121,6 +121,51 @@ TEST_CASE("FireParticlesTests.AFireBurnsInItsBox")
     CHECK_FALSE(FireParticles::IsFire(*box));
 }
 
+TEST_CASE("FireParticlesTests.AChargesFireDiesDown")
+{
+    // What XC leaves behind counts its second in the script's first variable.
+    const auto widest = [](float age)
+    {
+        auto box = Shot("FIRE");
+        box->Model->Bounds = {Vector3(-2.f, -2.f, -2.f), Vector3(2.f, 2.f, 2.f)};
+        box->Variables[0] = age;
+        FireParticles fire;
+        fire.Update(List{}, Began, Began, Still);
+        fire.AddFires(List{box}, Began);
+
+        float size = 0.f;
+        for (const auto& glow : fire.Fire())
+        {
+            size = Math::Max(size, glow.Size);
+        }
+
+        return size;
+    };
+
+    CHECK(widest(0.95f) < widest(0.4f) * 0.4f);
+    CHECK(widest(0.f) < widest(0.4f));
+}
+
+TEST_CASE("FireParticlesTests.AFireKeepsItsFlames")
+{
+    // The first of two goes out: the other's flames stay where they were.
+    auto first = Shot("FIRE");
+    auto second = Shot("FIRE");
+    first->Model->Bounds = second->Model->Bounds = {Vector3(-2.f, -2.f, -2.f), Vector3(2.f, 2.f, 2.f)};
+    first->InstanceId = 7;
+    second->InstanceId = 8;
+
+    const auto last = [](const List& boxes)
+    {
+        FireParticles fire;
+        fire.Update(List{}, Began, Began, Still);
+        fire.AddFires(boxes, Began);
+        return fire.Flames().back().Position;
+    };
+
+    CHECK(last(List{first, second}) == last(List{second}));
+}
+
 TEST_CASE("FireParticlesTests.ATrailCoolsToSmoke")
 {
     auto puff = std::make_shared<Game::Scripts::Effects::Effect>();
