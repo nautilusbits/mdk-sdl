@@ -22,8 +22,8 @@ namespace Mdk::Game::Objects
     using Level::MaterialResolver;
 
     EffectsView::EffectsView(Engine::Render::Renderer& renderer, std::shared_ptr<MaterialResolver> resolver, Level::LevelData& level,
-        Engine::Render::Shading sprites, Sparks sparks)
-        : _renderer(renderer), _resolver(std::move(resolver)), _level(level), _spritesShading(sprites),
+        ObjectView& objects, Engine::Render::Shading sprites, Sparks sparks)
+        : _renderer(renderer), _resolver(std::move(resolver)), _level(level), _objects(objects), _spritesShading(sprites),
           _mesh(renderer.CreateDynamicMesh(MaxVertices)),
           _sparks(sparks == Sparks::Particles ? std::make_unique<HitSparks>() : nullptr)
     {
@@ -113,6 +113,11 @@ namespace Mdk::Game::Objects
             auto look = LookOf(piece.Arena);
             auto center = piece.CenterAt(tick);
             auto orientation = piece.OrientationAt(tick);
+            if (piece.Source != nullptr && DrawSwapped(piece, look, center, orientation, bands))
+            {
+                continue;
+            }
+
             for (size_t t = 0; t < piece.Corners.size() / 3; t++)
             {
                 auto a = Vector3::Transform(piece.Corners[t * 3], orientation);
@@ -148,6 +153,16 @@ namespace Mdk::Game::Objects
             _draws.push_back(Queued{static_cast<int>(_vertices.size()), count, key.Material, 0, key.Band});
             _vertices.insert(_vertices.end(), vertices.begin(), vertices.begin() + count);
         }
+    }
+
+    bool EffectsView::DrawSwapped(const Scripts::Debris::Piece& piece, const ObjectView::Look& look, Vector3 center, Quaternion orientation,
+        const ArenaBand& bands)
+    {
+        auto transform = piece.Turn * Matrix4x4::CreateFromQuaternion(orientation) * Matrix4x4::CreateTranslation(center);
+        _renderer.Band = bands.Of(piece.Arena, center);
+        auto drawn = _objects.DrawPart(*piece.Source, piece.Part, look, transform);
+        _renderer.Band = DepthBand::Front;
+        return drawn;
     }
 
     void EffectsView::DrawSparks(Scripts::ScriptRuntime& scripts, float tick)

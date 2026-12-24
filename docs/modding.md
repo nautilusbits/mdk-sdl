@@ -158,6 +158,8 @@ part's **look** only:
 - The original geometry still collides, is hit and is what the scripts see (yours is drawn and
   casts the shadows). Keep your part about the original's size and place.
 - Hidden parts hide yours too.
+- A killed enemy falls into the parts of a second model, its name + `D` (`XGD` for `XG`). Each part
+  flies and spins around the file's origin: replace it too, each part where the export has it.
 
 ### Units and axes
 

@@ -115,6 +115,10 @@ namespace Mdk::Game::Scripts
             std::vector<int> Materials;
             std::vector<Vector3> Corners;
             std::vector<Vector2> Uvs;
+            // The break-up model's part it is and how that was turned (a mod may replace its look), or null.
+            const Formats::Model* Source = nullptr;
+            int Part = 0;
+            Matrix4x4 Turn = Matrix4x4::Identity();
             int ColourBase = 0;
             int ColourRange = 0;
             // A smoke puff every this many ticks (0: none).

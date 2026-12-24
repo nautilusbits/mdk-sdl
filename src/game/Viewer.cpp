@@ -287,7 +287,7 @@ namespace Mdk::Game
         _scripts->PreparePoses();
         PreloadModels(level);
 
-        _effects = std::make_shared<Objects::EffectsView>(renderer, surfaces, level, EnhancedLook::Sprites(graphics),
+        _effects = std::make_shared<Objects::EffectsView>(renderer, surfaces, level, *_objects, EnhancedLook::Sprites(graphics),
             graphics == Flow::Graphics::Enhanced ? Objects::EffectsView::Sparks::Particles : Objects::EffectsView::Sparks::Triangles);
         _scripts->TextureStamped = [surfaces](Formats::Texture& texture) { surfaces->Refresh(texture); };
         _ropes = std::make_shared<RopeView>(renderer, level);
@@ -1290,6 +1290,11 @@ namespace Mdk::Game
             if (obj->Model != nullptr)
             {
                 _objects->Preload(obj->Model, ObjectLook(level, _looks, obj->Arena));
+            }
+
+            if (auto pieces = _scripts->BreakUpModel(*obj))
+            {
+                _objects->Preload(pieces, ObjectLook(level, _looks, obj->Arena));
             }
         }
     }

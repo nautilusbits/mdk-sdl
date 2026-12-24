@@ -230,8 +230,10 @@ TEST_CASE("EffectsTests.BreakUpThrowsTheModelsParts")
     debris.BreakUp(*obj, model);
 
     CHECK(debris.PieceCount() == 2);
+    CHECK(debris.Pieces()[1]->Part == 1);
     for (auto& p : debris.Pieces())
     {
+        CHECK(p->Source == &model);
         CHECK(p->Center == Vector3(5.f, 0.f, 2.f));
         CHECK(p->Velocity.X >= 0.f);
         CHECK(p->Velocity.X <= 2.f);

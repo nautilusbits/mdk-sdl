@@ -30,6 +30,9 @@ namespace Mdk::Game::Scripts
         Materials.clear();
         Corners.clear();
         Uvs.clear();
+        Source = nullptr;
+        Part = 0;
+        Turn = Matrix4x4::Identity();
         ColourBase = 0;
         ColourRange = 0;
         TrailEvery = 0;
@@ -214,8 +217,9 @@ namespace Mdk::Game::Scripts
         auto velocity = obj.Position - obj.PreviousPosition;
         // C# shares the model's list; one copy shared by this break-up's pieces.
         auto names = std::make_shared<const std::vector<std::string>>(model.Materials);
-        for (const auto& part : model.PartList)
+        for (size_t p = 0; p < model.PartList.size(); p++)
         {
+            const auto& part = model.PartList[p];
             if (static_cast<int>(_pieces.size()) >= MaxPieces)
             {
                 return;
@@ -229,6 +233,9 @@ namespace Mdk::Game::Scripts
 
             auto piece = Take();
             piece->Names = names;
+            piece->Source = &model;
+            piece->Part = static_cast<int>(p);
+            piece->Turn = turn;
             piece->Materials.insert(piece->Materials.end(), part->TriangleMaterials.begin(), part->TriangleMaterials.end());
             for (auto i : part->TriangleIndices)
             {

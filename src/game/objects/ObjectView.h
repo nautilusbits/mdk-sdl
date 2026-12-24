@@ -57,6 +57,9 @@ namespace Mdk::Game::Objects
         // Draws an object placed by transform in pose (a frame between ticks).
         void Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose);
 
+        // Draws a mod's replacement of a model's part alone (a flying piece); false: the part isn't replaced.
+        bool DrawPart(const Formats::Model& model, int part, const Look& look, Matrix4x4 transform);
+
         // What drawing an object takes (one pass).
         struct Cost
         {
@@ -144,6 +147,13 @@ namespace Mdk::Game::Objects
         Layout* LayoutOf(const std::shared_ptr<Formats::Model>& model, const Look& look);
 
         std::shared_ptr<Layout> Build(const Formats::Model& model, const Look& look);
+
+        // A material's surface; the last one (white) for a mesh without.
+        static const std::optional<Engine::Render::Material>& SurfaceOf(
+            const std::vector<std::optional<Engine::Render::Material>>& surfaces, int index)
+        {
+            return index >= 0 && index < static_cast<int>(surfaces.size()) ? surfaces[index] : surfaces.back();
+        }
 
         // A replaced part's triangles, in the part's place among the model's (its first triangle's).
         static void AddSwapped(int p, const Mods::ModelSwap::Mesh& mesh, const std::vector<std::optional<Engine::Render::Material>>& surfaces,

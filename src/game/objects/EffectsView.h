@@ -44,7 +44,7 @@ namespace Mdk::Game::Objects
         enum class Sparks { Triangles, Particles };
 
         EffectsView(Engine::Render::Renderer& renderer, std::shared_ptr<Level::MaterialResolver> resolver, Level::LevelData& level,
-            Engine::Render::Shading sprites, Sparks sparks);
+            ObjectView& objects, Engine::Render::Shading sprites, Sparks sparks);
 
         // Queues everything for camera, the pieces and effects tick of the way from the last
         // tick's start to now (0-1), each in its band.
@@ -86,6 +86,7 @@ namespace Mdk::Game::Objects
         Engine::Render::Renderer& _renderer;
         std::shared_ptr<Level::MaterialResolver> _resolver;
         Level::LevelData& _level;
+        ObjectView& _objects;
         Engine::Render::Shading _spritesShading;
 
         int _mesh;
@@ -113,6 +114,10 @@ namespace Mdk::Game::Objects
 
         // Pieces' triangles batched by surface; sparks' by palette colour.
         void AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const Level::ArenaBand& bands);
+
+        // A piece a mod replaced, by itself; false: it isn't replaced.
+        bool DrawSwapped(const Scripts::Debris::Piece& piece, const ObjectView::Look& look, Vector3 center, Quaternion orientation,
+            const Level::ArenaBand& bands);
 
         // The vertex list of a surface's batch this frame (a kept list, emptied).
         std::vector<Engine::Render::Vertex>& PieceBatch(const Engine::Render::Material& material, Engine::Render::DepthBand band);

@@ -1003,6 +1003,9 @@ namespace Mdk::Game::Scripts
         // A global model of the CMI, or one of the arena's.
         std::shared_ptr<Formats::Model> FindModel(const std::string& arena, const std::string& type);
 
+        // The model whose parts an exploding object falls into (its model's name + "D"), or null.
+        std::shared_ptr<Formats::Model> BreakUpModel(const MdkObject& obj);
+
     private:
         // A texture of an arena, or of the level.
         std::shared_ptr<Formats::Texture> FindTexture(const std::string& arena, const std::string& name);

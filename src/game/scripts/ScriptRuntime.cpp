@@ -1589,11 +1589,16 @@ namespace Mdk::Game::Scripts
         Kurt->WhiteFlash = MathF::Min(Kurt->WhiteFlash + MathF::Round(ExplosionFlash / distance), ExplosionFlashMax);
     }
 
-    void ScriptRuntime::BreakUp(MdkObject& obj)
+    std::shared_ptr<Formats::Model> ScriptRuntime::BreakUpModel(const MdkObject& obj)
     {
         constexpr std::string_view BreakUpSuffix = "D";
+        return obj.Model != nullptr ? FindModel(obj.Arena, obj.Model->Name + std::string(BreakUpSuffix)) : nullptr;
+    }
+
+    void ScriptRuntime::BreakUp(MdkObject& obj)
+    {
         constexpr float DropSpread = 1.0f / 16384.0f;
-        auto model = obj.Model != nullptr ? FindModel(obj.Arena, obj.Model->Name + std::string(BreakUpSuffix)) : nullptr;
+        auto model = BreakUpModel(obj);
         if (model == nullptr)
         {
             auto [colour, range] = SparkColours[static_cast<int>(Spark::Fire)];

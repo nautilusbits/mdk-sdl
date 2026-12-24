@@ -68,6 +68,52 @@ namespace Mdk::Game::Objects
         }
     }
 
+    bool ObjectView::DrawPart(const Formats::Model& model, int part, const Look& look, Matrix4x4 transform)
+    {
+        auto swap = Swaps != nullptr ? Swaps->Of(model) : nullptr;
+        if (swap == nullptr || !swap->Parts[part].has_value())
+        {
+            return false;
+        }
+
+        const auto& mesh = *swap->Parts[part];
+        const auto& surfaces = SurfacesOf(*swap, look);
+
+        // Triangles come grouped by material: a draw per run of the same one.
+        for (size_t start = 0, end = 0; start < mesh.Materials.size(); start = end)
+        {
+            while (end < mesh.Materials.size() && mesh.Materials[end] == mesh.Materials[start])
+            {
+                end++;
+            }
+
+            const auto& surface = SurfaceOf(surfaces, mesh.Materials[start]);
+            if (!surface.has_value())
+            {
+                continue;
+            }
+
+            auto corners = static_cast<int>(end - start) * TriangleVertices;
+            int stream = 0;
+            int first = 0;
+            auto vertices = _renderer.Stream(corners, stream, first);
+            if (vertices.empty())
+            {
+                continue;
+            }
+
+            for (auto c = 0; c < corners; c++)
+            {
+                auto index = mesh.Triangles[start * TriangleVertices + c];
+                vertices[c] = Vertex(mesh.Vertices[index], mesh.Uvs[index]);
+            }
+
+            _renderer.Draw(stream, first, corners, *surface, 0, transform);
+        }
+
+        return true;
+    }
+
     ObjectView::Cost ObjectView::CostOf(const MdkObject& obj, const Look& look)
     {
         const auto* layout = obj.Model != nullptr ? LayoutOf(obj.Model, look) : nullptr;
@@ -209,8 +255,7 @@ namespace Mdk::Game::Objects
     {
         for (size_t t = 0; t < mesh.Materials.size(); t++)
         {
-            auto index = mesh.Materials[t];
-            const auto& surface = index >= 0 && index < static_cast<int>(surfaces.size()) ? surfaces[index] : surfaces.back();
+            const auto& surface = SurfaceOf(surfaces, mesh.Materials[t]);
             if (!surface.has_value())
             {
                 continue;
