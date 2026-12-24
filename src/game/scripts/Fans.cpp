@@ -147,6 +147,19 @@ namespace Mdk::Game::Scripts
         }
     }
 
+    void Fans::EachBlowing(const std::function<void(const Column&)>& visit) const
+    {
+        for (const auto& fan : _fans)
+        {
+            if ((fan->Mask & Enabled) == 0 || !IsLive(fan->Arena))
+            {
+                continue;
+            }
+
+            visit(Column{fan->BoxStart, fan->BoxEnd, fan->Strength});
+        }
+    }
+
     float Fans::Query(const std::string& arena, Vector3 point, float vz, int mask, float dt)
     {
         auto found = false;

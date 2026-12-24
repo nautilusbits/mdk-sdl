@@ -42,6 +42,7 @@ namespace Mdk::Game::Objects
 
         AddPieces(scripts.Debris->Pieces(), forward, tick, bands);
         DrawSparks(scripts, tick);
+        DrawDraft(scripts, tick);
         const auto& effects = scripts.Effects->All();
         for (size_t i = 0; i < effects.size(); i++)
         {
@@ -177,6 +178,21 @@ namespace Mdk::Game::Objects
         _sparks->End();
         _renderer.DrawGlows(_sparks->Drops(), Engine::Render::Blend::Alpha, Softness);
         _renderer.DrawGlows(_sparks->Lights(), Engine::Render::Blend::Add, Softness);
+    }
+
+    void EffectsView::DrawDraft(const Scripts::ScriptRuntime& scripts, float tick)
+    {
+        if (_sparks == nullptr)
+        {
+            return;
+        }
+
+        // How deep (units) a mote fades out where it meets a wall.
+        constexpr float Softness = 0.3f;
+        _draft.Begin(static_cast<float>(scripts.TickCount()) - 1.f + tick);
+        scripts.Fans->EachBlowing([this](const Scripts::Fans::Column& column) { _draft.Add(column); });
+        _renderer.DrawGlows(_draft.Motes(), Engine::Render::Blend::Alpha, Softness);
+        _renderer.DrawGlows(_draft.Lights(), Engine::Render::Blend::Add, Softness);
     }
 
     std::vector<Vertex>& EffectsView::PieceBatch(const Material& material, DepthBand band)

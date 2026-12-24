@@ -16,6 +16,7 @@
 #include "game/level/ArenaBand.h"
 #include "game/level/LevelData.h"
 #include "game/level/MaterialResolver.h"
+#include "game/objects/FanDraft.h"
 #include "game/objects/HitSparks.h"
 #include "game/objects/ObjectView.h"
 #include "game/scripts/Debris.h"
@@ -102,9 +103,13 @@ namespace Mdk::Game::Objects
 
         // The particles, or null.
         std::unique_ptr<HitSparks> _sparks;
+        FanDraft _draft;
 
         // The sparks as particles, over the scene.
         void DrawSparks(Scripts::ScriptRuntime& scripts, float tick);
+
+        // The air over the fans, with the particles only.
+        void DrawDraft(const Scripts::ScriptRuntime& scripts, float tick);
 
         // Pieces' triangles batched by surface; sparks' by palette colour.
         void AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const Level::ArenaBand& bands);

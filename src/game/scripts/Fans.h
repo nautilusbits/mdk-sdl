@@ -40,6 +40,17 @@ namespace Mdk::Game::Scripts
         // Whether an arena's objects run (only their fans let out sparks).
         std::function<bool(const std::string&)> IsLive = [](const std::string&) { return true; };
 
+        // The air a fan moves: its box and the speed up it (u/s).
+        struct Column
+        {
+            Vector3 Start;
+            Vector3 End;
+            float Speed = 0.0f;
+        };
+
+        // The enabled fans of the live arenas, for drawing.
+        void EachBlowing(const std::function<void(const Column&)>& visit) const;
+
         int Count() const { return static_cast<int>(_fans.size()); }
 
         // fan_create (0x413a94): a fan on the arena's hotspot hotspot. With

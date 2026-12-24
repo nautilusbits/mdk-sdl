@@ -46,17 +46,19 @@ namespace Mdk::Game::Objects
         static constexpr int Motes = 7;
         // Ticks (30 a second).
         static constexpr float FlashTicks = 3.f;
-        static constexpr float MistTicks = 9.f;
+        static constexpr float MistTicks = 11.f;
         static constexpr float MoteTicksMin = 5.f;
         static constexpr float MoteTicksMax = 13.f;
         static constexpr float EmberTicks = 36.f;
         // Units, and units per tick.
         static constexpr float FlashSize = 0.9f;
-        static constexpr float MistSize = 1.5f;
+        static constexpr float MistSize = 1.4f;
         static constexpr float MoteWidth = 0.09f;
         static constexpr float EmberWidth = 0.13f;
-        static constexpr float DropWidth = 0.32f;
-        static constexpr float SplashWidth = 0.2f;
+        static constexpr float DropWidth = 0.6f;
+        static constexpr float SplashWidth = 0.4f;
+        // Slime is brighter than its palette colour: it was lost before the walls.
+        static constexpr float SlimeShine = 1.7f;
         static constexpr float MoteSpeedMin = 0.15f;
         static constexpr float MoteSpeedMax = 0.6f;
         // The air stops a spark by e in 1 / Drag ticks.

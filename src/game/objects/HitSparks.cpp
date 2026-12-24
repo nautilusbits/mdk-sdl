@@ -56,6 +56,11 @@ namespace Mdk::Game::Objects
         const auto age = _now - burst.Start;
         const auto stuff = StuffOf(piece);
 
+        if (stuff == Stuff::Slime)
+        {
+            colour = colour * SlimeShine;
+        }
+
         // The game's own spark.
         AddStreak(piece.CenterAt(tick), piece.Velocity, stuff == Stuff::Slime ? DropWidth : EmberWidth, age / EmberTicks, stuff, colour);
 
