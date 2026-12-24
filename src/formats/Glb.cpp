@@ -170,6 +170,13 @@ namespace Mdk::Formats
               _bufferViews(Array(&root, "bufferViews")), _textures(Array(&root, "textures")), _images(Array(&root, "images")),
               _skins(Array(&root, "skins"))
         {
+            Spend(_nodes.size());
+            for (auto* node : _nodes)
+            {
+                _owns.emplace(node, OwnOf(*node));
+            }
+
+            Place();
         }
 
         // Nodes' own transforms in place of the file's.
@@ -179,32 +186,12 @@ namespace Mdk::Formats
         std::vector<std::pair<const Json*, Matrix4x4>> Nodes(const Moved& moved = {}) const
         {
             std::vector<std::pair<const Json*, Matrix4x4>> result;
-            std::vector<std::pair<int, Matrix4x4>> stack;
-            auto roots = Roots(_nodes);
-            for (auto it = roots.rbegin(); it != roots.rend(); ++it)
+            result.reserve(_tree.size());
+            for (const auto& [node, parent] : _tree)
             {
-                stack.emplace_back(*it, Matrix4x4::Identity());
-            }
-
-            std::unordered_set<int> seen;
-            while (!stack.empty())
-            {
-                auto [index, parent] = stack.back();
-                stack.pop_back();
-                if (index < 0 || index >= static_cast<int>(_nodes.size()) || !seen.insert(index).second)
-                {
-                    continue;
-                }
-
-                auto* node = _nodes[index];
                 auto own = moved.find(node);
-                auto world = (own != moved.end() ? own->second : Local(*node)) * parent;
-                result.emplace_back(node, world);
-                auto children = Array(node, "children");
-                for (auto it = children.rbegin(); it != children.rend(); ++it)
-                {
-                    stack.emplace_back(GetInt32(**it), world);
-                }
+                auto world = own != moved.end() ? own->second : _owns.at(node).Local();
+                result.emplace_back(node, parent == NoParent ? world : world * result[parent].second);
             }
 
             return result;
@@ -288,7 +275,8 @@ namespace Mdk::Formats
                 throw InvalidDataException("glTF skin of too many joints");
             }
 
-            Spend(listed.size() * NodeCost);
+            // A skin without joints costs too, over many meshes and frames.
+            Spend((listed.size() + 1) * NodeCost);
             std::vector<Glb::Joint> joints;
             for (auto* j : listed)
             {
@@ -340,11 +328,14 @@ namespace Mdk::Formats
                     end = std::max(end, t.Times.back());
                 }
 
-                auto frames = std::llround(static_cast<double>(end) * Glb::FramesPerSecond) + 1;
-                if (frames > static_cast<long long>(Glb::MaxClipFrames))
+                // Before rounding: a huge number has no whole one.
+                const auto last = static_cast<double>(end) * Glb::FramesPerSecond;
+                if (last > static_cast<double>(Glb::MaxClipFrames - 1))
                 {
                     throw InvalidDataException("glTF animation too long");
                 }
+
+                const auto frames = std::llround(last) + 1;
 
                 Motion motion{std::move(name), {}};
                 for (auto f = 0; f < frames; f++)
@@ -434,6 +425,88 @@ namespace Mdk::Formats
         // Elements read so far.
         mutable size_t _elements = 0;
 
+        // A node's own numbers, read once: a file may hold any amount of them.
+        struct Own
+        {
+            std::vector<float> Matrix;
+            std::vector<float> Scale;
+            std::vector<float> Rotation;
+            std::vector<float> Translation;
+
+            // Its transform: the matrix, else scale, rotation, translation.
+            Matrix4x4 Local() const
+            {
+                if (!Matrix.empty())
+                {
+                    return ToMatrix(Matrix);
+                }
+
+                const auto& s = Scale;
+                const auto& r = Rotation;
+                const auto& t = Translation;
+                auto scale = !s.empty() ? Matrix4x4::CreateScale(s[0], s[1], s[2]) : Matrix4x4::Identity();
+                auto rotation = !r.empty() ? Matrix4x4::CreateFromQuaternion(Quaternion(r[0], r[1], r[2], r[3])) : Matrix4x4::Identity();
+                auto translation = !t.empty() ? Matrix4x4::CreateTranslation(t[0], t[1], t[2]) : Matrix4x4::Identity();
+                return scale * rotation * translation;
+            }
+        };
+
+        // A node of the scene, its parent's place in the tree before it.
+        struct Placed
+        {
+            const Json* Node = nullptr;
+            int Parent = NoParent;
+        };
+
+        static constexpr int NoParent = -1;
+
+        std::unordered_map<const Json*, Own> _owns;
+        // The scene's nodes, parents first.
+        std::vector<Placed> _tree;
+
+        static Own OwnOf(const Json& node)
+        {
+            return Own{Exactly(&node, "matrix", MatrixSize), Exactly(&node, "scale", 3), Exactly(&node, "rotation", 4), Exactly(&node, "translation", 3)};
+        }
+
+        // An array of `count` numbers; of another length, none.
+        static std::vector<float> Exactly(const Json* node, const char* name, size_t count)
+        {
+            auto floats = Floats(node, name);
+            return floats.size() == count ? floats : std::vector<float>{};
+        }
+
+        // Finds the scene's nodes once, each where it's first listed.
+        void Place()
+        {
+            std::vector<std::pair<int, int>> stack;
+            auto roots = Roots(_nodes);
+            for (auto it = roots.rbegin(); it != roots.rend(); ++it)
+            {
+                stack.emplace_back(*it, NoParent);
+            }
+
+            std::unordered_set<int> seen;
+            while (!stack.empty())
+            {
+                auto [index, parent] = stack.back();
+                stack.pop_back();
+                if (index < 0 || index >= static_cast<int>(_nodes.size()) || !seen.insert(index).second)
+                {
+                    continue;
+                }
+
+                auto* node = _nodes[index];
+                const auto at = static_cast<int>(_tree.size());
+                _tree.push_back(Placed{node, parent});
+                auto children = Array(node, "children");
+                for (auto it = children.rbegin(); it != children.rend(); ++it)
+                {
+                    stack.emplace_back(GetInt32(**it), at);
+                }
+            }
+        }
+
         void Spend(size_t elements) const
         {
             _elements += elements;
@@ -448,7 +521,9 @@ namespace Mdk::Formats
         static bool IsFinite(const Matrix4x4& m)
         {
             const auto corners = {Vector3::Zero(), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)};
-            return std::all_of(corners.begin(), corners.end(), [&](Vector3 corner) { return IsFinite(Vector3::Transform(corner, m)); });
+            // The fourth column too: turned to MDK's axes, it reaches the others.
+            return std::isfinite(m.M14 + m.M24 + m.M34 + m.M44)
+                && std::all_of(corners.begin(), corners.end(), [&](Vector3 corner) { return IsFinite(Vector3::Transform(corner, m)); });
         }
 
         // Column-major numbers: System.Numerics' row-vector layout.
@@ -491,24 +566,6 @@ namespace Mdk::Formats
             }
 
             return roots;
-        }
-
-        // A node's transform: its matrix, else scale, rotation, translation.
-        static Matrix4x4 Local(const Json& node)
-        {
-            auto m = Floats(&node, "matrix");
-            if (m.size() == MatrixSize)
-            {
-                return ToMatrix(m);
-            }
-
-            auto s = Floats(&node, "scale");
-            auto r = Floats(&node, "rotation");
-            auto t = Floats(&node, "translation");
-            auto scale = s.size() == 3 ? Matrix4x4::CreateScale(s[0], s[1], s[2]) : Matrix4x4::Identity();
-            auto rotation = r.size() == 4 ? Matrix4x4::CreateFromQuaternion(Quaternion(r[0], r[1], r[2], r[3])) : Matrix4x4::Identity();
-            auto translation = t.size() == 3 ? Matrix4x4::CreateTranslation(t[0], t[1], t[2]) : Matrix4x4::Identity();
-            return scale * rotation * translation;
         }
 
         // A node's animated number: its values at rising times.
@@ -601,30 +658,27 @@ namespace Mdk::Formats
         }
 
         // The tracks' nodes at a time; what isn't animated stays the file's.
-        static Moved At(const std::vector<Track>& tracks, float time)
+        Moved At(const std::vector<Track>& tracks, float time) const
         {
-            std::unordered_map<const Json*, Json> nodes;
+            std::unordered_map<const Json*, Own> nodes;
             for (const auto& t : tracks)
             {
                 auto [node, added] = nodes.try_emplace(t.Node);
+                auto& own = node->second;
                 if (added)
                 {
-                    for (const char* part : {"translation", "rotation", "scale"})
-                    {
-                        if (auto* own = Get(t.Node, part))
-                        {
-                            node->second[part] = *own;
-                        }
-                    }
+                    own = _owns.at(t.Node);
+                    own.Matrix.clear();
                 }
 
-                node->second[t.Path] = t.At(time);
+                auto& part = t.Path == "translation" ? own.Translation : t.Path == "rotation" ? own.Rotation : own.Scale;
+                part = t.At(time);
             }
 
             Moved moved;
-            for (const auto& [node, transform] : nodes)
+            for (const auto& [node, own] : nodes)
             {
-                moved.emplace(node, Local(transform));
+                moved.emplace(node, own.Local());
             }
 
             return moved;
@@ -863,7 +917,7 @@ namespace Mdk::Formats
             }
 
             std::vector<Clip> clips;
-            for (const auto& motion : skin ? motions : std::vector<Reader::Motion>{})
+            for (const auto& motion : skin ? std::span(motions) : std::span<const Reader::Motion>{})
             {
                 Clip clip{motion.Name, {}};
                 for (const auto& frame : motion.Frames)

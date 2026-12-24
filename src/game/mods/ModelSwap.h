@@ -69,6 +69,8 @@ namespace Mdk::Game::Mods
 
         // The most a model's images may take decoded.
         static constexpr size_t MaxImageBytes = size_t{1} << 30;
+        // A broken one costs its decode, whatever it declares.
+        static constexpr int MaxBrokenImages = 8;
 
         // A scene's materials, their PNGs decoded; InvalidDataException past maxBytes.
         static std::vector<Surface> SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes = MaxImageBytes);

@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -245,6 +246,66 @@ TEST_CASE("GlbTests.RefusesBrokenClips")
     // Times that don't rise: the bind matrix's 1, 0.
     CHECK_THROWS_AS(Glb::Read(MovingFile("\"input\":4", "\"input\":3")), InvalidDataException);
     CHECK_THROWS_AS(Glb::Read(MovingFile("K_RUN", std::string(5000, 'A'))), InvalidDataException);
+}
+
+namespace
+{
+    // MovingFile with `from` in its JSON replaced, its two keys at 0 and `end` seconds.
+    std::vector<byte> CraftedClip(const std::string& from, const std::string& to, float end)
+    {
+        constexpr auto JsonAt = 20;
+        constexpr auto BinSize = 188;
+        const auto file = MovingFile();
+        std::string json(file.begin() + JsonAt, file.end() - BinSize - 8);
+        const std::string times = R"("byteOffset":16,"componentType":5126,"count":2,"type":"SCALAR")";
+        const std::string last = R"("byteOffset":120,"componentType":5126,"count":2,"type":"SCALAR")";
+        for (const auto& [old, changed] : {std::pair(times, last), std::pair(from, to)})
+        {
+            REQUIRE(json.find(old) != std::string::npos);
+            json.replace(json.find(old), old.size(), changed);
+        }
+
+        // The keys lie over the bind matrices' last two numbers.
+        std::vector<byte> bin(file.end() - BinSize, file.end() - 2 * sizeof(float));
+        Append(bin, 0.f);
+        Append(bin, end);
+        return Pack(json, bin);
+    }
+}
+
+// A key at 1e38 s: past what a frame's number holds.
+TEST_CASE("GlbTests.RefusesClipsBeyondNumbers")
+{
+    CHECK_THROWS_AS(Glb::Read(CraftedClip("K_RUN", "K_RUN", 1e38f)), InvalidDataException);
+}
+
+// An animated node outside the scene, its numbers nested 200,000 deep: copied, they'd overflow the stack.
+TEST_CASE("GlbTests.OutlivesNestedNodes")
+{
+    constexpr auto Depth = 200000;
+    const std::string node = R"({"name":"HEAD"}],)";
+    const auto nested = R"({"name":"HEAD"},{"translation":)" + std::string(Depth, '[') + std::string(Depth, ']') + "}],";
+    auto file = CraftedClip(node, nested, 1.f);
+    const std::string target = "\"node\":1";
+    const auto at = std::search(file.begin(), file.end(), target.begin(), target.end());
+    REQUIRE(at != file.end());
+    *(at + static_cast<std::ptrdiff_t>(target.size()) - 1) = '4';
+    CHECK_THROWS_AS(Glb::Read(file), InvalidDataException);
+}
+
+// One node listed by the scene many times: sought once, not for each frame of a clip.
+TEST_CASE("GlbTests.ReadsRepeatedRootsOnce")
+{
+    std::string roots = "[0,2";
+    for (auto i = 0; i < 300000; i++)
+    {
+        roots += ",0";
+    }
+
+    const auto file = CraftedClip("[0,2]", roots + "]", 40.f);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(Glb::Read(file).Meshes.size() == 1);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(4));
 }
 
 TEST_CASE("GlbTests.RefusesJointsOutOfRange")

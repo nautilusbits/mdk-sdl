@@ -61,6 +61,7 @@ namespace Mdk::Game::Mods
     {
         std::vector<Surface> surfaces;
         size_t bytes = 0;
+        auto broken = 0;
         for (const auto& m : scene.Materials)
         {
             surfaces.push_back(Surface{m.Name, ToSrgb(m.Colour), m.Png ? Decode(*m.Png) : std::nullopt});
@@ -69,6 +70,12 @@ namespace Mdk::Game::Mods
             if (bytes > maxBytes)
             {
                 throw InvalidDataException("glTF images too large together");
+            }
+
+            broken += m.Png && !image ? 1 : 0;
+            if (broken > MaxBrokenImages)
+            {
+                throw InvalidDataException("glTF of too many broken images");
             }
         }
 

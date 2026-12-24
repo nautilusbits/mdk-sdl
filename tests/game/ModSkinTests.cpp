@@ -132,6 +132,20 @@ TEST_CASE("ModSkinTests.MixesClips")
     Near(Vector3(1, 0, 13), skin->Pose("K_FALL", 0.f)[1]);
 }
 
+// Animations without a frame, and a skin without a triangle, have nothing to show.
+TEST_CASE("ModSkinTests.DropsEmptyOnes")
+{
+    auto scene = Skinned("HEAD");
+    const std::vector<Matrix4x4> pose(2, Matrix4x4::Identity());
+    scene.Meshes[0].Clips = {{"K_RUN", {}}, {"K_FALL", {pose}}};
+    auto skin = ModSkin::Of(scene);
+    REQUIRE(skin != nullptr);
+    CHECK(!skin->Has("K_RUN"));
+
+    scene.Meshes[0].Primitives[0].Indices.clear();
+    CHECK(ModSkin::Of(scene) == nullptr);
+}
+
 // The same name twice doesn't fit the joints: that animation goes.
 TEST_CASE("ModSkinTests.DropsClipsOfOneName")
 {

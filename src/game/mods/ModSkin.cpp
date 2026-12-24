@@ -112,10 +112,10 @@ namespace Mdk::Game::Mods
             }
         }
 
-        // Animations of one name twice, or of some meshes only, don't fit.
+        // Animations of one name twice, or of some meshes only, don't fit; empty ones have no pose.
         std::erase_if(skin->_clips, [&](const auto& clip)
         {
-            return std::any_of(clip.second.begin(), clip.second.end(), [&](const auto& f) { return f.size() != skin->_joints.size(); });
+            return clip.second.empty() || std::any_of(clip.second.begin(), clip.second.end(), [&](const auto& f) { return f.size() != skin->_joints.size(); });
         });
         if (skin->_vertices.empty() || skin->_clips.empty())
         {
@@ -123,7 +123,8 @@ namespace Mdk::Game::Mods
         }
 
         skin->Finish(scene);
-        return skin;
+        // No triangle: he'd be invisible.
+        return skin->Batches.empty() ? nullptr : skin;
     }
 
     void ModSkin::Finish(const Glb::Scene& scene)

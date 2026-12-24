@@ -331,6 +331,17 @@ TEST_CASE("ModelSwapTests.WeightlessPointsFollowTheirFirstJoint")
     Near(ModelSwap::ToMdk(Vector3(4, 0, 0)), swap->Parts[1]->Vertices[0]);
 }
 
+// A broken image leaves its colour; many of them, each a long decode for nothing, the file.
+TEST_CASE("ModelSwapTests.RefusesManyBrokenImages")
+{
+    Glb::Scene scene;
+    scene.Materials.assign(1, {"BROKEN", Vector4::One(), std::vector<byte>{1, 2, 3}});
+    CHECK(!ModelSwap::SurfacesOf(scene)[0].Image.has_value());
+
+    scene.Materials.assign(1000, scene.Materials[0]);
+    CHECK_THROWS_AS(ModelSwap::SurfacesOf(scene), InvalidDataException);
+}
+
 TEST_CASE("ModelSwapTests.RefusesImagesTooLargeTogether")
 {
     const auto png = Png::Encode(2, 2, std::vector<byte>(16, 255), Png::Channels::Rgba);
