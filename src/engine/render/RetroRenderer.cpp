@@ -687,6 +687,25 @@ namespace Mdk::Engine::Render
         _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Placed(material));
     }
 
+    void Renderer::DrawGlows(std::span<const Glow> glows, Blend blend, float softness)
+    {
+        if (glows.empty())
+        {
+            return;
+        }
+
+        _particles.clear();
+        for (const auto& glow : glows)
+        {
+            Retro::Particle particle{ToVec(glow.Position), glow.Size, ToVec(glow.Colour), glow.Spin, glow.Seed};
+            particle.shape = glow.Axis == Vector3::Zero() ? Retro::ParticleShape::Disc : Retro::ParticleShape::Streak;
+            particle.axis = ToVec(glow.Axis);
+            _particles.push_back(particle);
+        }
+
+        _engine->draw_particles(_particles.data(), _particles.size(), blend == Blend::Add ? Retro::ParticleBlend::Add : Retro::ParticleBlend::Alpha, softness);
+    }
+
     void Renderer::DrawImage(int texture, int palette, Vector2 textureSize, RectangleF source, RectangleF target, Vector4 tint)
     {
         _engine->draw_image(TextureOf(texture), TextureOf(palette), {textureSize.X, textureSize.Y}, ToRect(source), ToRect(target), ToVec(tint));

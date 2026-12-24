@@ -7,6 +7,7 @@
 #include "engine/platform/Display.h"
 #include "engine/render/DepthBands.h"
 #include "engine/render/DebugPanel.h"
+#include "engine/render/Glows.h"
 #include "engine/render/GpuBackend.h"
 #include "engine/render/PointLights.h"
 
@@ -36,6 +37,7 @@ namespace retroeng::render
 {
     class Renderer;
     struct FrameViews;
+    struct Particle;
     struct Material;
 }
 
@@ -465,6 +467,10 @@ namespace Mdk::Engine::Render
         // Queues lines of a mesh (two vertices each) in a material's colour (not a mirror).
         void DrawLines(int mesh, int firstVertex, int vertexCount, const Material& material);
 
+        // Queues soft particles over the scene, mixed by alpha or added; softness: how deep
+        // (units) they fade out where they meet a surface.
+        void DrawGlows(std::span<const Glow> glows, Blend blend, float softness);
+
         // Draws the queued batches (opaque first, then blended) and shows them. With
         // screenshot, also saves the frame as a BMP (a failed write is only reported).
         void Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot = std::nullopt);
@@ -615,6 +621,8 @@ namespace Mdk::Engine::Render
         bool _hasBack = false;
         // The frame's blended draws so far (the enhanced look's queues).
         int _blended = 0;
+        // The glows as the engine's (kept: no allocation per frame).
+        std::vector<retroeng::render::Particle> _particles;
         // Where the frame is seen from: which point lights come first.
         Vector3 _eye;
 

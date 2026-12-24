@@ -22,9 +22,10 @@ namespace Mdk::Game::Objects
     using Level::MaterialResolver;
 
     EffectsView::EffectsView(Engine::Render::Renderer& renderer, std::shared_ptr<MaterialResolver> resolver, Level::LevelData& level,
-        Engine::Render::Shading sprites)
+        Engine::Render::Shading sprites, Sparks sparks)
         : _renderer(renderer), _resolver(std::move(resolver)), _level(level), _spritesShading(sprites),
-          _mesh(renderer.CreateDynamicMesh(MaxVertices))
+          _mesh(renderer.CreateDynamicMesh(MaxVertices)),
+          _sparks(sparks == Sparks::Particles ? std::make_unique<HitSparks>() : nullptr)
     {
     }
 
@@ -40,6 +41,7 @@ namespace Mdk::Game::Objects
         auto billboardUp = Vector3::Cross(right, forward);
 
         AddPieces(scripts.Debris->Pieces(), forward, tick, bands);
+        DrawSparks(scripts, tick);
         const auto& effects = scripts.Effects->All();
         for (size_t i = 0; i < effects.size(); i++)
         {
@@ -102,6 +104,11 @@ namespace Mdk::Game::Objects
         for (size_t p = 0; p < pieces.size(); p++)
         {
             const auto& piece = *pieces[p];
+            if (_sparks != nullptr && piece.IsSpark())
+            {
+                continue;
+            }
+
             auto look = LookOf(piece.Arena);
             auto center = piece.CenterAt(tick);
             auto orientation = piece.OrientationAt(tick);
@@ -140,6 +147,36 @@ namespace Mdk::Game::Objects
             _draws.push_back(Queued{static_cast<int>(_vertices.size()), count, key.Material, 0, key.Band});
             _vertices.insert(_vertices.end(), vertices.begin(), vertices.begin() + count);
         }
+    }
+
+    void EffectsView::DrawSparks(Scripts::ScriptRuntime& scripts, float tick)
+    {
+        if (_sparks == nullptr)
+        {
+            return;
+        }
+
+        // How deep (units) a spark fades out where it meets a wall.
+        constexpr float Softness = 0.15f;
+        constexpr float Gamma = 2.2f;
+        _sparks->Begin(static_cast<float>(scripts.TickCount()) - 1.f + tick);
+        for (const auto& piece : scripts.Debris->Pieces())
+        {
+            if (!piece->IsSpark())
+            {
+                continue;
+            }
+
+            // Its colour half turned to the eye: the green range ends in cyan.
+            const auto index = Math::Clamp(piece->ColourBase + piece->ColourRange / 2, 0, LastColour);
+            const auto& rgba = LookOf(piece->Arena).Palette->Rgba;
+            const auto linear = [&](int channel) { return MathF::Pow(rgba[index * 4 + channel] * ByteToUnit, Gamma); };
+            _sparks->Add(*piece, Vector3(linear(0), linear(1), linear(2)), tick);
+        }
+
+        _sparks->End();
+        _renderer.DrawGlows(_sparks->Drops(), Engine::Render::Blend::Alpha, Softness);
+        _renderer.DrawGlows(_sparks->Lights(), Engine::Render::Blend::Add, Softness);
     }
 
     std::vector<Vertex>& EffectsView::PieceBatch(const Material& material, DepthBand band)

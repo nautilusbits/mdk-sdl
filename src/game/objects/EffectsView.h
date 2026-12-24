@@ -16,6 +16,7 @@
 #include "game/level/ArenaBand.h"
 #include "game/level/LevelData.h"
 #include "game/level/MaterialResolver.h"
+#include "game/objects/HitSparks.h"
 #include "game/objects/ObjectView.h"
 #include "game/scripts/Debris.h"
 #include "game/scripts/Ribbon.h"
@@ -38,8 +39,11 @@ namespace Mdk::Game::Objects
     class EffectsView
     {
     public:
+        // How sparks are drawn: the original's triangles, or the enhanced look's particles.
+        enum class Sparks { Triangles, Particles };
+
         EffectsView(Engine::Render::Renderer& renderer, std::shared_ptr<Level::MaterialResolver> resolver, Level::LevelData& level,
-            Engine::Render::Shading sprites);
+            Engine::Render::Shading sprites, Sparks sparks);
 
         // Queues everything for camera, the pieces and effects tick of the way from the last
         // tick's start to now (0-1), each in its band.
@@ -95,6 +99,12 @@ namespace Mdk::Game::Objects
         std::map<std::pair<std::string, std::string>, std::optional<Level::MaterialResolver::Surface>> _sprites;
         std::vector<std::string> _spriteName = std::vector<std::string>(1);
         std::vector<Scripts::Ribbon::Corner> _ribbon;
+
+        // The particles, or null.
+        std::unique_ptr<HitSparks> _sparks;
+
+        // The sparks as particles, over the scene.
+        void DrawSparks(Scripts::ScriptRuntime& scripts, float tick);
 
         // Pieces' triangles batched by surface; sparks' by palette colour.
         void AddPieces(std::span<const std::shared_ptr<Scripts::Debris::Piece>> pieces, Vector3 forward, float tick, const Level::ArenaBand& bands);

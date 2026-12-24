@@ -286,7 +286,8 @@ namespace Mdk::Game
         _scripts->PreparePoses();
         PreloadModels(level);
 
-        _effects = std::make_shared<Objects::EffectsView>(renderer, surfaces, level, EnhancedLook::Sprites(graphics));
+        _effects = std::make_shared<Objects::EffectsView>(renderer, surfaces, level, EnhancedLook::Sprites(graphics),
+            graphics == Flow::Graphics::Enhanced ? Objects::EffectsView::Sparks::Particles : Objects::EffectsView::Sparks::Triangles);
         _scripts->TextureStamped = [surfaces](Formats::Texture& texture) { surfaces->Refresh(texture); };
         _ropes = std::make_shared<RopeView>(renderer, level);
         _sniper = std::make_shared<SniperView>(renderer, *_objects, level, *_hud);
