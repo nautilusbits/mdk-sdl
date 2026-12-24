@@ -34,6 +34,8 @@ namespace Mdk::Game::Menu
             int Height = 0;
             std::vector<byte> Indices;
             std::vector<byte> Palette;
+            // Its name in mods.
+            std::string Name;
         };
 
         explicit VideoPlayer(Ui& ui) : _ui(ui) {}
@@ -64,7 +66,11 @@ namespace Mdk::Game::Menu
         void Brighten(float amount);
 
         // Shows a still image of palette indices with its palette (768 RGB bytes).
-        void ShowStill(int width, int height, std::span<const byte> indices, std::span<const byte> palette);
+        // A mod's image of `name` is drawn instead by the enhanced look.
+        void ShowStill(int width, int height, std::span<const byte> indices, std::span<const byte> palette, const std::string& name);
+
+        // A file's name in mods: "MISC/FLIC/MDK12.FLC" is MDK12 (its frames MDK12_1, MDK12_2...).
+        static std::string NameOf(const std::string& path);
 
         void Stop();
 
@@ -87,6 +93,8 @@ namespace Mdk::Game::Menu
 
         Ui& _ui;
         std::shared_ptr<Formats::Flc> _flc;
+        // The FLC's or the MVE's name in mods.
+        std::string _name;
         std::shared_ptr<Formats::Mve> _mve;
         std::shared_ptr<PalettedImage> _image;
         Vector2 _view = ScreenView::Size;
@@ -96,6 +104,13 @@ namespace Mdk::Game::Menu
         int _soundVoice = 0;
         std::vector<byte> _palette = std::vector<byte>(PaletteBytes);
         std::optional<StillImage> _still;
+
+        // Whether the still's mod image is to be looked up.
+        bool _replaces = false;
+
+        // Gives the still its mod image, if any: only when drawn, so a slow machine doesn't read the
+        // frames it skips.
+        void Replace();
 
         void ShowNext();
 

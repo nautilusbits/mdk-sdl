@@ -1,10 +1,16 @@
 #include "game/menu/VideoPlayer.h"
 
+#include <filesystem>
+#include <utility>
+
 #include "core/Files.h"
 #include "engine/audio/AudioDevice.h"
 #include "formats/Flc.h"
 #include "formats/MdkData.h"
 #include "formats/Mve.h"
+#include "formats/Texture.h"
+#include "game/mods/CanvasImages.h"
+#include "game/mods/ModImages.h"
 
 namespace Mdk::Game::Menu
 {
@@ -20,6 +26,7 @@ namespace Mdk::Game::Menu
             return false;
         }
 
+        _name = NameOf(path);
         _view = ScreenView::Size;
         _time = 0.f;
         ShowNext();
@@ -35,6 +42,7 @@ namespace Mdk::Game::Menu
             return false;
         }
 
+        _name = NameOf(path);
         _view = MovieScreen;
         _time = 0.f;
         if (!NextMovieFrame())
@@ -57,7 +65,7 @@ namespace Mdk::Game::Menu
         }
     }
 
-    void VideoPlayer::ShowStill(int width, int height, std::span<const byte> indices, std::span<const byte> palette)
+    void VideoPlayer::ShowStill(int width, int height, std::span<const byte> indices, std::span<const byte> palette, const std::string& name)
     {
         if (_image == nullptr || _image->Width != width || _image->Height != height)
         {
@@ -70,7 +78,37 @@ namespace Mdk::Game::Menu
 
         _palette.assign(palette.begin(), palette.end());
         _image->SetPalette(Brightened(_palette));
-        _still = StillImage{width, height, std::vector<byte>(indices.begin(), indices.end()), _palette};
+        _still = StillImage{width, height, std::vector<byte>(indices.begin(), indices.end()), _palette, name};
+        _replaces = true;
+    }
+
+    std::string VideoPlayer::NameOf(const std::string& path)
+    {
+        return std::filesystem::path(path).stem().string();
+    }
+
+    void VideoPlayer::Replace()
+    {
+        if (!std::exchange(_replaces, false))
+        {
+            return;
+        }
+
+        const auto mods = _ui.CanvasMods();
+        if (mods == nullptr)
+        {
+            return;
+        }
+
+        Formats::Texture texture;
+        texture.Name = _still->Name;
+        texture.Width = _still->Width;
+        texture.Height = _still->Height;
+        texture.Indices = _still->Indices;
+        _image->Replace(mods, texture, _palette);
+
+        // A video's frames would fill the memory: each is needed once.
+        mods->Trim();
     }
 
     void VideoPlayer::Stop()
@@ -115,6 +153,7 @@ namespace Mdk::Game::Menu
             return;
         }
 
+        Replace();
         auto& view = *_ui.View;
         view.Layout(ScreenView::Fit::Inside, _view);
         _image->Draw(view, (_view - _image->Size()) / 2.f);
@@ -129,7 +168,7 @@ namespace Mdk::Game::Menu
             return;
         }
 
-        ShowStill(_flc->Width(), _flc->Height(), _flc->Indices, _flc->Palette);
+        ShowStill(_flc->Width(), _flc->Height(), _flc->Indices, _flc->Palette, Mods::CanvasImages::FrameName(_name, _flc->Frame()));
         if (FrameShown)
         {
             FrameShown(_flc->Frame());
@@ -159,7 +198,7 @@ namespace Mdk::Game::Menu
             return false;
         }
 
-        ShowStill(_mve->Width(), _mve->Height(), _mve->Indices(), _mve->Palette);
+        ShowStill(_mve->Width(), _mve->Height(), _mve->Indices(), _mve->Palette, Mods::CanvasImages::FrameName(_name, _mve->Frame()));
         if (FrameShown)
         {
             FrameShown(_mve->Frame());

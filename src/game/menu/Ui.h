@@ -239,8 +239,11 @@ namespace Mdk::Game::Menu
 
         void SetPalette(std::span<const byte> paletteRgb);
 
-        // Draws it at `at` of the view, at its size.
-        void Draw(const ScreenView& view, Vector2 at);
+        // Gives it a mod's image of the texture's name, if any (until the indices change).
+        void Replace(const std::shared_ptr<Game::Mods::ModImages>& mods, const Formats::Texture& texture, std::span<const byte> paletteRgb);
+
+        // Draws it at `at` of the view, at its size, tinted (alpha fades it).
+        void Draw(const ScreenView& view, Vector2 at, Vector4 tint = Vector4::One());
 
     private:
         static constexpr int PaletteBytes = 256 * 4;

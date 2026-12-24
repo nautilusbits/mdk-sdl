@@ -403,6 +403,23 @@ TEST_CASE("FlowTests.SplashFadesPalettes")
     CHECK(IntroSplash::Blend(from, to, 1.f) == std::vector<byte>{200});
 }
 
+// With mods the splash is two pictures that fade as its palettes do.
+TEST_CASE("FlowTests.TheSplashsPicturesFadeLikeItsPalettes")
+{
+    const auto shown = [](int from, int to, float t)
+    {
+        // A pixel of 100 in the first picture and 200 in the second.
+        const auto mix = IntroSplash::MixOf(from, to, t);
+        return 100.f * mix.First * (1.f - mix.Cover) + 200.f * mix.Second * mix.Cover;
+    };
+
+    CHECK(shown(0, 1, 0.5f) == doctest::Approx(50.f));
+    CHECK(shown(1, 1, 0.5f) == doctest::Approx(100.f));
+    CHECK(shown(1, 2, 0.5f) == doctest::Approx(150.f));
+    CHECK(shown(2, 2, 0.5f) == doctest::Approx(200.f));
+    CHECK(shown(2, 0, 0.75f) == doctest::Approx(50.f));
+}
+
 TEST_CASE("FlowTests.EndMovieFlash")
 {
     const std::pair<int, float> rows[] = {{209, 0.f}, {233, 1.f}, {260, 0.f}};

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/DotNet.h"
+#include "formats/Png.h"
 
 namespace Mdk::Formats
 {
@@ -37,7 +38,13 @@ namespace Mdk::Game::Menu
         // The cursor at `scale` pixels per pixel, or null without it.
         static std::optional<Image> Build(const Formats::Fti& fti, int scale);
 
+        // A mod's picture of the cursor (premultiplied, any size) at the original's size and hotspot.
+        static Image Fit(const Formats::Png::Image& picture, const Image& original);
+
     private:
+        // The mods' picture of the cursor (images/ARROW.png), or null.
+        static std::optional<Formats::Png::Image> Picture(Ui& ui);
+
         static constexpr const char* Sprite = "ARROW";
         static constexpr int SpriteOffset = 4;
         static constexpr int Channels = 4;

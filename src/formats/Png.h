@@ -11,7 +11,7 @@
 namespace Mdk::Formats
 {
     // PNG images of 8-bit channels, not interlaced: written as RGB or RGBA (rows unfiltered),
-    // read as grey, grey and alpha, RGB or RGBA (every row filter), always into RGBA8.
+    // read as grey, grey and alpha, RGB, RGBA or a palette's (every row filter), always into RGBA8.
     //   signature, IHDR (width, height, depth 8, colour type), IDAT... (zlib: per row a filter byte, then
     //   the row), IEND; each chunk: u32 length, type, data, CRC-32 (big-endian)
     struct Png
@@ -47,6 +47,7 @@ namespace Mdk::Formats
         // Colour types (IHDR byte 9) and their bytes per pixel.
         static constexpr byte Grey = 0;
         static constexpr byte Rgb = 2;
+        static constexpr byte Indexed = 3;
         static constexpr byte GreyAlpha = 4;
         static constexpr byte RgbAlpha = 6;
 
@@ -56,6 +57,13 @@ namespace Mdk::Formats
         static constexpr byte FilterUp = 2;
         static constexpr byte FilterAverage = 3;
         static constexpr byte FilterPaeth = 4;
+
+        // A palette image's colours as RGBA8 (PLTE, and tRNS for the first ones' alpha); black past them.
+        using Colours = std::array<byte, 256 * Rgba>;
+        static void ReadColours(std::span<const byte> plte, Colours& colours);
+        static void ReadCovers(std::span<const byte> trns, Colours& colours);
+
+        static std::vector<byte> FromColours(const std::vector<byte>& raw, int width, int height, const Colours& colours);
 
         static std::tuple<int, int, byte> ReadHeader(std::span<const byte> header);
         static int BytesPerPixel(byte type);

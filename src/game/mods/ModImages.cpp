@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 #include <limits>
+#include <new>
 #include <unordered_set>
 
 #include "core/Console.h"
@@ -113,7 +114,8 @@ namespace Mdk::Game::Mods
         }
         catch (const std::exception& e)
         {
-            if (!IsReadError(e))
+            // One too big for the memory is a broken one too, not the game's end.
+            if (!IsReadError(e) && dynamic_cast<const std::bad_alloc*>(&e) == nullptr)
             {
                 throw;
             }
@@ -152,7 +154,8 @@ namespace Mdk::Game::Mods
 
     void ModImages::Trim()
     {
-        _decoded.clear();
+        // A broken file stays known: read again, it would be reported again.
+        std::erase_if(_decoded, [](const auto& file) { return file.second != nullptr; });
     }
 
     std::optional<ModFile> ModImages::FirstFile(const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette)

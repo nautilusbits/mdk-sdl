@@ -70,6 +70,12 @@ namespace Mdk::Formats
         auto height = 0;
         byte type = 0;
         std::vector<byte> data;
+        Colours colours{};
+        for (size_t i = Rgba - 1; i < colours.size(); i += Rgba)
+        {
+            colours[i] = Opaque;
+        }
+
         auto length = static_cast<int>(bytes.size());
         auto at = static_cast<int>(Signature.size());
         while (at + 8 <= length)
@@ -86,6 +92,14 @@ namespace Mdk::Formats
             if (name == "IHDR")
             {
                 std::tie(width, height, type) = ReadHeader(chunk);
+            }
+            else if (name == "PLTE")
+            {
+                ReadColours(chunk, colours);
+            }
+            else if (name == "tRNS" && type == Indexed)
+            {
+                ReadCovers(chunk, colours);
             }
             else if (name == "IDAT")
             {
@@ -110,7 +124,42 @@ namespace Mdk::Formats
         auto bpp = BytesPerPixel(type);
         auto raw = ZLib::DecompressExactly(data, (width * bpp + 1) * height);
         Unfilter(raw, width * bpp, bpp, height);
-        return Image{width, height, ToRgba(raw, width, height, bpp)};
+        return Image{width, height, type == Indexed ? FromColours(raw, width, height, colours) : ToRgba(raw, width, height, bpp)};
+    }
+
+    void Png::ReadColours(std::span<const byte> plte, Colours& colours)
+    {
+        constexpr int channels = 3;
+        const auto count = Math::Min(plte.size() / channels, colours.size() / Rgba);
+        for (size_t i = 0; i < count; i++)
+        {
+            std::copy_n(plte.begin() + i * channels, channels, colours.begin() + i * Rgba);
+        }
+    }
+
+    void Png::ReadCovers(std::span<const byte> trns, Colours& colours)
+    {
+        const auto count = Math::Min(trns.size(), colours.size() / Rgba);
+        for (size_t i = 0; i < count; i++)
+        {
+            colours[i * Rgba + Rgba - 1] = trns[i];
+        }
+    }
+
+    std::vector<byte> Png::FromColours(const std::vector<byte>& raw, int width, int height, const Colours& colours)
+    {
+        std::vector<byte> rgba(static_cast<size_t>(width) * height * Rgba);
+        auto target = rgba.begin();
+        for (auto y = 0; y < height; y++)
+        {
+            const auto row = std::span(raw).subspan(static_cast<size_t>(y) * (width + 1) + 1, width);
+            for (const auto index : row)
+            {
+                target = std::copy_n(colours.begin() + index * Rgba, Rgba, target);
+            }
+        }
+
+        return rgba;
     }
 
     std::tuple<int, int, byte> Png::ReadHeader(std::span<const byte> header)
@@ -128,7 +177,8 @@ namespace Mdk::Formats
     {
         switch (type)
         {
-            case Grey: return 1;
+            case Grey:
+            case Indexed: return 1;
             case GreyAlpha: return 2;
             case Rgb: return 3;
             case RgbAlpha: return Rgba;

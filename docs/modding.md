@@ -94,7 +94,7 @@ as-is: see the legal note.
 
 ## Textures and images
 
-- PNG, 8-bit RGB or RGBA (grey works), not interlaced. Any resolution; keep the original's aspect
+- PNG, 8-bit RGB, RGBA or with a palette (grey works), not interlaced. Any resolution; keep the original's aspect
   ratio (UVs are unchanged: a 64 x 32 texture should stay 2:1, e.g. 512 x 256).
 - Alpha is honoured: 3D surfaces and sprites cut it at half cover; 2D images blend it.
 - Animated textures: either one PNG per frame (`NAME_0.png` ... `NAME_<n-1>.png`, all one size), or
@@ -113,9 +113,15 @@ as-is: see the legal note.
   keep them, scaled, and the ends meet.
 - The briefings' pictures, by name only (not exported): `images/L1_INTRM.png`, `L1_MAP.png` ...
   `L5_MAP.png`, 600 x 360.
+- The start and the menu, by name only too (600 x 360): `images/INTRO1A_1.png` and `INTRO1A_2.png`
+  (the logo, then the publishers), the slides `MDKS_001.png` ... `MDKS_008.png`.
+- Videos, a PNG per frame counted from 1: the menu's `images/MDK12_1.png` ... `MDK12_82.png`, the end's
+  `MDKEND_<n>.png` and `MDKBZK_<n>.png`. Frames without one stay. Each is read as it is shown,
+  34 ms apart: 1800 x 1080 with a palette takes about 13 ms.
+- The mouse cursor: `images/ARROW.png`, any multiple of 8 x 17, its tip in the top left corner.
 
 Not replaceable: effects' sprites (explosions, sparks), the fall's and the stream's 3D views (but
-Kurt in the fall: "One mesh over many parts"), videos.
+Kurt in the fall: "One mesh over many parts").
 
 ### Example: replace a floor texture (LEVEL3's start)
 

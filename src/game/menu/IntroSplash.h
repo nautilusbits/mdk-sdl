@@ -26,10 +26,23 @@ namespace Mdk::Game::Menu
     // after the end movies. A 600 x 360 still (MISC/OPTIONS.BNI: two 768-byte palettes, then
     // run-length rows, 0x426e04) whose palette fades; any key skips it.
     //   black ──1 s──► palette 1 ──3 s──► ──2 s──► palette 2 ──3 s──► ──1 s──► black
+    // With mods' images it is two pictures, one a palette, that fade alike (INTRO1A_1, INTRO1A_2).
     class IntroSplash
     {
     public:
         IntroSplash(Ui& ui, const Formats::Bni& options);
+
+        // How a step's moment is drawn with two pictures: the first's light, then the second's
+        // light and cover over it.
+        struct Mix
+        {
+            float First = 0;
+            float Second = 0;
+            float Cover = 0;
+        };
+
+        // The mix `t` of the way between two of the palettes (0 black, 1, 2).
+        static Mix MixOf(int from, int to, float t);
 
         // Read-only outside (C#: private set).
         bool Done() const { return _done; }
@@ -67,6 +80,8 @@ namespace Mdk::Game::Menu
         Ui& _ui;
         std::vector<std::vector<byte>> _palettes;
         std::shared_ptr<PalettedImage> _image;
+        // The two pictures, with mods only.
+        std::vector<std::shared_ptr<PalettedImage>> _pictures;
         int _step = 0;
         float _time = 0;
         bool _done = false;

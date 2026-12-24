@@ -61,14 +61,14 @@ namespace Mdk::Game::Menu
             if (_last.has_value())
             {
                 const auto& last = *_last;
-                _video.ShowStill(last.Width, last.Height, last.Indices, last.Palette);
+                _video.ShowStill(last.Width, last.Height, last.Indices, last.Palette, last.Name);
             }
 
             return;
         }
 
         const auto& gif = _images[_image - 1];
-        _video.ShowStill(gif->Width(), gif->Height(), gif->Indices(), gif->Palette);
+        _video.ShowStill(gif->Width(), gif->Height(), gif->Indices(), gif->Palette, VideoPlayer::NameOf(std::vformat(ImagePath, std::make_format_args(_image))));
     }
 
     void Slideshow::Load()

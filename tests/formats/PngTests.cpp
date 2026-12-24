@@ -137,6 +137,33 @@ TEST_CASE("PngTests.DecodesEveryFilter")
     }
 }
 
+// A palette image: a mod's video frames are a third as large so, and quicker to read.
+TEST_CASE("PngTests.DecodesAPalette")
+{
+    const std::vector<byte> palette = {10, 20, 30, 40, 50, 60, 70, 80, 90};
+    const std::vector<byte> covers = {255, 128};
+    const auto build = [&](std::vector<byte> rows)
+    {
+        std::vector<byte> stream = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+        std::vector<byte> header(13);
+        WriteInt32BigEndian(header, 0, 3);
+        WriteInt32BigEndian(header, 4, 1);
+        header[8] = 8;
+        header[9] = 3;
+        Chunk(stream, "IHDR", header);
+        Chunk(stream, "PLTE", palette);
+        Chunk(stream, "tRNS", covers);
+        Chunk(stream, "IDAT", ZLib::Compress(rows, ZLib::Level::Fastest));
+        Chunk(stream, "IEND", {});
+        return stream;
+    };
+
+    CHECK(std::vector<byte>{70, 80, 90, 255, 10, 20, 30, 255, 40, 50, 60, 128} == Png::Decode(build({0, 2, 0, 1})).Rgba);
+
+    // A colour past the palette is black, not read past its end.
+    CHECK(std::vector<byte>{0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 255} == Png::Decode(build({0, 3, 255, 0})).Rgba);
+}
+
 TEST_CASE("PngTests.RejectsOtherFiles")
 {
     CHECK_THROWS_AS(Png::Decode(std::vector<byte>{1, 2, 3, 4, 5, 6, 7, 8, 9}), InvalidDataException);

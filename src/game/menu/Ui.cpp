@@ -202,9 +202,14 @@ namespace Mdk::Game::Menu
         std::span<const byte> paletteRgb, const std::shared_ptr<Game::Mods::ModImages>& mods)
     {
         auto image = std::make_shared<PalettedImage>(renderer, texture.Width, texture.Height, texture.Indices, paletteRgb);
-        Game::Mods::CanvasImages::Replace(renderer, mods, texture.Name, texture, *Formats::Palette::FromRgb(paletteRgb),
-            image->_texture, image->_palette);
+        image->Replace(mods, texture, paletteRgb);
         return image;
+    }
+
+    void PalettedImage::Replace(const std::shared_ptr<Game::Mods::ModImages>& mods, const Formats::Texture& texture,
+        std::span<const byte> paletteRgb)
+    {
+        Game::Mods::CanvasImages::Replace(_renderer, mods, texture.Name, texture, *Formats::Palette::FromRgb(paletteRgb), _texture, _palette);
     }
 
     void PalettedImage::SetIndices(std::span<const byte> indices)
@@ -221,9 +226,9 @@ namespace Mdk::Game::Menu
         }
     }
 
-    void PalettedImage::Draw(const ScreenView& view, Vector2 at)
+    void PalettedImage::Draw(const ScreenView& view, Vector2 at, Vector4 tint)
     {
         _renderer.DrawImage(_texture, _palette, Size(), RectangleF(0.f, 0.f, static_cast<float>(Width), static_cast<float>(Height)),
-            view.ToCanvas(RectangleF(at.X, at.Y, static_cast<float>(Width), static_cast<float>(Height))), Vector4::One());
+            view.ToCanvas(RectangleF(at.X, at.Y, static_cast<float>(Width), static_cast<float>(Height))), tint);
     }
 }
