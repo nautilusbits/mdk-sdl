@@ -78,6 +78,9 @@ namespace Mdk::Game::DevTools
         // "view flat wireframe": the scene's debug views together; "view normal": none.
         static std::string View(ICommandTarget& target, const Args& args);
 
+        // "renderer view flat|wireframe", "renderer ascii green": runs "view" or "style".
+        static std::string Render(const CommandRegistry& registry, const Args& args);
+
         // The mods found (on or off), then what the level took from them.
         //   Clean walls (clean-walls) on, priority 0
         //   HD textures (Real-ESRGAN) (hd-textures) off, priority -100

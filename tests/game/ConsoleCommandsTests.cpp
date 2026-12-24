@@ -258,7 +258,11 @@ struct ConsoleCommandsTests
     FakeGame _game{_level};
     CommandRegistry _registry;
 
-    ConsoleCommandsTests() { ConsoleCommands::Register(_registry, _game); }
+    ConsoleCommandsTests()
+    {
+        ConsoleCommands::Register(_registry, _game);
+        EngineCommands::Register(_registry, _game);
+    }
 
     std::string Run(const std::string& line) { return Str::Join("\n", _registry.Run(line)); }
 };
@@ -385,6 +389,27 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GraphsAndViewsAreR
     CHECK((SceneView::Flat | SceneView::Wireframe) == _game.ViewSet);
     CHECK("view normal" == Run("view normal"));
     CHECK(SceneView::Normal == _game.ViewSet);
+}
+
+// SkyNET's spelling of "view" and "style".
+TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.RendererSetsViewsAndStyles")
+{
+    using Engine::Render::SceneView;
+
+    CHECK("view flat wireframe" == Run("renderer view Flat|Wireframe"));
+    CHECK((SceneView::Flat | SceneView::Wireframe) == _game.ViewSet);
+    CHECK("view unlit" == Run("render view unlit"));
+    CHECK(SceneView::Unlit == _game.ViewSet);
+    CHECK("view unlit" == Run("renderer view"));
+
+    CHECK("style ascii green" == Run("renderer ascii green"));
+    CHECK(SceneStyle::Ascii == _game.SceneStyleSet);
+    CHECK("style ascii\nview unlit" == Run("renderer"));
+
+    CHECK(Str::StartsWith(Run("renderer sideways"), "Usage: renderer"));
+    CHECK(Str::StartsWith(Run("renderer view flat|"), "Usage"));
+    CHECK(Str::StartsWith(Run("renderer view |"), "Usage"));
+    CHECK(SceneView::Unlit == _game.ViewSet);
 }
 
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.GiveTakesOneOrAll")

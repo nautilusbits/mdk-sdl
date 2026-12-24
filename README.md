@@ -387,7 +387,8 @@ scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`,
 | `stats`, `version` | the last second's frames, draws and memory; the build and the GPU |
 | `bind <key> ["command; command"]`, `unbind <key>`, `unbindall`, `bindlist` | keys and mouse buttons that run commands in a level (saved): `bind f5 "god; noclip"`, `bind "left mouse" pos`; the key's game action stays |
 | `debug [0\|1\|2\|3\|on\|off]` | the debug overlay (above): 1 (`on`) the table, 2 and graphs, 3 and labels at the enemies; alone: off, or the last one shown |
-| `view [normal \| flat, wireframe, unlit]` | RetroEng's debug views of the scene, also together (`view flat wireframe`); this session only |
+| `view [normal \| flat, wireframe, unlit]` | RetroEng's debug views of the scene, also together (`view flat wireframe` or `view flat\|wireframe`); this session only |
+| `renderer`, `render [normal\|ascii\|engraving] [colour]`, `renderer view [...]` | `style` and `view` in one, as in SkyNET (`renderer view flat\|wireframe`); alone: both now |
 | `fps [on\|off]`, `help [command]`, `echo <text>`, `clear`, `quit` (`exit`) | the FPS line (saved), the commands or one of them, print, clear the log, quit |
 
 ### The 1996 beta demo

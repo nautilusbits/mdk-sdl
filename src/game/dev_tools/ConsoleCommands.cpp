@@ -20,6 +20,12 @@ namespace Mdk::Game::DevTools
 
         constexpr const char* DebugUsage = "debug [0|1|2|3|on|off]";
         constexpr const char* ViewUsage = "view [normal | flat, wireframe, unlit]";
+        constexpr const char* RendererUsage =
+            "renderer [normal|ascii|engraving] [source|green|amber] | renderer view [normal|flat|wireframe|unlit]";
+        constexpr const char* ViewWord = "view";
+        constexpr const char* StyleWord = "style";
+        // Joins views in one word: "flat|wireframe".
+        constexpr char ViewJoint = '|';
 
         // Enum.TryParse(ignoreCase: true) + Enum.IsDefined: a member's name or its number.
         template <typename TEnum, size_t N>
@@ -108,7 +114,8 @@ namespace Mdk::Game::DevTools
         }
 
         auto view = SceneView::Normal;
-        for (const auto& word : args)
+        auto words = Str::Split(Str::Join(" ", args), std::string{' ', ViewJoint});
+        for (const auto& word : words)
         {
             auto found = Views.find(Str::ToLower(word));
             if (found == Views.end())
@@ -120,7 +127,21 @@ namespace Mdk::Game::DevTools
         }
 
         target.SetView(view);
-        return std::format("view {}", Str::ToLower(Str::Join(" ", args)));
+        return std::format("view {}", Str::ToLower(Str::Join(" ", words)));
+    }
+
+    std::string ConsoleCommands::Render(const CommandRegistry& registry, const Args& args)
+    {
+        auto view = registry.Find(ViewWord);
+        auto style = registry.Find(StyleWord);
+        if (args.empty())
+        {
+            return std::format("{}\n{}", style->Run({}), view->Run({}));
+        }
+
+        auto isView = Str::EqualsIgnoreCase(args[0], ViewWord);
+        auto output = isView ? view->Run({args.begin() + 1, args.end()}) : style->Run(args);
+        return Str::StartsWith(output, "Usage") ? Usage(RendererUsage) : output;
     }
 
     const std::map<std::string, Engine::Render::AntiAliasing>& ConsoleCommands::AntiAliasings()
@@ -184,6 +205,10 @@ namespace Mdk::Game::DevTools
         registry.Add({"view", ViewUsage, [t](const Args& args) { return View(*t, args); }, std::nullopt,
             "RetroEng's debug views of the scene, also together",
             [](size_t) { return std::vector<std::string>{"normal", "flat", "wireframe", "unlit"}; }});
+        registry.Add({"renderer", RendererUsage, [r = &registry](const Args& args) { return Render(*r, args); }, std::vector<std::string>{"render"},
+            "\"style\" and \"view\" in one, as in SkyNET; alone: both now",
+            [](size_t index) { return index == 0 ? std::vector<std::string>{"normal", "ascii", "engraving", ViewWord}
+                : std::vector<std::string>{"normal", "flat", "wireframe", "unlit", "source", "green", "amber"}; }});
         registry.Add({"mods", "mods", [t](const Args&) { return Mods(*t); }, std::nullopt,
             "the mods and what the level took from them"});
         registry.Add({"quit", "quit", [t](const Args&) { return Quit(*t); }, std::vector<std::string>{"exit"},
