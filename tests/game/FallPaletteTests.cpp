@@ -75,6 +75,16 @@ TEST_CASE("FallPaletteTests.ColourZeroWhitensOnlyInTheFirstSecond")
     CHECK_FALSE(palette.Set(0.5f, 0.f, FallPalette::Zero::Kept));
 }
 
+// A mod's image gets the effects as a factor and an addition: the palette's colours.
+TEST_CASE("FallPaletteTests.TheFactorAndTheAdditionMakeItsColours")
+{
+    auto palette = Grey();
+    palette.Set(0.5f, 10.f / ByteMax, FallPalette::Zero::Kept);
+    const auto added = palette.Added();
+    CHECK(100.f * palette.Factor() + added.X * ByteMax == doctest::Approx(palette.Rgba[100 * Channels]).epsilon(0.01));
+    CHECK(100.f * palette.Factor() + added.Y * ByteMax == doctest::Approx(palette.Rgba[100 * Channels + 1]).epsilon(0.01));
+}
+
 TEST_CASE("FallPaletteTests.RedRisesOnColoursOneTo254")
 {
     auto palette = Grey();

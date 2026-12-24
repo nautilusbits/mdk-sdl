@@ -37,6 +37,19 @@ namespace Mdk::Game::Fall
         // Half the track's width at row j from its start.
         static int TrackWidth(int j) { return j < TrackRamp ? ToInt(MathF::Round(TrackNarrow + TrackWiden * j)) : TrackWide; }
 
+        // A piece of the track: from a texel row to another, its half width at each.
+        struct Strip
+        {
+            float Top = 0;
+            float Bottom = 0;
+            float TopHalf = 0;
+            float BottomHalf = 0;
+        };
+
+        // The track UpdateTrack writes, as shapes for a mod's image of it: the widening start,
+        // then the rest down to the bottom.
+        static std::array<Strip, 2> Track(float centreRow);
+
         // Writes the track from the crawler's row down; false when nothing changed.
         bool UpdateTrack(float centreRow);
 

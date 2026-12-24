@@ -115,12 +115,16 @@ as-is: see the legal note.
   `L5_MAP.png`, 600 x 360.
 - The start and the menu, by name only too (600 x 360): `images/INTRO1A_1.png` and `INTRO1A_2.png`
   (the logo, then the publishers), the slides `MDKS_001.png` ... `MDKS_008.png`.
+- The fall, by name only too: `SPACE.png`, `MOON.png`, `EARTH.png`, the ground `LEVELn.png` (1024 x
+  1024) with the crawler's track `PODn.png` (64 x 1024), the crawler `Ln_C0001.png` ...
+  `Ln_C0008.png`; n = 1-5, the falls' order. The ground needs its track. A ground from a mod also gets a
+  smooth haze instead of the dithered one.
 - Videos, a PNG per frame counted from 1: the menu's `images/MDK12_1.png` ... `MDK12_82.png`, the end's
   `MDKEND_<n>.png` and `MDKBZK_<n>.png`. Frames without one stay. Each is read as it is shown,
   34 ms apart: 1800 x 1080 with a palette takes about 13 ms.
 - The mouse cursor: `images/ARROW.png`, any multiple of 8 x 17, its tip in the top left corner.
 
-Not replaceable: effects' sprites (explosions, sparks), the fall's and the stream's 3D views (but
+Not replaceable: effects' sprites (explosions, sparks), the fall's models and the stream's 3D view (but
 Kurt in the fall: "One mesh over many parts").
 
 ### Example: replace a floor texture (LEVEL3's start)

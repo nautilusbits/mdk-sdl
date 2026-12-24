@@ -1,5 +1,6 @@
 // A mod's image on a model, unlit: filtered texels, times the material's colour, plus the
-// parameters (the fall's palette effects: whitening, the red of death).
+// parameters (the fall's palette effects: whitening, the red of death). The blended pass uses its
+// cover, times the colour's; it comes premultiplied.
 
 #include "draw.hlsli"
 
@@ -22,6 +23,7 @@ VertexOut vs_main(DrawVertex input)
 
 float4 ps_main(VertexOut input) : SV_Target
 {
-    float3 colour = image.Sample(image_sampler, input.uv).rgb;
-    return scene_colour(float4(saturate(colour * material_colour.rgb + material_parameters.rgb), 1.0));
+    float4 texel = image.Sample(image_sampler, input.uv);
+    float3 colour = texel.rgb / max(texel.a, 1.0 / 255.0);
+    return scene_colour(float4(saturate(colour * material_colour.rgb + material_parameters.rgb), texel.a * material_colour.a));
 }

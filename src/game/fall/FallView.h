@@ -129,11 +129,25 @@ namespace Mdk::Game::Fall
         static Matrix4x4 ExplosionTurn();
         static constexpr float ExplosionMinScale = 0.01f;
 
-        // An index texture and its size.
+        // What the mods' images of a fall may take, decoded (a 4x set: about 100 MB).
+        static constexpr size_t HdLimit = size_t{512} * 1024 * 1024;
+        // What a mod's image loses on each side, in the original's texels: its filtered edge
+        // would take in the other side's.
+        static constexpr float HdTrim = 0.5f;
+
+        // An index texture and its size; a mod's image of it, drawn instead.
         struct Image
         {
             int Texture = 0;
             Vector2 Size{};
+            std::optional<int> Hd;
+        };
+
+        // A quad's corner: on the view (pixels) and in its texture (0-1).
+        struct Corner
+        {
+            Vector2 Screen;
+            Vector2 Uv;
         };
 
         struct BackDraw
@@ -150,12 +164,20 @@ namespace Mdk::Game::Fall
         int _spacePalette = 0;
         int _whitePalette = 0;
         std::unique_ptr<FallGround> _ground;
-        int _groundTexture = 0;
+        // Mods' images of the ground and the track are drawn apart: the track isn't written into them.
+        Image _groundImage;
+        std::optional<int> _track;
+        size_t _hdBytes = 0;
         std::vector<Image> _crawler;
         Image _space;
         Image _moon;
         Image _earth;
         std::vector<int> _haze;
+        // Beside a mod's ground: the haze's frames, and an image of the one shown, smooth, for the
+        // wind level (made again when either changes).
+        std::vector<std::vector<byte>> _hazeFrames;
+        int _softHaze = 0;
+        std::pair<int, int> _softHazeOf{-1, -1};
         int _backMesh = 0;
         int _radarMesh = 0;
         int _trailMesh = 0;
@@ -168,7 +190,12 @@ namespace Mdk::Game::Fall
         // A palette entry (768 RGB bytes); colour 0 is forced to black.
         static std::shared_ptr<Formats::Palette> PaletteOf(const Formats::Bni& bni, const std::string& name);
 
-        Image MakeImage(const Formats::Texture& texture);
+        // An image; `mods` may have one of its name, with this palette's colours.
+        Image MakeImage(const Formats::Texture& texture, const Formats::Palette& palette, const std::shared_ptr<Mods::ModImages>& mods);
+
+        // A mod's image of a texture, if any; none past the memory they may take together.
+        std::optional<int> HdOf(const Formats::Texture& texture, const Formats::Palette& palette,
+            const std::shared_ptr<Mods::ModImages>& mods);
 
         // A haze frame as 8 stacked masks, one per blend offset b (1-8): index 1 where the
         // pixel's offset is b, so each level draws with its own alpha.
@@ -197,12 +224,33 @@ namespace Mdk::Game::Fall
             return Engine::Render::Material(texture, palette, Vector4::One(), 1, Engine::Render::Pass::DoubleSided);
         }
 
+        // The haze over the ground: white by the wind level and each blend offset.
+        void QueueHaze(const FallSim& sim, Vector3 camera, float width, RectangleF area);
+
+        // The smooth haze, as strong as the dithered one.
+        void QueueSoftHaze(int frame, int level, Vector3 camera, float width, RectangleF area);
+
+        // How white (0-1) a blend offset is at a wind level.
+        static float HazeAlpha(int level, int offset);
+
+        // The mods' ground, and the track over it where the crawler has been.
+        void QueueHdGround(Vector3 camera, float width, float centreRow, RectangleF screen, RectangleF texels);
+
+        void QueueCrawler(const FallSim& sim, Vector3 camera, float width);
+
+        // A mod's image with the palette effects.
+        Engine::Render::Material Coloured(int image, Engine::Render::Pass pass) const;
+
         // An image centred on centre (view pixels), scaled.
         void Sprite(Vector3 camera, float width, const Image& image, Vector2 centre, Vector2 scale, float depth, int palette);
 
         // A quad covering screen (view pixels) at depth below the camera.
         void Quad(Vector3 camera, float width, RectangleF screen, float depth, const Engine::Render::Material& material,
             std::optional<RectangleF> uv = std::nullopt, int frame = 0);
+
+        // A quad of four corners, clockwise from the top left.
+        void Quad(Vector3 camera, float width, const std::array<Corner, 4>& corners, float depth, const Engine::Render::Material& material,
+            int frame = 0);
 
         void QueueModels(const FallSim& sim);
 

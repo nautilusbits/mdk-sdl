@@ -11,6 +11,8 @@
 #include "core/Drawing.h"
 #include "core/Numerics.h"
 #include "engine/render/Renderer.h"
+#include "formats/Fall3d.h"
+#include "formats/Texture.h"
 #include "game/fall/FallGround.h"
 #include "game/fall/FallMissile.h"
 #include "game/fall/FallSim.h"
@@ -270,6 +272,67 @@ TEST_CASE("FallTests.TrackWidens")
         CAPTURE(row);
         CHECK(FallGround::TrackWidth(row) == width);
     }
+}
+
+// The track is written into the ground by its fixed size: another one would be written past.
+TEST_CASE("FallTests.AGroundOfAnotherSizeIsRefused")
+{
+    const auto image = [](int width, int height)
+    {
+        auto texture = std::make_shared<Formats::Texture>();
+        texture->Width = width;
+        texture->Height = height;
+        texture->Indices.resize(static_cast<size_t>(width) * height);
+        return texture;
+    };
+
+    CHECK_NOTHROW(FallGround(*image(1024, 1024), image(64, 1024)));
+    CHECK_THROWS_AS(FallGround(*image(512, 1024), image(64, 1024)), InvalidDataException);
+    CHECK_THROWS_AS(FallGround(*image(1024, 1024), image(62, 1024)), InvalidDataException);
+    CHECK_THROWS_AS(FallGround(*image(1024, 1024), image(64, 1000)), InvalidDataException);
+
+    auto frames = image(64, 1024);
+    frames->FrameCount = 0;
+    CHECK_THROWS_AS(FallGround(*image(1024, 1024), frames), InvalidDataException);
+}
+
+// The smooth haze keeps the dithered one's cover: half a cell at half white is a quarter.
+TEST_CASE("FallTests.TheSmoothHazeAveragesItsCells")
+{
+    using Formats::Fall3d;
+    std::vector<byte> haze(Fall3d::HazeWidth * Fall3d::HazeRows);
+    for (auto i = 0; i < Fall3d::CellWidth * Fall3d::CellRows / 2; i++)
+    {
+        const auto x = Fall3d::CellWidth + i % Fall3d::CellWidth;
+        haze[(i / Fall3d::CellWidth) * Fall3d::HazeWidth + x] = 3;
+    }
+
+    const auto cover = Fall3d::HazeCover(haze, std::vector<float>{0.f, 0.f, 0.f, 0.5f});
+    CHECK(cover.size() == 75 * 45 * 4);
+    CHECK(cover[0] == 0);
+    CHECK(cover[4] == 64);
+    CHECK(cover[7] == 64);
+
+    // An offset past the table is clear.
+    CHECK(Fall3d::HazeCover(haze, std::vector<float>{0.f})[4] == 0);
+}
+
+// The shapes for a mod's track cover the rows the original writes.
+TEST_CASE("FallTests.TrackShapesFollowItsRows")
+{
+    const auto [start, rest] = FallGround::Track(600.f);
+    CHECK(start.Top == doctest::Approx(566.25f));
+    CHECK(start.TopHalf == doctest::Approx(FallGround::TrackWidth(0)));
+    CHECK(start.BottomHalf == doctest::Approx(FallGround::TrackWidth(24)));
+    CHECK(rest.Top == start.Bottom);
+    CHECK(rest.Bottom == FallGround::Size);
+    CHECK(rest.TopHalf == start.BottomHalf);
+
+    // Near the bottom only the narrow start fits.
+    const auto [late, none] = FallGround::Track(FallGround::Size + 20.f);
+    CHECK(late.Bottom == FallGround::Size);
+    CHECK(late.BottomHalf < FallGround::TrackWidth(24));
+    CHECK(none.Top == none.Bottom);
 }
 
 TEST_CASE("FallTests.GroundMapping")

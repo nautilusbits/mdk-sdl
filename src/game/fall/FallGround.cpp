@@ -3,12 +3,19 @@
 #include "game/fall/FallSim.h"
 
 #include <algorithm>
+#include <format>
 
 namespace Mdk::Game::Fall
 {
     FallGround::FallGround(const Formats::Texture& ground, std::shared_ptr<Formats::Texture> pod)
         : _ground(ground.Indices), _pod(std::move(pod))
     {
+        const auto fits = [](const Formats::Texture& t) { return t.Height == Size && t.FrameCount == 1; };
+        if (ground.Width != Size || !fits(ground) || _pod->Width < 2 * TrackWide || !fits(*_pod))
+        {
+            throw InvalidDataException(std::format("fall ground {} x {}, track {} x {}", ground.Width, ground.Height, _pod->Width, _pod->Height));
+        }
+
         Indices = _ground;
     }
 
@@ -37,6 +44,14 @@ namespace Mdk::Game::Fall
 
         _trackRow = row;
         return true;
+    }
+
+    std::array<FallGround::Strip, 2> FallGround::Track(float centreRow)
+    {
+        constexpr auto size = static_cast<float>(Size);
+        const auto top = Math::Clamp(centreRow - TrackAhead, 0.f, size);
+        const auto wide = MathF::Min(top + TrackRamp, size);
+        return { Strip{ top, wide, TrackNarrow, TrackNarrow + TrackWiden * (wide - top) }, Strip{ wide, size, TrackWide, TrackWide } };
     }
 
     std::pair<RectangleF, RectangleF> FallGround::Visible(Vector3 camera, float centreRow, RectangleF view)

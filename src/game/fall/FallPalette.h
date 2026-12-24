@@ -36,6 +36,10 @@ namespace Mdk::Game::Fall
             return Vector4(Rgba[index * Channels], Rgba[index * Channels + 1], Rgba[index * Channels + 2], 255.f) / 255.f;
         }
 
+        // The effects on any colour as a factor and what is added (red, then white over it).
+        float Factor() const { return _applied.Level / static_cast<float>(Unit); }
+        Vector4 Added() const { return Apply(Vector4(0.f, 0.f, 0.f, 1.f)); }
+
         // A colour outside the palette (0-1, alpha kept) with the effects of colours 1-254.
         Vector4 Apply(Vector4 colour) const;
 

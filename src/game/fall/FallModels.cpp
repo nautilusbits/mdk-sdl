@@ -177,8 +177,8 @@ namespace Mdk::Game::Fall
 
         _renderer.UpdateMesh(skinned.Mesh, skinned.Vertices);
 
-        const auto added = _palette->Apply(Vector4(0.f, 0.f, 0.f, 1.f));
-        const auto keep = _palette->Apply(Vector4::One()).Y - added.Y;
+        const auto added = _palette->Added();
+        const auto keep = _palette->Factor();
         for (const auto& batch : skinned.Batches)
         {
             auto material = batch.Material;

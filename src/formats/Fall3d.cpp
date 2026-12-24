@@ -22,6 +22,26 @@ namespace Mdk::Formats
         return pixels;
     }
 
+    std::vector<byte> Fall3d::HazeCover(std::span<const byte> haze, std::span<const float> white)
+    {
+        constexpr auto Channels = 4;
+        constexpr auto Full = 255.f;
+        constexpr auto Cells = HazeWidth / CellWidth;
+        std::vector<float> sums(Cells * (HazeRows / CellRows));
+        for (auto i = 0; i < HazeWidth * HazeRows; i++)
+        {
+            sums[i / HazeWidth / CellRows * Cells + i % HazeWidth / CellWidth] += haze[i] < white.size() ? white[haze[i]] : 0.f;
+        }
+
+        std::vector<byte> rgba(sums.size() * Channels);
+        for (size_t i = 0; i < rgba.size(); i++)
+        {
+            rgba[i] = static_cast<byte>(MathF::Round(sums[i / Channels] * Full / (CellWidth * CellRows)));
+        }
+
+        return rgba;
+    }
+
     std::vector<std::string> Fall3d::Pickups(const Bni& bni, const std::string& name)
     {
         std::vector<std::string> names;

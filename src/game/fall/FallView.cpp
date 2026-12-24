@@ -2,10 +2,15 @@
 
 #include <algorithm>
 #include <format>
+#include <new>
+#include <stdexcept>
+#include <string>
 
+#include "core/Console.h"
 #include "formats/Fall3d.h"
 #include "game/Angles.h"
 #include "game/kurt/FollowCamera.h"
+#include "game/mods/ModImages.h"
 
 namespace Mdk::Game::Fall
 {
@@ -43,7 +48,8 @@ namespace Mdk::Game::Fall
         auto palette = PaletteOf(*bni, std::format("FALLP{}", n));
         _effects = std::make_shared<FallPalette>(std::vector<byte>(palette->Rgba.begin(), palette->Rgba.end()));
         _palette = renderer.CreatePalette(palette->Rgba);
-        _spacePalette = renderer.CreatePalette(PaletteOf(*bni, "SPACEPAL")->Rgba);
+        const auto space = PaletteOf(*bni, "SPACEPAL");
+        _spacePalette = renderer.CreatePalette(space->Rgba);
         std::vector<byte> white(Palette::Size * 4, static_cast<byte>(ByteMax));
         _whitePalette = renderer.CreatePalette(white);
         Models = std::make_shared<FallModels>(renderer, bni, mti, _effects, _palette);
@@ -85,21 +91,31 @@ namespace Mdk::Game::Fall
         Hud = std::make_shared<FallHud>(renderer, *bni, _palette, fti, palette, mods);
 
         _ground = std::make_unique<FallGround>(*mti->Textures.At(std::format("LEVEL{}", n)), mti->Textures.At(std::format("POD{}", n)));
-        _groundTexture = renderer.CreateIndexTexture(FallGround::Size, FallGround::Size, _ground->Indices);
+        // A mod's ground needs its track.
+        _track = HdOf(*mti->Textures.At(std::format("POD{}", n)), *palette, mods);
+        _groundImage = MakeImage(*mti->Textures.At(std::format("LEVEL{}", n)), *palette, _track ? mods : nullptr);
         for (auto i = 1; i <= FallSim::CrawlerFrames; i++)
         {
             if (const auto* frame = mti->Textures.Find(std::format("L{}_C{:04}", n, i)))
             {
-                _crawler.push_back(MakeImage(**frame));
+                _crawler.push_back(MakeImage(**frame, *palette, mods));
             }
         }
 
-        _space = MakeImage(*bni->GetImage("SPACE"));
-        _moon = MakeImage(*bni->GetImage("MOON"));
-        _earth = MakeImage(*bni->GetImage("EARTH"));
+        _space = MakeImage(*bni->GetImage("SPACE"), *space, mods);
+        _moon = MakeImage(*bni->GetImage("MOON"), *space, mods);
+        _earth = MakeImage(*bni->GetImage("EARTH"), *space, mods);
         for (auto i = 0; i < FallSim::HazeFrames; i++)
         {
-            _haze.push_back(HazeTexture(Formats::Fall3d::Haze(*bni, std::format("ZOOM{:04}", i))));
+            _hazeFrames.push_back(Formats::Fall3d::Haze(*bni, std::format("ZOOM{:04}", i)));
+            _haze.push_back(HazeTexture(_hazeFrames.back()));
+        }
+
+        if (_groundImage.Hd)
+        {
+            const std::array<float, HazeLevels + 1> none{};
+            _softHaze = renderer.CreateRgbaTexture(Formats::Fall3d::HazeWidth / Formats::Fall3d::CellWidth,
+                Formats::Fall3d::HazeRows / Formats::Fall3d::CellRows, Formats::Fall3d::HazeCover(_hazeFrames[0], none));
         }
 
         _backMesh = renderer.CreateDynamicMesh(BackQuads * QuadVertices);
@@ -114,10 +130,58 @@ namespace Mdk::Game::Fall
         return Palette::FromRgb(std::span<const byte>(bytes.data() + bni.Entries().At(name).Offset, Palette::Size * 3));
     }
 
-    FallView::Image FallView::MakeImage(const Formats::Texture& texture)
+    FallView::Image FallView::MakeImage(const Formats::Texture& texture, const Palette& palette, const std::shared_ptr<Mods::ModImages>& mods)
     {
         return Image{ _renderer.CreateIndexTexture(texture.Width, texture.Height, texture.Indices),
-            Vector2(static_cast<float>(texture.Width), static_cast<float>(texture.Height)) };
+            Vector2(static_cast<float>(texture.Width), static_cast<float>(texture.Height)), HdOf(texture, palette, mods) };
+    }
+
+    std::optional<int> FallView::HdOf(const Formats::Texture& texture, const Palette& palette, const std::shared_ptr<Mods::ModImages>& mods)
+    {
+        if (mods == nullptr)
+        {
+            return std::nullopt;
+        }
+
+        // The memory's or the GPU's limits: what was made goes, the original stays.
+        const auto before = _renderer.Mark();
+        std::string problem = "too big with the others";
+        try
+        {
+            const auto image = mods->Image(texture.Name, texture, palette);
+            mods->Trim();
+            if (!image)
+            {
+                return std::nullopt;
+            }
+
+            if (_hdBytes + image->Rgba.size() <= HdLimit)
+            {
+                const auto id = _renderer.CreateImage(image->Width, image->Height, image->Rgba);
+                _hdBytes += id ? image->Rgba.size() : 0;
+                return id;
+            }
+        }
+        catch (const std::bad_alloc& e)
+        {
+            problem = e.what();
+        }
+        catch (const std::runtime_error& e)
+        {
+            problem = e.what();
+        }
+
+        _renderer.Release(before);
+        Console::Error().WriteLine(std::format("Mod image {}: {}", texture.Name, problem));
+        return std::nullopt;
+    }
+
+    Material FallView::Coloured(int image, Pass pass) const
+    {
+        const auto factor = _effects->Factor();
+        auto material = Material(image, Material::None, Vector4(factor, factor, factor, 1.f), 1, pass, 0.f, Engine::Render::Shading::Image);
+        material.Added = _effects->Added();
+        return material;
     }
 
     // A haze frame as 8 stacked masks, one per blend offset b (1-8): index 1 where the
@@ -220,7 +284,8 @@ namespace Mdk::Game::Fall
     {
         auto f = 1.f - sim.IntroLeft() / static_cast<float>(FallSim::IntroTicks);
         auto origin = Vector2((width - ViewSize().X) / 2.f, 0.f);
-        Quad(camera, width, RectangleF(origin.X, origin.Y, ViewSize().X, ViewSize().Y), BackDepth, Plain(_space.Texture, _spacePalette));
+        Quad(camera, width, RectangleF(origin.X, origin.Y, ViewSize().X, ViewSize().Y), BackDepth,
+            _space.Hd ? Coloured(*_space.Hd, Pass::DoubleSided) : Plain(_space.Texture, _spacePalette));
         auto grow = [f](Vector2 scale) { return (scale.X + scale.Y * f) / SpriteUnit; };
         auto moon = origin + MoonStart() - Vector2(0.f, MoonRise * f);
         Sprite(camera, width, _moon, moon, Vector2(grow(MoonScale())), BackDepth - LayerStep, _spacePalette);
@@ -232,30 +297,42 @@ namespace Mdk::Game::Fall
     void FallView::QueueGround(const FallSim& sim, Vector3 camera, float width, RectangleF area)
     {
         auto centreRow = FallGround::CentreRow(sim.Time);
-        if (_ground->UpdateTrack(centreRow))
+        const auto hd = _groundImage.Hd.has_value();
+        if (!hd && _ground->UpdateTrack(centreRow))
         {
-            _renderer.UpdateTexture(_groundTexture, FallGround::Size, FallGround::Size, _ground->Indices);
+            _renderer.UpdateTexture(_groundImage.Texture, FallGround::Size, FallGround::Size, _ground->Indices);
         }
 
         auto [screen, texels] = FallGround::Visible(camera, centreRow, area);
-        if (screen.Width > 0.f)
+        if (hd && screen.Width > 0.f)
+        {
+            QueueHdGround(camera, width, centreRow, screen, texels);
+        }
+        else if (screen.Width > 0.f)
         {
             constexpr auto size = static_cast<float>(FallGround::Size);
             auto uv = RectangleF(texels.X / size, texels.Y / size, texels.Width / size, texels.Height / size);
-            Quad(camera, width, screen, BackDepth, Plain(_groundTexture, _palette), uv);
+            Quad(camera, width, screen, BackDepth, Plain(_groundImage.Texture, _palette), uv);
         }
 
-        if (!_crawler.empty())
+        QueueHaze(sim, camera, width, area);
+
+        // Last: a mod's image of it is blended, over the haze only when drawn after it.
+        QueueCrawler(sim, camera, width);
+    }
+
+    void FallView::QueueHaze(const FallSim& sim, Vector3 camera, float width, RectangleF area)
+    {
+        const auto level = sim.Wind >> FallSim::WindShift;
+        if (_groundImage.Hd)
         {
-            auto [centre, scale] = FallGround::Crawler(camera, width);
-            Sprite(camera, width, _crawler[ToInt(sim.CrawlerFrame) % static_cast<int>(_crawler.size())], centre, Vector2(scale), BackDepth - 3.f * LayerStep, _palette);
+            QueueSoftHaze(sim.HazeFrame, level, camera, width, area);
+            return;
         }
 
-        // Each blend offset b uses table (wind level + b): white by its alpha.
-        auto level = sim.Wind >> FallSim::WindShift;
         for (auto b = 1; b <= HazeLevels; b++)
         {
-            auto alpha = HazeBlend[Math::Clamp(level + b, 1, static_cast<int>(HazeBlend.size())) - 1] / BlendUnit;
+            auto alpha = HazeAlpha(level, b);
             if (alpha <= 0.f)
             {
                 continue;
@@ -266,34 +343,114 @@ namespace Mdk::Game::Fall
         }
     }
 
+    // Each blend offset uses table (wind level + offset); offset 0 stays clear.
+    float FallView::HazeAlpha(int level, int offset)
+    {
+        return offset == 0 ? 0.f : HazeBlend[Math::Clamp(level + offset, 1, static_cast<int>(HazeBlend.size())) - 1] / BlendUnit;
+    }
+
+    void FallView::QueueSoftHaze(int frame, int level, Vector3 camera, float width, RectangleF area)
+    {
+        constexpr auto Cells = Formats::Fall3d::HazeWidth / Formats::Fall3d::CellWidth;
+        constexpr auto Rows = Formats::Fall3d::HazeRows / Formats::Fall3d::CellRows;
+        if (_softHazeOf != std::pair(frame, level))
+        {
+            std::array<float, HazeLevels + 1> white{};
+            for (auto b = 0; b <= HazeLevels; b++)
+            {
+                white[b] = HazeAlpha(level, b);
+            }
+
+            _renderer.UpdateTexture(_softHaze, Cells, Rows, Formats::Fall3d::HazeCover(_hazeFrames[frame], white));
+            _softHazeOf = {frame, level};
+        }
+
+        auto material = Coloured(_softHaze, Pass::Blended);
+        material.Added = Vector4::One();
+
+        // Between the outer texels' centres: past them the sides would blend into each other.
+        constexpr auto U = 1.f / Cells;
+        constexpr auto V = 1.f / Rows;
+        Quad(camera, width, area, BackDepth - LayerStep, material, RectangleF(U / 2.f, V / 2.f, 1.f - U, 1.f - V));
+    }
+
+    void FallView::QueueCrawler(const FallSim& sim, Vector3 camera, float width)
+    {
+        if (_crawler.empty())
+        {
+            return;
+        }
+
+        auto [centre, scale] = FallGround::Crawler(camera, width);
+        Sprite(camera, width, _crawler[ToInt(sim.CrawlerFrame) % static_cast<int>(_crawler.size())], centre, Vector2(scale), BackDepth - 3.f * LayerStep, _palette);
+    }
+
+    void FallView::QueueHdGround(Vector3 camera, float width, float centreRow, RectangleF screen, RectangleF texels)
+    {
+        constexpr auto size = static_cast<float>(FallGround::Size);
+        const auto uv = RectangleF(texels.X / size, texels.Y / size, texels.Width / size, texels.Height / size);
+        Quad(camera, width, screen, BackDepth + LayerStep, Coloured(*_groundImage.Hd, Pass::DoubleSided), uv);
+
+        // The track's image is as wide as the track at its widest, its rows the ground's.
+        const auto scale = screen.Width / texels.Width;
+        const auto corner = [&](float row, float side)
+        {
+            const auto wide = static_cast<float>(FallGround::TrackWidth(FallGround::Size));
+            const auto at = Vector2(size / 2.f + side, row) - Vector2(texels.X, texels.Y);
+            return Corner{ Vector2(screen.X, screen.Y) + at * scale, Vector2(0.5f + side / (2.f * wide), row / size) };
+        };
+        const auto widest = static_cast<float>(FallGround::TrackWidth(FallGround::Size)) - HdTrim;
+        for (const auto& [top, bottom, topHalf, bottomHalf] : FallGround::Track(centreRow))
+        {
+            Quad(camera, width, { corner(top, -MathF::Min(topHalf, widest)), corner(top, MathF::Min(topHalf, widest)),
+                    corner(bottom, MathF::Min(bottomHalf, widest)), corner(bottom, -MathF::Min(bottomHalf, widest)) },
+                BackDepth, Coloured(*_track, Pass::Blended));
+        }
+    }
+
     // An image centred on centre (view pixels), scaled.
     void FallView::Sprite(Vector3 camera, float width, const Image& image, Vector2 centre, Vector2 scale, float depth, int palette)
     {
         auto size = image.Size * scale;
-        Quad(camera, width, RectangleF(centre.X - size.X / 2.f, centre.Y - size.Y / 2.f, size.X, size.Y), depth, Plain(image.Texture, palette));
+        const auto place = RectangleF(centre.X - size.X / 2.f, centre.Y - size.Y / 2.f, size.X, size.Y);
+        if (!image.Hd)
+        {
+            Quad(camera, width, place, depth, Plain(image.Texture, palette));
+            return;
+        }
+
+        const auto trim = Vector2(HdTrim) / image.Size;
+        const auto uv = RectangleF(trim.X, trim.Y, 1.f - 2.f * trim.X, 1.f - 2.f * trim.Y);
+        const auto inner = RectangleF(place.X + uv.X * size.X, place.Y + uv.Y * size.Y, uv.Width * size.X, uv.Height * size.Y);
+        Quad(camera, width, inner, depth, Coloured(*image.Hd, Pass::Blended), uv);
     }
 
     // A quad covering screen (view pixels) at depth below the camera.
     void FallView::Quad(Vector3 camera, float width, RectangleF screen, float depth, const Material& material, std::optional<RectangleF> uv, int frame)
+    {
+        auto t = uv.value_or(RectangleF(0.f, 0.f, 1.f, 1.f));
+        Quad(camera, width,
+            { Corner{ Vector2(screen.Left(), screen.Top()), Vector2(t.Left(), t.Top()) },
+                Corner{ Vector2(screen.Right(), screen.Top()), Vector2(t.Right(), t.Top()) },
+                Corner{ Vector2(screen.Right(), screen.Bottom()), Vector2(t.Right(), t.Bottom()) },
+                Corner{ Vector2(screen.Left(), screen.Bottom()), Vector2(t.Left(), t.Bottom()) } },
+            depth, material, frame);
+    }
+
+    void FallView::Quad(Vector3 camera, float width, const std::array<Corner, 4>& corners, float depth, const Material& material, int frame)
     {
         if (static_cast<int>(_back.size()) + QuadVertices > BackQuads * QuadVertices)
         {
             return;
         }
 
-        auto t = uv.value_or(RectangleF(0.f, 0.f, 1.f, 1.f));
-        auto corner = [&](float x, float y, float u, float v)
-        {
-            return Vertex(Vector3(camera.X + (x - width / 2.f) * depth / Focal, camera.Y - (y - ViewCentreY) * depth / Focal, camera.Z - depth),
-                Vector2(u, v));
-        };
         auto first = static_cast<int>(_back.size());
-        _back.push_back(corner(screen.Left(), screen.Top(), t.Left(), t.Top()));
-        _back.push_back(corner(screen.Right(), screen.Top(), t.Right(), t.Top()));
-        _back.push_back(corner(screen.Right(), screen.Bottom(), t.Right(), t.Bottom()));
-        _back.push_back(corner(screen.Left(), screen.Top(), t.Left(), t.Top()));
-        _back.push_back(corner(screen.Right(), screen.Bottom(), t.Right(), t.Bottom()));
-        _back.push_back(corner(screen.Left(), screen.Bottom(), t.Left(), t.Bottom()));
+        for (auto i : { 0, 1, 2, 0, 2, 3 })
+        {
+            const auto& [at, uv] = corners[i];
+            _back.push_back(Vertex(Vector3(camera.X + (at.X - width / 2.f) * depth / Focal, camera.Y - (at.Y - ViewCentreY) * depth / Focal, camera.Z - depth), uv));
+        }
+
         _backDraws.push_back(BackDraw{ first, material, frame });
     }
 
