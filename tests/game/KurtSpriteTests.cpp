@@ -138,6 +138,36 @@ TEST_CASE("KurtSpriteTests.AFootUnderTheFloorLiftsTheModel")
     CHECK(KurtModel::Lift(10.f, 14.f) == 1.f);
 }
 
+// Running uphill, the 3D Kurt hopped: a foot ahead went under the slope and lifted all of him.
+// His legs follow the slope, his body stays.
+TEST_CASE("KurtSpriteTests.TheModelsFeetFollowTheSlope")
+{
+    // Up 0.5 a unit ahead.
+    const auto slope = KurtModel::SlopeOf(Vector3(-0.5f, 0.f, 1.f), 0.f);
+    CHECK(slope.X == doctest::Approx(0.5f));
+    CHECK(KurtModel::Slanted(Vector3(1.f, 0.f, 0.f), slope).Z == doctest::Approx(0.5f));
+    CHECK(KurtModel::Slanted(Vector3(-1.f, 0.f, 0.f), slope).Z == doctest::Approx(-0.5f));
+    CHECK(KurtModel::Slanted(Vector3(1.f, 0.f, 3.f), slope).Z == 3.f);
+
+    // Turned left, the same slope falls to his right.
+    const auto aside = KurtModel::SlopeOf(Vector3(-0.5f, 0.f, 1.f), 90.f);
+    CHECK(aside.X == doctest::Approx(0.f));
+    CHECK(aside.Y == doctest::Approx(-0.5f));
+
+    // A wall's edge doesn't stretch the legs.
+    CHECK(KurtModel::SlopeOf(Vector3(-1.f, 0.f, 0.1f), 0.f).Length() == doctest::Approx(1.f));
+}
+
+// The chute's folded lines were a quarter of the 3D Kurt's triangles, drawn all the time.
+TEST_CASE("KurtSpriteTests.FoldedPartsArentDrawn")
+{
+    using Mdk::Engine::Render::Vertex;
+    const std::array folded{Vertex(Vector3(1.f, 0.f, 3.f), Vector2()), Vertex(Vector3(1.01f, 0.f, 3.f), Vector2())};
+    const std::array open{Vertex(Vector3(1.f, 0.f, 3.f), Vector2()), Vertex(Vector3(1.f, 2.f, 3.f), Vector2())};
+    CHECK(KurtModel::Folded(folded));
+    CHECK_FALSE(KurtModel::Folded(open));
+}
+
 // Lying on a slope, the 3D Kurt's legs or head sank into it.
 TEST_CASE("KurtSpriteTests.ALyingModelFollowsTheSlope")
 {

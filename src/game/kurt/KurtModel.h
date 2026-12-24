@@ -55,6 +55,18 @@ namespace Mdk::Game::Kurt
         // The turn that stands a body made for a level floor on a slope: up becomes its normal.
         static Matrix4x4 Tilt(Vector3 normal);
 
+        // Whether vertices are shrunk to a point: the chute's lines while folded, not worth a draw.
+        static bool Folded(std::span<const Engine::Render::Vertex> vertices);
+
+        // A floor's rise a unit ahead and to the left of a body with this yaw (degrees), at most MaxSlope.
+        static Vector2 SlopeOf(Vector3 normal, float yaw);
+
+        // A point of the model on that slope: the legs' follow it, those over the hips stay.
+        //    o        o
+        //   /|\  ─►  /|\
+        //   / \      /|      ／ the feet up and down with the floor
+        static Vector3 Slanted(Vector3 point, Vector2 slope);
+
         // How much of a run's fast steps (K_RUN_FAST) a speed takes: the file's run fits RunPace, the
         // fast one FastPace, so the feet don't slide.
         static float FastShare(float speed) { return Math::Clamp((MathF::Abs(speed) - RunPace) / (FastPace - RunPace), 0.f, 1.f); }
@@ -83,6 +95,12 @@ namespace Mdk::Game::Kurt
         static constexpr std::array<const char*, 2> Balls{"TOE-L", "TOE-R"};
         static constexpr float SoleBelow = 0.08f;
         static constexpr float MaxLift = 1.f;
+        // The slope moves what is under the knees in full, what is over the hips not at all.
+        static constexpr float KneeHeight = 1.25f;
+        static constexpr float HipHeight = 2.3f;
+        static constexpr float MaxSlope = 1.f;
+        // The slope and the lift ease to a new floor's by e in this long (seconds).
+        static constexpr float FloorEase = 0.06f;
         // A floor leaning less than this is level.
         static constexpr float LevelSine = 0.001f;
         // Kurt's running and turbo speeds (units/s).
@@ -115,11 +133,18 @@ namespace Mdk::Game::Kurt
         // Whether he lies or sits: his whole body follows the floor's slope, not only his feet.
         static bool Lies(Kurt::State state);
 
-        // His place on the floor: lying along it, or lifted by a foot under it.
-        Matrix4x4 OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space) const;
+        // Eases the slope under his feet to the floor's; level in the air and lying.
+        void Stand(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space, float share);
 
-        // The most a foot needs, the model posed and placed; 0 without the feet's joints.
-        float LiftOf(Collision::ArenaSpace& space, const Matrix4x4& world) const;
+        // His place on the floor: lying along it, or lifted by a foot under it.
+        Matrix4x4 OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space, float share);
+
+        // How much of an ease this frame makes; all of it after a pause or a jump in time.
+        float EaseShare(float time);
+
+        // The most his place or a foot needs, the model posed and placed. On a slope the game's own
+        // feet are under the floor: counted by the feet alone, he rose with each step.
+        float LiftOf(Collision::ArenaSpace& space, Vector3 feet, const Matrix4x4& world) const;
 
         // The last frame's animation (empty: the sprite's), since when, and whether the one before still
         // fades. Not Kurt's StateTime: it stands on the snowboard and in a slide.
@@ -127,6 +152,10 @@ namespace Mdk::Game::Kurt
         float _since = 0.f;
         float _fade = FadeTime;
         bool _fading = false;
+        // The slope his legs follow, his lift, and when they were eased.
+        Vector2 _slope;
+        float _lift = 0.f;
+        float _eased = 0.f;
         // The last frame's place in the world.
         Matrix4x4 _world;
     };
