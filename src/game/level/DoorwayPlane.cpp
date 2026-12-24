@@ -70,6 +70,38 @@ namespace Mdk::Game::Level
         return std::nullopt;
     }
 
+    std::string DoorwayPlane::ArenaBelow(const Formats::Dti& dti, const std::string& arena, Vector3 point)
+    {
+        const auto* entry = EntryOf(dti, arena);
+        if (entry == nullptr)
+        {
+            return "";
+        }
+
+        for (const auto& record : entry->Records)
+        {
+            const auto isHatch = record.Type == LevelData::Connection && static_cast<Direction>(std::bit_cast<int>(record.Angle)) == Direction::MinusZ;
+            const auto isOver = point.X >= record.Position.X && point.X <= record.BoxEnd.X && point.Y >= record.Position.Y
+                && point.Y <= record.BoxEnd.Y && point.Z > record.Position.Z;
+            if (!isHatch || !isOver)
+            {
+                continue;
+            }
+
+            for (const auto& other : dti.Arenas)
+            {
+                const auto leads = std::any_of(other.Records.begin(), other.Records.end(),
+                    [&record](const auto& back) { return back.Type == LevelData::Connection && back.Id == record.Id; });
+                if (&other != entry && leads)
+                {
+                    return other.Name;
+                }
+            }
+        }
+
+        return "";
+    }
+
     float DoorwayPlane::Past(Vector3 point) const { return (Along(point, Axis) - At) * Way; }
 
     Vertex DoorwayPlane::Crossing(const Vertex& a, const Vertex& b) const

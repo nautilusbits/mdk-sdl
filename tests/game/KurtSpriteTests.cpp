@@ -151,6 +151,18 @@ TEST_CASE("KurtSpriteTests.ALyingModelFollowsTheSlope")
     CHECK(KurtModel::Tilt(Vector3::UnitZ()) == Matrix4x4::Identity());
 }
 
+// The 3D Kurt sank into the snowboard where the track sloped or banked: his soles lie on its deck.
+TEST_CASE("KurtSpriteTests.ARidersFeetStayOnTheTiltedBoard")
+{
+    constexpr auto deck = 0.25f;
+    const auto board = Matrix4x4::CreateRotationY(0.5f) * Matrix4x4::CreateTranslation(10.f, 20.f, 30.f);
+    const auto rider = KurtModel::OnDeck(board, deck);
+
+    const Vector3 sole(1.f, 0.5f, 0.f);
+    const auto onBoard = Vector3::Transform(Vector3(1.f, 0.5f, deck), board);
+    CHECK(Vector3::Distance(Vector3::Transform(sole, rider), onBoard) == doctest::Approx(0.f));
+}
+
 // Turbo doubles the speed but not the animation's: longer steps come with it.
 TEST_CASE("KurtSpriteTests.TurboTakesTheModelsFastSteps")
 {

@@ -34,6 +34,9 @@ namespace Mdk::Game::Level
         // demo's have no direction: both ends' must be opposite).
         static std::optional<DoorwayPlane> Between(const Formats::Dti& dti, const std::string& from, const std::string& to);
 
+        // The arena under a point through an open bottom of its arena, or "" (LEVEL6: COLYM_4's to OLYM_5).
+        static std::string ArenaBelow(const Formats::Dti& dti, const std::string& arena, Vector3 point);
+
         // How far past the doorway a point is; negative before it.
         float Past(Vector3 point) const;
 

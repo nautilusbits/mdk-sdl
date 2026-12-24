@@ -39,10 +39,13 @@ namespace Mdk::Game::Kurt
         static std::shared_ptr<KurtModel> Load(Engine::Render::Renderer& renderer, Level::MaterialResolver& resolver,
             const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level);
 
-        // Queues Kurt in a frame of the sprite's animation, on the space's floor, at a game time (seconds);
-        // false: the file hasn't it.
+        // Queues Kurt in a frame of the sprite's animation, at a game time (seconds): on the space's floor, or
+        // in a ride's place (OnDeck); false: the file hasn't it.
         bool Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw, Collision::ArenaSpace& space,
-            float time);
+            float time, const std::optional<Matrix4x4>& ride);
+
+        // A rider's place: on the board's deck, this high in it, leaning and pulled to the eye with it.
+        static Matrix4x4 OnDeck(const Matrix4x4& board, float deck) { return Matrix4x4::CreateTranslation(0.f, 0.f, deck) * board; }
 
         // How far a foot under the floor lifts Kurt (a step up a slope, off his middle); one above it, none.
         //        ／ floor
@@ -112,8 +115,11 @@ namespace Mdk::Game::Kurt
         // Whether he lies or sits: his whole body follows the floor's slope, not only his feet.
         static bool Lies(Kurt::State state);
 
+        // His place on the floor: lying along it, or lifted by a foot under it.
+        Matrix4x4 OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space) const;
+
         // The most a foot needs, the model posed and placed; 0 without the feet's joints.
-        float LiftOf(Collision::ArenaSpace& space) const;
+        float LiftOf(Collision::ArenaSpace& space, const Matrix4x4& world) const;
 
         // The last frame's animation (empty: the sprite's), since when, and whether the one before still
         // fades. Not Kurt's StateTime: it stands on the snowboard and in a slide.

@@ -163,3 +163,21 @@ DATA_TEST_CASE("DoorwayPlaneTests.EveryDoorwayIsAPlane")
         }
     }
 }
+
+// LEVEL6: falling out of OLYM_4's window over COLYM_4's open bottom, only the sky's white showed below.
+TEST_CASE("DoorwayPlaneTests.FindsTheArenaBelowAHatch")
+{
+    constexpr int down = 6;
+    constexpr int up = 7;
+    auto dti = Pair(down, up);
+    auto& hatch = dti.Arenas[0].Records[0];
+    hatch.Position = Vector3(0.f, 0.f, 10.f);
+    hatch.BoxEnd = Vector3(4.f, 4.f, 10.f);
+    dti.Arenas[1].Records[0].Position = hatch.Position;
+    const auto& from = dti.Arenas[0].Name;
+
+    CHECK(DoorwayPlane::ArenaBelow(dti, from, Vector3(2.f, 2.f, 30.f)) == dti.Arenas[1].Name);
+    CHECK(DoorwayPlane::ArenaBelow(dti, from, Vector3(5.f, 2.f, 30.f)).empty());
+    CHECK(DoorwayPlane::ArenaBelow(dti, from, Vector3(2.f, 2.f, 5.f)).empty());
+    CHECK(DoorwayPlane::ArenaBelow(dti, dti.Arenas[1].Name, Vector3(2.f, 2.f, 30.f)).empty());
+}

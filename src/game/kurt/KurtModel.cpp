@@ -57,7 +57,7 @@ namespace Mdk::Game::Kurt
     }
 
     bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw,
-        Collision::ArenaSpace& space, float time)
+        Collision::ArenaSpace& space, float time, const std::optional<Matrix4x4>& ride)
     {
         const std::string clip = animation == Turning && !_skin->Has(Turning) ? Standing : animation;
         if (!_skin->Has(clip))
@@ -93,20 +93,7 @@ namespace Mdk::Game::Kurt
             }
         }
 
-        _world = Matrix4x4::CreateRotationZ(DegreesToRadians(yaw));
-        if (Lies(kurt.Current))
-        {
-            const auto reach = Vector3::UnitZ() * MaxLift;
-            const auto floor = space.FloorCrossing(feet + reach, feet - reach);
-            _world = floor ? _world * Tilt(floor->Normal()) : _world;
-        }
-
-        _world = _world * Matrix4x4::CreateTranslation(feet);
-        if (kurt.OnFloor)
-        {
-            _world = _world * Matrix4x4::CreateTranslation(0.f, 0.f, LiftOf(space));
-        }
-
+        _world = ride ? *ride : OnFloor(kurt, feet, yaw, space);
         _renderer.UpdateMesh(_mesh, _vertices);
         for (const auto& b : _batches)
         {
@@ -114,6 +101,20 @@ namespace Mdk::Game::Kurt
         }
 
         return true;
+    }
+
+    Matrix4x4 KurtModel::OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space) const
+    {
+        auto world = Matrix4x4::CreateRotationZ(DegreesToRadians(yaw));
+        if (Lies(kurt.Current))
+        {
+            const auto reach = Vector3::UnitZ() * MaxLift;
+            const auto floor = space.FloorCrossing(feet + reach, feet - reach);
+            world = floor ? world * Tilt(floor->Normal()) : world;
+        }
+
+        world = world * Matrix4x4::CreateTranslation(feet);
+        return kurt.OnFloor ? world * Matrix4x4::CreateTranslation(0.f, 0.f, LiftOf(space, world)) : world;
     }
 
     float KurtModel::FadeOf(std::string_view from, std::string_view to)
@@ -155,7 +156,7 @@ namespace Mdk::Game::Kurt
         return Matrix4x4::CreateFromAxisAngle(axis / sine, MathF::Atan2(sine, up.Z));
     }
 
-    float KurtModel::LiftOf(Collision::ArenaSpace& space) const
+    float KurtModel::LiftOf(Collision::ArenaSpace& space, const Matrix4x4& world) const
     {
         auto lift = 0.f;
         for (const auto* joint : Balls)
@@ -166,7 +167,7 @@ namespace Mdk::Game::Kurt
                 continue;
             }
 
-            const auto ball = Vector3::Transform(*local, _world);
+            const auto ball = Vector3::Transform(*local, world);
             const auto reach = Vector3::UnitZ() * MaxLift;
             Vector3 floor;
             if (space.Floor(ball + reach, ball - reach, floor))

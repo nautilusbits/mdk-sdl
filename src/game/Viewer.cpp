@@ -43,6 +43,7 @@
 #include "game/kurt/StateName.h"
 #include "game/level/ArenaBand.h"
 #include "game/level/ArenaStops.h"
+#include "game/level/DoorwayPlane.h"
 #include "game/level/EnhancedLook.h"
 #include "game/level/LevelData.h"
 #include "game/level/LevelLight.h"
@@ -947,16 +948,18 @@ namespace Mdk::Game
 
         auto render = _ui.Dev->Profiler.Measure(Section::Scene);
         // The camera's arena covers the other drawn one (ArenaBand); Kurt and his board are in front.
-        const Level::ArenaBand bands(*_level->Dti, _scripts->DrawnArenas(), _scripts->CameraArena(camera.Position), camera.Position);
+        const auto below = ArenaBelow();
+        const auto& seen = SeenArenas(below);
+        const Level::ArenaBand bands(*_level->Dti, seen, _scripts->CameraArena(camera.Position), camera.Position);
         {
             Zone zone("Arenas");
-            _view->Draw(_scripts->DrawnArenas(), *_scripts->AnimatedTextures, bands);
+            _view->Draw(seen, *_scripts->AnimatedTextures, bands);
             _view->DrawEnd(_scripts->EndLevel.get(), bands);
         }
 
         {
             Zone zone("Models");
-            DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands);
+            DrawObjects(_renderer, *_objects, *_scripts, *_level, _looks, *_blend, bands, below);
             DrawBoard(camera.Position, eye.Forward);
         }
 
@@ -992,11 +995,42 @@ namespace Mdk::Game
         return camera;
     }
 
+    std::string Viewer::ArenaBelow() const
+    {
+        // The original look keeps the original's arenas.
+        const auto falls = _light != nullptr && !_kurt->OnFloor;
+        const auto below = falls ? Level::DoorwayPlane::ArenaBelow(*_level->Dti, _scripts->CurrentArena, _kurt->Feet) : "";
+        const auto& drawn = _scripts->DrawnArenas();
+        return std::find(drawn.begin(), drawn.end(), below) == drawn.end() ? below : "";
+    }
+
+    const std::vector<std::string>& Viewer::SeenArenas(const std::string& below)
+    {
+        const auto& drawn = _scripts->DrawnArenas();
+        if (below.empty() || drawn.empty())
+        {
+            return drawn;
+        }
+
+        // First: the script's second arena stays the bands' other one.
+        _seen.assign(1, below);
+        _seen.insert(_seen.end(), drawn.begin(), drawn.end());
+        return _seen;
+    }
+
     void Viewer::DrawKurt(Vector3 camera, const EyeAxes& eye)
     {
         const auto [animation, frame] = _sprite->Shown(*_kurt);
         const auto seen = _kurt->Visible && !_kurt->Sniping;
-        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space, static_cast<float>(_time)))
+
+        // The game keeps the board as far under his feet as its deck is high.
+        auto ride = _model != nullptr ? BoardPlace(camera, eye.Forward) : std::nullopt;
+        if (ride)
+        {
+            ride = Kurt::KurtModel::OnDeck(*ride, _kurt->Feet.Z - _scripts->Rides->Ridden->Position.Z);
+        }
+
+        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space, static_cast<float>(_time), ride))
         {
             _sprite->Draw(*_kurt, _blend->Feet, camera, eye.Forward, eye.Up, eye.FieldOfView, *_space);
             return;
@@ -1251,11 +1285,12 @@ namespace Mdk::Game
     }
 
     void Viewer::DrawObjects(Renderer& renderer, ObjectView& view, ScriptRuntime& scripts, LevelData& level, Looks& looks, FrameBlend& blend,
-        const Level::ArenaBand& bands)
+        const Level::ArenaBand& bands, const std::string& below)
     {
         for (const auto& obj : scripts.Objects)
         {
-            if (!obj->Visible || IsBoard(scripts, *obj))
+            const auto isSeen = obj->Visible || (!below.empty() && obj->Arena == below && !scripts.Rides->Hides(*obj));
+            if (!isSeen || IsBoard(scripts, *obj))
             {
                 continue;
             }
@@ -1272,16 +1307,24 @@ namespace Mdk::Game
         return scripts.Rides->OnBoard() && &obj == scripts.Rides->Ridden.get();
     }
 
-    void Viewer::DrawBoard(Vector3 eye, Vector3 forward)
+    std::optional<Matrix4x4> Viewer::BoardPlace(Vector3 eye, Vector3 forward)
     {
         auto board = _scripts->Rides->Ridden;
         if (board == nullptr || !board->Visible || !IsBoard(*_scripts, *board))
         {
-            return;
+            return std::nullopt;
         }
 
-        auto transform = Objects::FloorPull::Of(*board, _blend->TransformOf(*board), eye, forward, *_space);
-        _objects->Draw(*board, ObjectLook(*_level, _looks, board->Arena), transform, _blend->PoseOf(*board));
+        return Objects::FloorPull::Of(*board, _blend->TransformOf(*board), eye, forward, *_space);
+    }
+
+    void Viewer::DrawBoard(Vector3 eye, Vector3 forward)
+    {
+        if (const auto place = BoardPlace(eye, forward))
+        {
+            auto& board = *_scripts->Rides->Ridden;
+            _objects->Draw(board, ObjectLook(*_level, _looks, board.Arena), *place, _blend->PoseOf(board));
+        }
     }
 
     ObjectView::Look Viewer::ObjectLook(LevelData& level, Looks& looks, const std::string& name)

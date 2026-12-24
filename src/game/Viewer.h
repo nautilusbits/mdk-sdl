@@ -414,6 +414,16 @@ namespace Mdk::Game
 
         Engine::Render::View SceneView();
 
+        // The arena Kurt falls towards, which the scripts show only once he is in it; "" else. The original's
+        // camera couldn't look down there.
+        std::string ArenaBelow() const;
+
+        // The scripts' drawn arenas and that one.
+        const std::vector<std::string>& SeenArenas(const std::string& below);
+
+        // Its list, kept: none new per frame.
+        std::vector<std::string> _seen;
+
         // The mod's 3D Kurt with his gun's flash, else his sprite.
         void DrawKurt(Vector3 camera, const EyeAxes& eye);
 
@@ -479,11 +489,13 @@ namespace Mdk::Game
 
         // The visible objects, each with its arena's palette, textures and depth band.
         static void DrawObjects(Engine::Render::Renderer& renderer, Objects::ObjectView& view, Scripts::ScriptRuntime& scripts,
-            Level::LevelData& level, Looks& looks, FrameBlend& blend, const Level::ArenaBand& bands);
+            Level::LevelData& level, Looks& looks, FrameBlend& blend, const Level::ArenaBand& bands, const std::string& below);
 
         static bool IsBoard(Scripts::ScriptRuntime& scripts, const Objects::MdkObject& obj);
 
-        // The ridden board, in front of the floors it stands above (FloorPull).
+        // The ridden board's place, in front of the floors it stands above (FloorPull); none on foot.
+        std::optional<Matrix4x4> BoardPlace(Vector3 eye, Vector3 forward);
+
         void DrawBoard(Vector3 eye, Vector3 forward);
 
         // An arena's palette and textures for its objects (the level's outside the arenas).
