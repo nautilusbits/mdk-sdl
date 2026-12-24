@@ -15,6 +15,8 @@ namespace Mdk
         virtual ~TextWriter() = default;
         virtual void Write(std::string_view text) = 0;
         virtual void Flush() {}
+        // Shown in a terminal's window, not redirected to a file or a pipe.
+        virtual bool IsTerminal() const { return false; }
         void WriteLine(std::string_view text);
     };
 

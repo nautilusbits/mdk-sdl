@@ -42,7 +42,7 @@ collector, a smaller program, faster loading.
 - **Modding**: replace textures, the HUD and menus' images, fonts and models (glTF) in the
   enhanced look, from mod folders or zips; `--export-assets` writes the originals to start from. [docs/modding.md](docs/modding.md).
 - **Enhanced look (optional)**: filtered textures, each level lit from its sky (sun and shadows
-  outdoors), dynamic lights of muzzle flashes, explosions and fires, ambient occlusion, glow, haze,
+  outdoors), dynamic lights of muzzle flashes, explosions and fires, ambient occlusion, glow,
   anti-aliasing. The original look stays pixel-exact.
 - **Windows, Linux, macOS, Android and Steam Deck** (touch controls on Android, [notes](#android);
   [Steam Deck](#steam-deck)).
@@ -120,7 +120,7 @@ longer developed.
 | --- | --- |
 | Data formats: levels, textures, models, sprites, sounds, fonts, scripts, videos | ██████████ 100% |
 | Rendering: arenas, glass, sky, mirrors, Kurt's sprite, effects | ██████████ 100% |
-| Enhanced look: filtering, mipmaps, sky light and shadows, point lights, occlusion, glow, haze, HD textures; anti-aliasing | ██████████ 100% |
+| Enhanced look: filtering, mipmaps, sky light and shadows, point lights, occlusion, glow, HD textures; anti-aliasing | ██████████ 100% |
 | Collisions: the original's BSP | ██████████ 100% |
 | Kurt: walking, turning, jumping, chute, ledges, slides, camera, damage, death | ██████████ 100% |
 | Sound mixer (the original's laws) and music | ██████████ 100% |
@@ -203,6 +203,8 @@ mdk-sdl.exe
 - `--at=x,y,z[,yaw]`: where Kurt starts (MDK coordinates).
 - `--fly`: start with the flying camera, at `--at` if given.
 - `--mute`: no sound.
+- Once the game runs, its output goes to `mdk.log` in the user folder, not to the terminal it was
+  started from; redirect it (`mdk | cat`) to see it as it comes.
 - `--enhanced`, `--original`: the enhanced or the original look instead of the settings' (not
   saved).
 - `--upscale-textures[=3,7]`: make the enhanced look's HD textures, then quit ([below](#hd-textures)).

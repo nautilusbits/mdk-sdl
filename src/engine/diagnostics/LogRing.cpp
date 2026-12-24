@@ -66,6 +66,12 @@ namespace Mdk::Engine::Diagnostics
         *_file << std::flush;
     }
 
+    bool LogRing::HasFile()
+    {
+        std::lock_guard guard(_lock);
+        return _file != nullptr && _file->good();
+    }
+
     void LogRing::Close()
     {
         std::lock_guard guard(_lock);

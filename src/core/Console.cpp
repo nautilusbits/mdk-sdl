@@ -3,6 +3,12 @@
 #include <atomic>
 #include <cstdio>
 
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace Mdk
 {
     void TextWriter::WriteLine(std::string_view text)
@@ -14,11 +20,20 @@ namespace Mdk
 
     namespace
     {
+        bool IsShown(std::FILE* file)
+        {
+#ifdef _WIN32
+            return _isatty(_fileno(file)) != 0;
+#else
+            return isatty(fileno(file)) != 0;
+#endif
+        }
+
         // stdout / stderr, unbuffered past each write as .NET's console is.
         class FileWriter final : public TextWriter
         {
         public:
-            explicit FileWriter(std::FILE* file) : _file(file) {}
+            explicit FileWriter(std::FILE* file) : _file(file), _isTerminal(IsShown(file)) {}
 
             void Write(std::string_view text) override
             {
@@ -28,8 +43,11 @@ namespace Mdk
 
             void Flush() override { std::fflush(_file); }
 
+            bool IsTerminal() const override { return _isTerminal; }
+
         private:
             std::FILE* _file;
+            bool _isTerminal;
         };
 
         FileWriter& StdOut()

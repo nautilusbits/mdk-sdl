@@ -10,7 +10,7 @@
 namespace Mdk::Engine::Diagnostics
 {
     // A writer that passes everything on unchanged and copies whole lines to a ring.
-    //   Console::WriteLine ──► LogWriter ──► stdout / stderr (as before)
+    //   Console::WriteLine ──► LogWriter ──► stdout / stderr (a terminal only until mdk.log is open)
     //                                  └──► LogRing (the console's log)
     class LogWriter final : public TextWriter
     {
@@ -45,5 +45,7 @@ namespace Mdk::Engine::Diagnostics
         static void WatchCrashes();
 
         static inline LogRing* _ring = nullptr;
+        // stderr when it is a terminal.
+        static inline TextWriter* _terminal = nullptr;
     };
 }

@@ -9,7 +9,12 @@ namespace Mdk::Engine::Diagnostics
     void LogWriter::Write(std::string_view value)
     {
         std::lock_guard guard(_lock);
-        _inner.Write(value);
+        // The log file has it all; a terminal the game was started from stays clean.
+        if (!_inner.IsTerminal() || !_ring.HasFile())
+        {
+            _inner.Write(value);
+        }
+
         for (char c : value)
         {
             Collect(c);
@@ -42,6 +47,7 @@ namespace Mdk::Engine::Diagnostics
 
         _ring = new LogRing(capacity);
         Console::SetOut(new LogWriter(Console::Out(), *_ring));
+        _terminal = Console::Error().IsTerminal() ? &Console::Error() : nullptr;
         Console::SetError(new LogWriter(Console::Error(), *_ring));
         WatchCrashes();
         return *_ring;
@@ -68,7 +74,14 @@ namespace Mdk::Engine::Diagnostics
                 }
             }
 
-            Console::Error().WriteLine(std::format("Unhandled exception: {}", what));
+            const auto line = std::format("Unhandled exception: {}", what);
+            Console::Error().WriteLine(line);
+            // A crash is told on the terminal too.
+            if (_terminal != nullptr && _ring->HasFile())
+            {
+                _terminal->WriteLine(line);
+            }
+
             std::abort();
         });
     }

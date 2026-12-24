@@ -71,3 +71,43 @@ TEST_CASE("LogTests.RingWritesItsLinesToAFile")
     CHECK(File::ReadAllLines(path) == std::vector<std::string>{"before", "after"});
     File::Delete(path);
 }
+
+namespace
+{
+    // An output that keeps what it's given, as a terminal's window or a redirected one.
+    class Kept final : public TextWriter
+    {
+        bool _terminal;
+
+    public:
+        std::string Text;
+
+        explicit Kept(bool terminal) : _terminal(terminal) {}
+
+        void Write(std::string_view text) override { Text += text; }
+        bool IsTerminal() const override { return _terminal; }
+    };
+}
+
+// Once mdk.log is open, a terminal is left alone; a redirected output (tests parse it) isn't.
+TEST_CASE("LogTests.TheLogFileSparesTheTerminal")
+{
+    auto path = (std::filesystem::temp_directory_path() / "mdk-log-terminal.log").string();
+    LogRing ring(10);
+    Kept terminal(true);
+    Kept pipe(false);
+    LogWriter toTerminal(terminal, ring);
+    LogWriter toPipe(pipe, ring);
+
+    toTerminal.WriteLine("before");
+    ring.WriteTo(path);
+    toTerminal.WriteLine("during");
+    toPipe.WriteLine("during");
+    ring.Close();
+    toTerminal.WriteLine("after");
+
+    CHECK(terminal.Text == "before\nafter\n");
+    CHECK(pipe.Text == "during\n");
+    CHECK(ring.Lines().size() == 4);
+    std::filesystem::remove(path);
+}

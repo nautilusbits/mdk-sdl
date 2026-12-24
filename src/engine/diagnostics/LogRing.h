@@ -30,6 +30,9 @@ namespace Mdk::Engine::Diagnostics
         // is flushed, so a crash keeps them.
         void WriteTo(const std::string& path);
 
+        // The lines go to a file now (between WriteTo and Close).
+        bool HasFile();
+
         void Close();
 
     private:
