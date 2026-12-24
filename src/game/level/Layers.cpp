@@ -46,15 +46,16 @@ namespace Mdk::Game::Level
             planes[it->second].push_back(PlaneTriangle{t, area, normal});
         }
 
+        // In the order the original paints them: by triangle index, not by area. MDKD3D.EXE has no
+        // depth buffer (its one render-state block, 0x470dc0, sets ZENABLE and ZWRITEENABLE to 0) and
+        // walks the BSP back to front (0x40b9fc), painting a node's triangle list in increasing index,
+        // unsorted (0x40b7f0). So of two overlapping triangles of one plane, the later in the data is
+        // the one seen, whatever their sizes. The triangles are collected in index order, so a stable
+        // sort is a no-op; it is kept to say so.
         for (auto& plane : planes)
         {
             std::stable_sort(plane.begin(), plane.end(), [](const PlaneTriangle& x, const PlaneTriangle& y)
             {
-                if (x.Area != y.Area)
-                {
-                    return x.Area > y.Area;
-                }
-
                 return x.Triangle < y.Triangle;
             });
         }

@@ -23,7 +23,7 @@ namespace
     constexpr int HubRim = 159;
     constexpr int GlassFloor = 115;
 
-    // Level 6's OLYM_7: a dark floor triangle (2) under a mirror tile (56).
+    // Level 6's OLYM_7: a mirror tile (56) listed after the dark floor triangle (2) it overlaps.
     const std::string Mirrors = "OLYM_7";
     constexpr int DarkFloor = 2;
     constexpr int MirrorTile = 56;
@@ -90,6 +90,14 @@ TEST_CASE("LayerTests.OfTwoEqualTrianglesTheLaterIsOnTop")
     CHECK(Layers::Of(arena) == std::vector<int>{0, 1});
 }
 
+TEST_CASE("LayerTests.APosterListedBeforeItsWallIsUnderIt")
+{
+    // The original paints a node's triangles in the data's order with no depth buffer, so the
+    // wall, listed second, covers the poster.
+    auto arena = Flat({{Vector2(1.f, 1.f), Vector2(1.f, 2.f), Vector2(2.f, 1.f)}, Wall});
+    CHECK(Layers::Of(arena) == std::vector<int>{0, 1});
+}
+
 TEST_CASE("LayerTests.OtherPlanesStayFlat")
 {
     auto arena = Flat({Wall, {Vector2(1.f, 1.f), Vector2(1.f, 2.f), Vector2(2.f, 1.f)}});
@@ -104,9 +112,10 @@ DATA_TEST_CASE("LayerTests.AHubRimHalfOnGlassIsOverIt")
     CHECK(layers[HubRim] > layers[GlassFloor]);
 }
 
-DATA_TEST_CASE("LayerTests.AFloorHalfUnderAMirrorTileIsOverIt")
+DATA_TEST_CASE("LayerTests.AMirrorTileListedAfterADarkFloorIsOverIt")
 {
+    // The original paints 2, then 56: the mirror is what it shows.
     auto arena = Level6()->GetArena(Mirrors);
     auto layers = Layers::Of(*arena);
-    CHECK(layers[DarkFloor] > layers[MirrorTile]);
+    CHECK(layers[MirrorTile] > layers[DarkFloor]);
 }
