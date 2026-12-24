@@ -201,7 +201,7 @@ mdk-sdl.exe
   level when it starts; `--snapshot=NAME`: a full save (as F2) at the screenshot, its hash printed
   (tests).
 - `--at=x,y,z[,yaw]`: where Kurt starts (MDK coordinates).
-- `--fly`: start with the flying camera.
+- `--fly`: start with the flying camera, at `--at` if given.
 - `--mute`: no sound.
 - `--enhanced`, `--original`: the enhanced or the original look instead of the settings' (not
   saved).

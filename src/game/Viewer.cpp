@@ -295,6 +295,9 @@ namespace Mdk::Game
         _soak = options.Soak.has_value() ? std::make_shared<SoakTest>(level, *_space, options.Route, options.Wait) : nullptr;
         _cutscene = std::make_shared<CutsceneCamera>();
         _fly = std::make_shared<FreeCamera>();
+        // --at with --teleport: Kurt goes to the one, the eye stays at the other.
+        _fly->Position = _kurt->Feet;
+        _fly->Yaw = _kurt->Yaw;
         _fly->Pitch = options.Pitch;
         _flying = options.Fly;
         _pause = std::make_shared<Menu::PauseMenu>(ui, Menu::PauseMenu::Quick{ [this] { OpenSnapshot(); }, [this] { QuickLoad(); },
