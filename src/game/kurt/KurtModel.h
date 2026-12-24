@@ -11,6 +11,7 @@
 #include "engine/render/Renderer.h"
 #include "game/collision/ArenaSpace.h"
 #include "game/kurt/Kurt.h"
+#include "game/kurt/KurtShadow.h"
 
 namespace Mdk::Game::Level
 {
@@ -133,6 +134,7 @@ namespace Mdk::Game::Kurt
 
         Engine::Render::Renderer& _renderer;
         std::shared_ptr<Mods::ModSkin> _skin;
+        KurtShadow _shadow;
         int _mesh = 0;
         std::vector<Batch> _batches;
         std::vector<Engine::Render::Vertex> _vertices;
@@ -144,6 +146,9 @@ namespace Mdk::Game::Kurt
 
         // His place on the floor: lying along it, or lifted by a foot under it.
         Matrix4x4 OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space, float share);
+
+        // The spot under him, on the floor or what he stands on (a lift, a crate).
+        void Shade(const Kurt& kurt, Vector3 feet, Collision::ArenaSpace& space);
 
         // How much of an ease this frame makes; all of it after a pause or a jump in time.
         float EaseShare(float time);

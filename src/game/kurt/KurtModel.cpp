@@ -40,7 +40,7 @@ namespace Mdk::Game::Kurt
     }
 
     KurtModel::KurtModel(Renderer& renderer, Level::MaterialResolver& resolver, std::shared_ptr<Mods::ModSkin> skin)
-        : _renderer(renderer), _skin(std::move(skin))
+        : _renderer(renderer), _skin(std::move(skin)), _shadow(renderer)
     {
         for (const auto& b : _skin->Batches)
         {
@@ -115,7 +115,37 @@ namespace Mdk::Game::Kurt
             _renderer.Draw(_mesh, b.First, b.Count, b.Material, 0, _world);
         }
 
+        // On a board he has none: it flies along as fast as the board.
+        if (!ride)
+        {
+            Shade(kurt, feet, space);
+        }
+
         return true;
+    }
+
+    void KurtModel::Shade(const Kurt& kurt, Vector3 feet, Collision::ArenaSpace& space)
+    {
+        const auto up = Vector3::UnitZ() * MaxLift;
+        const auto down = Vector3::UnitZ() * KurtShadow::FadeHeight;
+        const auto under = [&](Vector3 point)
+        {
+            const auto floor = space.FloorCrossing(point + up, point - down);
+            return floor ? std::optional(floor->Point.Z) : std::nullopt;
+        };
+
+        // Objects aren't in the arena's faces: standing on one, his own height is the floor's.
+        const auto middle = under(feet);
+        if (kurt.OnFloor && (!middle || feet.Z - *middle > MaxLift))
+        {
+            _shadow.Draw(feet, 0.f, [&](Vector3) { return std::optional(feet.Z); });
+            return;
+        }
+
+        if (middle)
+        {
+            _shadow.Draw(feet, feet.Z - *middle, under);
+        }
     }
 
     bool KurtModel::Folded(std::span<const Vertex> vertices)
