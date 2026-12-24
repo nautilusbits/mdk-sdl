@@ -158,6 +158,25 @@ TEST_CASE("KurtSpriteTests.TheModelsFeetFollowTheSlope")
     CHECK(KurtModel::SlopeOf(Vector3(-1.f, 0.f, 0.1f), 0.f).Length() == doctest::Approx(1.f));
 }
 
+// Sliding down a tunnel, the 3D Kurt jerked: he took each triangle's slope at once, and stood level
+// where the floor was missed.
+TEST_CASE("KurtSpriteTests.TheLyingModelTurnsSmoothly")
+{
+    const auto level = Vector3::UnitZ();
+    const auto steep = Vector3::Normalize(Vector3(-1.f, 0.f, 1.f));
+
+    const auto half = KurtModel::Leaning(level, steep, 0.5f);
+    CHECK(half.Length() == doctest::Approx(1.f));
+    CHECK(half.X < 0.f);
+    CHECK(half.X > steep.X);
+
+    // A gap in the floor.
+    CHECK(KurtModel::Leaning(steep, std::nullopt, 0.5f).X == doctest::Approx(steep.X));
+
+    // A back face counts as the front.
+    CHECK(KurtModel::Leaning(level, steep * -1.f, 1.f).X == doctest::Approx(steep.X));
+}
+
 // The chute's folded lines were a quarter of the 3D Kurt's triangles, drawn all the time.
 TEST_CASE("KurtSpriteTests.FoldedPartsArentDrawn")
 {

@@ -131,7 +131,13 @@ namespace Mdk::Game::Kurt
         {
             const auto reach = Vector3::UnitZ() * MaxLift;
             const auto floor = space.FloorCrossing(feet + reach, feet - reach);
-            world = floor ? world * Tilt(floor->Normal()) : world;
+            const auto normal = floor ? std::optional(floor->Normal()) : std::nullopt;
+            _leaning = Leaning(_leaning, normal, 1.f - MathF::Pow(1.f - share, FloorEase / LeanEase));
+            world = world * Tilt(_leaning);
+        }
+        else
+        {
+            _leaning = Vector3::UnitZ();
         }
 
         world = world * Matrix4x4::CreateTranslation(feet);
@@ -203,6 +209,19 @@ namespace Mdk::Game::Kurt
             default:
                 return false;
         }
+    }
+
+    Vector3 KurtModel::Leaning(Vector3 last, std::optional<Vector3> floor, float share)
+    {
+        if (!floor)
+        {
+            return last;
+        }
+
+        // A floor's back face counts as its front.
+        const auto up = floor->Z < 0.f ? *floor * -1.f : *floor;
+        const auto between = Vector3::Lerp(last, up, share);
+        return between.Length() < LevelSine ? up : Vector3::Normalize(between);
     }
 
     Matrix4x4 KurtModel::Tilt(Vector3 normal)

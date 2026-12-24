@@ -55,6 +55,10 @@ namespace Mdk::Game::Kurt
         // The turn that stands a body made for a level floor on a slope: up becomes its normal.
         static Matrix4x4 Tilt(Vector3 normal);
 
+        // The normal a lying body follows: eased from the last one to the floor's, share of the way.
+        // Over a gap it keeps the last: level for a moment, he jerked.
+        static Vector3 Leaning(Vector3 last, std::optional<Vector3> floor, float share);
+
         // Whether vertices are shrunk to a point: the chute's lines while folded, not worth a draw.
         static bool Folded(std::span<const Engine::Render::Vertex> vertices);
 
@@ -101,6 +105,8 @@ namespace Mdk::Game::Kurt
         static constexpr float MaxSlope = 1.f;
         // The slope and the lift ease to a new floor's by e in this long (seconds).
         static constexpr float FloorEase = 0.06f;
+        // Lying, he turns to a new floor by e in this long: a tunnel's triangles meet at sharp edges.
+        static constexpr float LeanEase = 0.2f;
         // A floor leaning less than this is level.
         static constexpr float LevelSine = 0.001f;
         // Kurt's running and turbo speeds (units/s).
@@ -155,6 +161,8 @@ namespace Mdk::Game::Kurt
         // The slope his legs follow, his lift, and when they were eased.
         Vector2 _slope;
         float _lift = 0.f;
+        // The floor's normal his lying body follows.
+        Vector3 _leaning = Vector3::UnitZ();
         float _eased = 0.f;
         // The last frame's place in the world.
         Matrix4x4 _world;
