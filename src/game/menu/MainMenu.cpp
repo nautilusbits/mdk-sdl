@@ -139,7 +139,15 @@ namespace Mdk::Game::Menu
 
         StartVideo();
         _video->Update(elapsed);
-        _slideshow->Update(elapsed);
+        if (_page != Page::Main)
+        {
+            _slideshow->Rest();
+        }
+        else
+        {
+            _slideshow->Update(elapsed);
+        }
+
         if (input.AnyPressed() || input.PointerMoved())
         {
             _slideshow->Reset();
@@ -181,7 +189,9 @@ namespace Mdk::Game::Menu
 
     void MainMenu::DrawVersion()
     {
-        if (!_slideshow->ItemsShown())
+        // The slides show the game's own corner, the health gauge: the enhanced look keeps it clear.
+        const auto covers = _slideshow->Image() != 0 && _ui.Settings().Graphics == Flow::Graphics::Enhanced;
+        if (!_slideshow->ItemsShown() || covers)
         {
             return;
         }

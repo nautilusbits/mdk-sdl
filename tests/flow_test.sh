@@ -31,6 +31,16 @@ echo "$OUT" | grep "^Menu"
 echo "$OUT" | grep -q "^Menu: New Game | Level: 1 | Saved Game | Options | Quit$"; check "main menu" $?
 [ -f "$SHOT" ]; check "menu screenshot" $?
 
+# The slideshow covers the main page once it is idle, never the options.
+idle() {
+	run --menu "$@" --wait=4.5 > /dev/null
+	cp "$SHOT" "$SHOT.before"
+	run --menu "$@" --wait=9 > /dev/null
+	cmp -s "$SHOT" "$SHOT.before"
+}
+! idle; check "slideshow over the idle main page" $?
+idle --options; check "no slideshow over the options" $?
+
 # The frame a page opens draws its items in their rows, not piled at the view's top left: the
 # hidden 1280 x 960 canvas letterboxes the 600 x 360 view, its top 96 rows stay black.
 TOP_BAND=$((1280 * 4 * 96))

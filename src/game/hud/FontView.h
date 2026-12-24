@@ -59,6 +59,9 @@ namespace Mdk::Game::Hud
         // Draws a text from `x` along the baseline `y`, scaled about the baseline. Returns the x after it.
         float Draw(std::span<const byte> text, float x, float y, float scale = 1.f, float alpha = 1.f);
 
+        // The same, its colours times `tint` (black: a shadow).
+        float Draw(std::span<const byte> text, float x, float y, float scale, Vector4 tint);
+
     private:
         Engine::Render::Renderer& _renderer;
         std::shared_ptr<Formats::Font> _font;

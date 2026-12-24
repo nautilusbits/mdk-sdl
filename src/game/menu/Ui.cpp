@@ -179,6 +179,20 @@ namespace Mdk::Game::Menu
         font.Draw(text, at.X, at.Y, scale * _scale, alpha);
     }
 
+    void ScreenView::Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale, float alpha)
+    {
+        const Vector4 tint(0.f, 0.f, 0.f, ShadowCover * alpha);
+        for (const auto ring : ShadowRings)
+        {
+            for (auto i = 0; i < ShadowCopies; i++)
+            {
+                const auto angle = MathF::PI * 2.f * static_cast<float>(i) / ShadowCopies;
+                const auto at = ToCanvas(Vector2(x, y) + ShadowAt + Vector2(MathF::Cos(angle), MathF::Sin(angle)) * ring);
+                font.Draw(text, at.X, at.Y, scale * _scale, tint);
+            }
+        }
+    }
+
     Fonts::Fonts(Engine::Render::Renderer& renderer, const Formats::Fti& fti, const Formats::Palette* palette,
         const std::shared_ptr<Game::Mods::ModImages>& mods)
     {

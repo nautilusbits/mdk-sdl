@@ -39,6 +39,9 @@ namespace Mdk::Game::Menu
         // Menu input: the wait starts again, and the first image gives way at once.
         void Reset();
 
+        // Back to the last frame, the wait from its start: a page to read stays uncovered.
+        void Rest();
+
     private:
         // "MISC/MDKS_{0:000}.GIF".
         static constexpr const char* ImagePath = "MISC/MDKS_{:03}.GIF";
@@ -59,6 +62,8 @@ namespace Mdk::Game::Menu
         float Duration() const;
 
         void Next();
+
+        void Show(int image);
 
         void Load();
     };

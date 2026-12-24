@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -192,7 +193,17 @@ namespace Mdk::Game::Menu
         // A text from x along the baseline y (view coordinates), scaled about the baseline.
         void Text(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale = 1.f, float alpha = 1.f);
 
+        // A soft dark shadow for a text at the same place, drawn before it.
+        void Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale = 1.f, float alpha = 1.f);
+
     private:
+        // The shadow: copies of the text on rings about a point to its lower right, thin enough to
+        // blend into one soft edge (view units).
+        static constexpr Vector2 ShadowAt{1.f, 1.5f};
+        static constexpr std::array<float, 2> ShadowRings{1.2f, 2.6f};
+        static constexpr int ShadowCopies = 8;
+        static constexpr float ShadowCover = 0.14f;
+
         // The 4:3 canvas the loading screen's height fills (within a pixel's rounding).
         static constexpr float FourByThree = 4.f / 3.f;
         static constexpr float AspectTolerance = 0.01f;

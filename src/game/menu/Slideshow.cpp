@@ -39,6 +39,15 @@ namespace Mdk::Game::Menu
         _time = _image == Bare ? Duration() : 0.f;
     }
 
+    void Slideshow::Rest()
+    {
+        _time = 0.f;
+        if (_image != 0)
+        {
+            Show(0);
+        }
+    }
+
     float Slideshow::Duration() const
     {
         switch (_image)
@@ -54,8 +63,13 @@ namespace Mdk::Game::Menu
 
     void Slideshow::Next()
     {
+        Show((_image + 1) % (static_cast<int>(_images.size()) + 1));
+    }
+
+    void Slideshow::Show(int image)
+    {
         _time = 0.f;
-        _image = (_image + 1) % (static_cast<int>(_images.size()) + 1);
+        _image = image;
         if (_image == 0)
         {
             if (_last.has_value())

@@ -572,6 +572,11 @@ namespace Mdk::Game::Menu
             auto grow = entry->Grow * _textScale;
             auto x = entry->Area.X + (entry->Area.Width - font.Width(text) * grow) / 2.f;
             auto alpha = entry->Disabled ? DisabledAlpha : 1.f;
+            if (_ui.Settings().Graphics == Flow::Graphics::Enhanced)
+            {
+                _ui.View->Shadow(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha);
+            }
+
             _ui.View->Text(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha);
         }
 

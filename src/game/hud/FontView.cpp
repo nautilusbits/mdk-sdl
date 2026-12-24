@@ -96,6 +96,11 @@ namespace Mdk::Game::Hud
 
     float FontView::Draw(std::span<const byte> text, float x, float y, float scale, float alpha)
     {
+        return Draw(text, x, y, scale, Vector4(1.f, 1.f, 1.f, alpha));
+    }
+
+    float FontView::Draw(std::span<const byte> text, float x, float y, float scale, Vector4 tint)
+    {
         for (auto c : text)
         {
             if (!_font->Glyphs[c])
@@ -109,7 +114,7 @@ namespace Mdk::Game::Hud
             auto source = RectangleF(static_cast<float>(_x[c]), static_cast<float>(_maxAscent - glyph.Ascent), static_cast<float>(glyph.Width),
                 static_cast<float>(height));
             auto target = RectangleF(x, y - glyph.Ascent * scale, glyph.Width * scale, height * scale);
-            _renderer.DrawImage(_texture, _palette, _size, source, target, Vector4(1.f, 1.f, 1.f, alpha));
+            _renderer.DrawImage(_texture, _palette, _size, source, target, tint);
             x += glyph.Width * scale;
         }
 
