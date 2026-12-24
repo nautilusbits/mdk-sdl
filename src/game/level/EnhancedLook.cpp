@@ -50,11 +50,7 @@ namespace Mdk::Game::Level
         auto mean = Vector3::Lerp(ground, sky, up) + sun * ArenaShape::MeanFacing(arena, SunDirection()) * SunlitShare;
         auto exposure = MeanLight / MathF::Max(SkyLight::Luminance(mean), std::numeric_limits<float>::denorm_min());
 
-        constexpr auto byteMax = static_cast<float>(std::numeric_limits<byte>::max());
-        auto at = dti.SkyBottomColor * 4;
-        const auto& rgba = dti.Palette->Rgba;
-        auto horizon = Vector4(rgba[at], rgba[at + 1], rgba[at + 2], byteMax) / byteMax;
         auto shadows = cover == Cover::Open ? Shadows::On : Shadows::Off;
-        return Engine::Render::Lighting{SunDirection(), sun, sky, ground, exposure, shadows, ShadowDistance, GlowBloom, horizon, HazeDensity};
+        return Engine::Render::Lighting{SunDirection(), sun, sky, ground, exposure, shadows, ShadowDistance, GlowBloom, Vector4::Zero(), NoHaze};
     }
 }

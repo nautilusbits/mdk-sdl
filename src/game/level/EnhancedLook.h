@@ -12,8 +12,7 @@ namespace Mdk::Game::Level
     // arena's light from the level's sky (SkyLight). Arenas under the sky get a sun
     // (stronger under a brighter sky) with shadows, the sky's light from above and the ground's from
     // below; covered ones (ArenaShape) no sun, more light all around. The exposure evens
-    // each arena's mean light to the original's unlit textures. A light haze in the colour of the
-    // sky's horizon. Arenas and objects are lit, sprites only filtered.
+    // each arena's mean light to the original's unlit textures. Arenas and objects are lit, sprites only filtered.
     //   sky panorama ─► mean above / below the horizon ─► sun, sky, ground colours ─┐
     //   arena faces ──► covered? mean up, mean facing the sun ─────────────────────┴─► Lighting
     struct EnhancedLook
@@ -25,7 +24,8 @@ namespace Mdk::Game::Level
         static constexpr float SunYaw = 35.f;
         static constexpr float ShadowDistance = 300.f;
         static constexpr float GlowBloom = 0.f;
-        static constexpr float HazeDensity = 0.0002f;
+        // The levels' walls run into black: any haze makes grey slabs of them.
+        static constexpr float NoHaze = 0.f;
         // The sun's strength: from the weakest under a black sky to the strongest under a sky
         // this bright (linear luminance) or brighter; its hue a little of the sky's.
         static constexpr float SunWeakest = 0.4f;
@@ -56,8 +56,7 @@ namespace Mdk::Game::Level
         //   Godot: Ry(yaw) · Rx(pitch) · (0, 0, -1) = (-cos p · sin y, sin p, -cos p · cos y)
         static Vector3 Sun(float pitch, float yaw);
 
-        // An arena's light in the level of dti; the haze takes the colour
-        // below the sky panorama (its horizon).
+        // An arena's light in the level of dti.
         static Engine::Render::Lighting Lighting(const Formats::Dti& dti, const Formats::Arena& arena);
 
         // How the level's surfaces are shaded in a look.

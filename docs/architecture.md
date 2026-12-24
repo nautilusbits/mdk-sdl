@@ -190,7 +190,7 @@ The game picks the look (`Settings.Graphics`, `level/EnhancedLook.cpp`, the Godo
 `Level._enhance`): materials carry a `Shading` (arenas and objects `Lit`, Kurt and effects
 `Sprite`, glass and mirrors `Original`), the sky a `Sampling`, and the renderer gets a `Lighting`
 per arena (`level/LevelLight.cpp`, switched as the camera's arena changes: sun, sky and ground
-light, exposure, shadows, glow, haze in the colour below the sky panorama) and the frame's
+light, exposure, shadows, glow) and the frame's
 `PointLights`. The 2D canvas is filtered too (`Renderer.CanvasSampling`).
 
 ```
@@ -339,7 +339,7 @@ The console (Grave, the key left of 1 by its scancode), the FPS line (F3) and th
 (`dev_tools/`; `DevUi` and `GameCommands` in the `Game`, `LevelCommands` in the `Viewer`):
 
 ```
- Console.WriteLine ──► LogWriter ──► stdout / stderr (unchanged; tests parse them)
+ Console.WriteLine ──► LogWriter ──► stdout / stderr (tests parse them; a terminal only until mdk.log is open)
                                └──► LogRing (500 lines) ──► ConsoleView
  Input (RawKey, typed text) ──► DevConsole ──Enter──► CommandRegistry ──► ConsoleCommands (parse, check)
                                    │ Tab, Up/Down        (help, clear)          │
@@ -461,7 +461,7 @@ None open. Answered (Ghidra): which objects Kurt walks into or stands on
    the arenas' own scripts run after the objects, as in `game_frame`).
    Kurt's items and blasts are ported (`Items.cpp`, `Twister.cpp`; twisters drawn as ribbons, `Ribbon.cpp`), so are the
    effects (`Effects.cpp`: wounds, slime drops, bubbles, smoke trails), the flying pieces
-   (`Debris.cpp`: sparks, shattered groups, break-ups) and the fans (`Fans.cpp`), drawn by
+   (`Debris.cpp`: sparks, shattered groups, break-ups) and the fans (`Fans.cpp`; the enhanced look shows their draft, `objects/FanDraft.cpp`), drawn by
    `objects/EffectsView.cpp`, the sniper rounds, their target lock and `bomb_follow_path`
    (`SniperRounds.cpp`), Bones' air strike (`AirStrike.cpp`) and the full-screen strike
    (`StrikeScene.cpp`), the end of a level (`EndLevel.cpp`: the torn triangles are drawn by
@@ -493,6 +493,6 @@ None open. Answered (Ghidra): which objects Kurt walks into or stands on
 11. ✅ Enhanced look (`level/EnhancedLook.cpp`, drawn by RetroEng):
     filtered textures, sky, sprites and 2D screens, each arena lit from its level's sky (sun with
     shadows outdoors, hemisphere light, exposure, tone curve), point lights (muzzle flashes,
-    explosions, fires), ambient occlusion, glow, haze, dithering; mipmapped, anisotropic textures;
+    explosions, fires), ambient occlusion, glow, dithering; mipmapped, anisotropic textures;
     anti-aliasing in both looks, HD textures (Real-ESRGAN, made locally). Still to do: level lamps,
-    occlusion and haze in the insets (sniper mode).
+    occlusion in the insets (sniper mode).

@@ -46,6 +46,12 @@ for LEVEL in 3 6 7; do
 	fi
 done
 
+# A haze greyed black walls (level 6's last arena): black is black in every look. The BMP starts
+# with the picture's top, which is wall there.
+echo "black walls"
+shot "$MDK" "$OUT/defaults" "$OUT/black.bmp" --level=6 --god --enhanced --size=640x480 --delay=0.3 --teleport=OLYM_10,3430,2430,-2345,180; check "screenshot" $?
+[ "$(head -c 3000 "$OUT/black.bmp" | tail -c 48 | od -An -v -tu1 | tr -s ' \n' '\n' | grep -vc '^\(0\|255\|\)$')" = 0 ]; check "not hazed" $?
+
 # With MDK_HD_DIR=<a user folder with mods/hd-textures/ (mdk --upscale-textures=3)>, HD textures
 # change the enhanced look.
 if [ -n "$MDK_HD_DIR" ]; then
