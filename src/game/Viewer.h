@@ -11,6 +11,7 @@
 #include "core/Numerics.h"
 #include "engine/render/Renderer.h"
 #include "game/flow/SaveGames.h"
+#include "game/flow/Settings.h"
 #include "game/flow/Screen.h"
 #include "game/FrameBlend.h"
 #include "game/FrameDump.h"
@@ -333,6 +334,8 @@ namespace Mdk::Game
         // The level ended: the event that follows once the delay is over.
         std::optional<Ending> _ending;
         std::shared_ptr<DevTools::LevelCommands> _commands;
+        // The look the level was built for.
+        Flow::Graphics _look = Flow::Graphics::Original;
         // The enhanced look's light; null in the original look.
         std::shared_ptr<Level::LevelLight> _light;
         // What the level took from the mods (the enhanced look's).
@@ -449,6 +452,10 @@ namespace Mdk::Game
         // Quick load: this session's last full save, else the newest save; the level
         // reloads and says so (GameState.Notice).
         void QuickLoad();
+
+        // Another look picked in the options: the level, built for one look, reloads in it as it is,
+        // once it can be saved.
+        void TakeLook();
 
         // Whether quick load has a save to load (the pause menu's Quick load).
         bool CanQuickLoad() const;

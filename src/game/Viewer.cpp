@@ -160,6 +160,7 @@ namespace Mdk::Game
         auto& renderer = _renderer;
         auto groups = std::make_shared<Level::TriangleGroups>();
         auto graphics = ui.Settings().Graphics;
+        _look = graphics;
         MdkObject::ForgetPoses();
         // The enhanced look's mods (HD textures among them); the original look stays as made.
         ui.ScanMods();
@@ -505,6 +506,8 @@ namespace Mdk::Game
             _ui.Window().CaptureMouse(Capture::Off);
             return Event::None;
         }
+
+        TakeLook();
 
         // The full-screen strike: the game waits (Esc skips it); tests count its time.
         auto skip = input.WasPressed(Key::Escape) ? SniperView::StrikeSkip::Now : SniperView::StrikeSkip::No;
@@ -1153,6 +1156,18 @@ namespace Mdk::Game
         _state.Notice = "Game loaded";
         Console::WriteLine(std::format("Loaded game {}: level {}", *name, save->Level));
         _next = save->Kind == SaveKind::BeforeLevel ? Event::Briefing : Event::Play;
+    }
+
+    void Viewer::TakeLook()
+    {
+        const auto isPlaying = _next == Event::None && !_ending.has_value() && !_kurt->Sniping;
+        if (_look == _ui.Settings().Graphics || !isPlaying || !_scripts->CanSnapshot())
+        {
+            return;
+        }
+
+        _state.Load(SnapshotSave(_scripts->Capture()));
+        _next = Event::Play;
     }
 
     bool Viewer::CanQuickLoad() const

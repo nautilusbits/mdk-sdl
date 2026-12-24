@@ -43,6 +43,10 @@ echo "$OUT" | grep -q "^Can't save now"; check "no save in sniper mode" $?
 OUT=$(run --menu --press=QuickLoad@0.5,QuickSave@0.6 --wait=1)
 ! echo "$OUT" | grep -q "Loaded game\|Nothing to load\|Game saved\|Can't save"; check "no keys outside a level" $?
 
+# Another look picked in the pause menu's options: the level reloads in it as it is.
+OUT=$(run --level=3 --press=Menu.Back@1,Menu.Down@1.1,Menu.Down@1.2,Menu.Accept@1.3,Menu.Down@1.4,Menu.Accept@1.5,Menu.Accept@1.6,Menu.Back@1.7,Menu.Back@1.8,Menu.Back@1.9 --wait=3)
+echo "$OUT" | grep -q "^restored hash"; check "a new look reloads the level" $?
+
 # The pause menu opens on a level that isn't the first (its screenshot by wall time).
 OUT=$(run --level=3 --press=QuickLoad@0.5,Menu.Back@1.5 --wait=2.5)
 echo "$OUT" | grep -q "^Hint: Quick save: F2   Quick load: F9"; check "pause menu names the keys" $?
