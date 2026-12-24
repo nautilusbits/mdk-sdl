@@ -134,6 +134,8 @@ namespace Mdk::Game::Kurt
         static Vector3 SightBox() { return Vector3(0.1f); }
         static constexpr float PushFloorRange = 4.f;
         static constexpr float PushSide = 0.5f;
+        // Planes from this upright normal on are floors and ceilings, not walls.
+        static constexpr float FloorNz = 0.5f;
         // The camera's push on Kurt, and a solid object's shove, move him at most this fast
         // (u/s), eased in over the next steps: all at once, a door behind him "fast-forwarded" him through
         // it, far more visibly than in the original. float.MaxValue pushes all at once.

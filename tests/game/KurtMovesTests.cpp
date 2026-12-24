@@ -69,6 +69,11 @@ namespace
     const Vector3 BackToWall(12.f, 100.f, 12.f);
     constexpr float FacingWest = 180.f;
 
+    // Level 5: standing on MUSE_4's slope, facing down it.
+    const Vector3 OnSlope(373.06f, 378.11f, -1614.26f);
+    constexpr float DownSlope = 264.5f;
+    constexpr float LookingUp = -60.f;
+
     AudioDevice& Device()
     {
         static AudioDevice device(Output::Muted);
@@ -530,6 +535,22 @@ DATA_TEST_CASE("KurtMovesTests.AWallBehindKurtPushesHim")
     // The Godot port pushes him to x 7.0 (its ray misses a lower part of the wall the box meets).
     CHECK(kurt->Feet.X >= 5.f);
     CHECK(kurt->Feet.X <= 7.5f);
+}
+
+// Looking up, the camera sinks to the slope behind him: a floor isn't a wall to push him off.
+DATA_TEST_CASE("KurtMovesTests.ASlopeBehindKurtDoesntPushHim")
+{
+    auto space = SpaceOf(5, "MUSE_4");
+    auto kurt = KurtIn(space, OnSlope, DownSlope);
+    FollowCamera camera(space.get());
+    camera.SetLook(LookingUp);
+    Run(*kurt, Input(), 1.5f, &camera);
+    CHECK_PRECISION(OnSlope.X, kurt->Feet.X, 1);
+    CHECK_PRECISION(OnSlope.Y, kurt->Feet.Y, 1);
+
+    // The camera stays above the slope.
+    auto head = kurt->Feet + Vector3(0.f, 0.f, 5.5f);
+    CHECK_FALSE(space->Sight(head, camera.Position, Vector3::Zero()).has_value());
 }
 
 DATA_TEST_CASE("KurtMovesTests.WithoutClearanceTheWallDoesntPush")

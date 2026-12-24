@@ -214,7 +214,10 @@ namespace Mdk::Game::Kurt
     Vector3 FollowCamera::Clear(Kurt& kurt, Collision::ArenaSpace& arenas, Vector3 camera, float delta)
     {
         Vector3 head = kurt.Feet + Vector3::UnitZ() * HeadHeight;
-        if (auto hit = arenas.Sight(head, camera, SightBox()))
+        // A slope the camera sinks to is no wall: he would be pushed down it while looking up. Before
+        // lifts the camera off it.
+        auto hit = arenas.Sight(head, camera, SightBox());
+        if (hit.has_value() && MathF::Abs(hit->second.Normal.Z) < FloorNz)
         {
             auto& [point, plane] = *hit;
             Vector2 normal(plane.Normal.X, plane.Normal.Y);
