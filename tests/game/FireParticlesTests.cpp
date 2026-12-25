@@ -166,6 +166,25 @@ TEST_CASE("FireParticlesTests.AFireKeepsItsFlames")
     CHECK(last(List{first, second}) == last(List{second}));
 }
 
+TEST_CASE("FireParticlesTests.ALateFireStaysSmooth")
+{
+    // The shader's noise multiplies both numbers: large ones run out of digits and the flames turn to blocks.
+    constexpr float Smooth = 100.f;
+    auto box = Shot("FIRE");
+    box->Model->Bounds = {Vector3(-2.f, -2.f, -2.f), Vector3(2.f, 2.f, 2.f)};
+    box->InstanceId = 4000;
+
+    FireParticles fire;
+    fire.Update(List{}, 0, 0.f, Still);
+    fire.AddFires(List{box}, 0.f);
+    REQUIRE_FALSE(fire.Fire().empty());
+    for (const auto& glow : fire.Fire())
+    {
+        CHECK(glow.Seed < Smooth);
+        CHECK(glow.Spin < Smooth);
+    }
+}
+
 TEST_CASE("FireParticlesTests.ATrailCoolsToSmoke")
 {
     auto puff = std::make_shared<Game::Scripts::Effects::Effect>();

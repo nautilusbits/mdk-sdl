@@ -268,12 +268,13 @@ namespace Mdk::Game::Objects
         // The tongues, narrower and lower to the sides.
         for (int i = 0; i < BoxSheets; i++)
         {
-            const auto own = static_cast<float>(number * BoxSheets + i);
+            // Small: the shader's noise multiplies it, and a large one turns the flames to blocks.
+            const auto own = 1.f + Chance(number * BoxSheets + i) * 90.f;
             const auto side = static_cast<float>(i) - (BoxSheets - 1) * 0.5f;
             const auto tall = size.Z * (1.5f - 0.35f * MathF::Abs(side));
             const auto wide = width * 0.75f;
             const auto at = foot + Vector3(side * width * 0.18f, -side * width * 0.18f, tall * 0.5f);
-            Glow sheet{at, wide, Vector4(_upright, _upright, _upright, 1.f), now / TicksPerSecond + own, own + 1.f};
+            Glow sheet{at, wide, Vector4(_upright, _upright, _upright, 1.f), now / TicksPerSecond + own, own};
             sheet.Flame = tall / wide;
             _fire.push_back(sheet);
         }
