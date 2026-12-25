@@ -1,5 +1,6 @@
 #include "game/level/ReliefMap.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -16,6 +17,10 @@ namespace Mdk::Game::Level
         // A normal's -1..1 is stored as 1..255 around 128.
         constexpr float Middle = 128.f;
         constexpr float Spread = 127.f;
+        // How far a lamp flattens what is around it, in the game's own texels, and the share of lamp
+        // texels in that reach that is enough: one in three.
+        constexpr int LampReach = 2;
+        constexpr float LampSpread = 3.f;
 
         int Wrap(int i, int size) { return ((i % size) + size) % size; }
 
@@ -73,6 +78,26 @@ namespace Mdk::Game::Level
             }
         }
 
+        // How far a value is between two others, 0-1.
+        float Between(float value, const float (&range)[2])
+        {
+            return std::clamp((value - range[0]) / (range[1] - range[0]), 0.f, 1.f);
+        }
+
+        // How much of a lamp a texel is, 0-1: yellow and blue ones, not a pale wall or orange rock.
+        float LampOf(const byte* texel, float luminance)
+        {
+            const auto most = std::max({texel[0], texel[1], texel[2]});
+            if (most == 0)
+            {
+                return 0.f;
+            }
+
+            const auto least = std::min({texel[0], texel[1], texel[2]});
+            const auto saturation = static_cast<float>(most - least) / static_cast<float>(most);
+            return Between(saturation, ReliefMap::LampStrong) * Between(luminance, ReliefMap::LampBright);
+        }
+
         // The colour textures are sRGB, their relief layer too: a value goes in encoded.
         std::array<byte, 256> EncodedBytes()
         {
@@ -94,10 +119,20 @@ namespace Mdk::Game::Level
 
         const auto count = static_cast<size_t>(width) * height;
         std::vector<float> heights(count);
+        std::vector<float> lamps;
         for (size_t i = 0; i < count; i++)
         {
             const auto* texel = &rgba[i * Channels];
             heights[i] = (texel[0] * RedShare + texel[1] * GreenShare + texel[2] * BlueShare) / ByteMax;
+            const auto lamp = LampOf(texel, heights[i]);
+            if (lamp <= 0.f)
+            {
+                continue;
+            }
+
+            // Most textures have none: no memory and no blur for them.
+            lamps.resize(count);
+            lamps[i] = lamp;
         }
 
         // Twice: a box's corners show as steps.
@@ -105,6 +140,12 @@ namespace Mdk::Game::Level
         for (int pass = 0; pass < 2; pass++)
         {
             Even(heights, width, height, radius);
+        }
+
+        // Over a lamp's pale heart and its rim too.
+        if (!lamps.empty())
+        {
+            Even(lamps, width, height, LampReach * scale);
         }
 
         // Across two texels: half the difference is the slope.
@@ -117,8 +158,9 @@ namespace Mdk::Game::Level
             const auto below = static_cast<size_t>(Wrap(y + 1, height)) * width;
             for (int x = 0, before = width - 1; x < width; before = x++)
             {
-                const auto right = (heights[row + before] - heights[row + Next(x, width)]) * depth;
-                const auto down = (heights[above + x] - heights[below + x]) * depth;
+                const auto steep = lamps.empty() ? depth : depth * (1.f - std::min(lamps[row + x] * LampSpread, 1.f));
+                const auto right = (heights[row + before] - heights[row + Next(x, width)]) * steep;
+                const auto down = (heights[above + x] - heights[below + x]) * steep;
                 const auto share = Spread / std::sqrt(right * right + down * down + 1.f);
                 const auto stored = [share](float part) { return encoded[static_cast<size_t>(Middle + part * share + 0.5f)]; };
 

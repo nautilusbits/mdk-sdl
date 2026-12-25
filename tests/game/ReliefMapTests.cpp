@@ -1,5 +1,6 @@
 #include <doctest.h>
 
+#include <cstdlib>
 #include <vector>
 
 #include "core/DotNet.h"
@@ -43,6 +44,26 @@ TEST_CASE("ReliefMapTests.EvenPictureIsFlat")
         CHECK(relief[i + 1] == Flat);
         CHECK(relief[i + 2] == Out);
         CHECK(relief[i + 3] == ReliefMap::Roughness);
+    }
+}
+
+TEST_CASE("ReliefMapTests.LampsStayFlat")
+{
+    // A yellow lamp with a white heart in a dark wall: its painted shine is light, not a slope.
+    constexpr int Wide = 48;
+    constexpr int Middle = Wide / 2;
+    std::vector<byte> rgba;
+    for (int i = 0; i < Wide * Wide; i++)
+    {
+        const auto off = std::abs(i % Wide - Middle);
+        const auto shade = off < 3 ? std::vector<byte>{250, 250, 235, 255} : off < 14 ? std::vector<byte>{205, 210, 10, 255} : std::vector<byte>{40, 38, 35, 255};
+        rgba.insert(rgba.end(), shade.begin(), shade.end());
+    }
+
+    const auto relief = ReliefMap::Of(rgba, Wide, Wide, Scale);
+    for (int x = Middle - 8; x <= Middle + 8; x++)
+    {
+        CHECK(std::abs(relief[x * 4] - Flat) <= 4);
     }
 }
 
