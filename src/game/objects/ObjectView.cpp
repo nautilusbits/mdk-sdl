@@ -282,7 +282,7 @@ namespace Mdk::Game::Objects
         }
     }
 
-    const std::vector<std::optional<Material>>& ObjectView::SurfacesOf(const Mods::ModelSwap& swap, const Look& look)
+    const std::vector<std::optional<Material>>& ObjectView::SurfacesOf(Mods::ModelSwap& swap, const Look& look)
     {
         auto key = std::make_pair(&swap, look.Palette.get());
         auto made = _surfaces.find(key);
@@ -292,11 +292,11 @@ namespace Mdk::Game::Objects
         }
 
         std::vector<std::optional<Material>> materials;
-        for (const auto& s : swap.Surfaces)
+        for (auto& s : swap.Surfaces)
         {
             if (s.Image.has_value())
             {
-                materials.emplace_back(_resolver->Image(*s.Image, Pass::DoubleSided).Material);
+                materials.emplace_back(ImageOf(*s.Image));
                 continue;
             }
 
@@ -306,5 +306,19 @@ namespace Mdk::Game::Objects
 
         materials.emplace_back(_resolver->Flat(Vector4::One(), Pass::DoubleSided).Material);
         return _surfaces[key] = std::move(materials);
+    }
+
+    Material ObjectView::ImageOf(HdTextures::HdImage& image)
+    {
+        const auto made = _images.find(&image);
+        if (made != _images.end())
+        {
+            return made->second;
+        }
+
+        const auto material = _resolver->Image(image, Pass::DoubleSided).Material;
+        image.Release();
+        _images.emplace(&image, material);
+        return material;
     }
 }

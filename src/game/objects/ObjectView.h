@@ -123,6 +123,7 @@ namespace Mdk::Game::Objects
         // Keyed by identity (C# reference keys).
         std::map<std::pair<const Formats::Model*, const Formats::Palette*>, std::shared_ptr<Layout>> _layouts;
         std::map<std::pair<const Mods::ModelSwap*, const Formats::Palette*>, std::vector<std::optional<Engine::Render::Material>>> _surfaces;
+        std::map<const HdTextures::HdImage*, Engine::Render::Material> _images;
 
         // An explosion's surfaces in the enhanced look shine unlit (their own point light
         // would wash them out) and cast no shadow.
@@ -161,6 +162,10 @@ namespace Mdk::Game::Objects
 
         // A replacement's materials through a look (made once): its image, else the original
         // material of its name, else its colour; the last is white (triangles without a material).
-        const std::vector<std::optional<Engine::Render::Material>>& SurfacesOf(const Mods::ModelSwap& swap, const Look& look);
+        const std::vector<std::optional<Engine::Render::Material>>& SurfacesOf(Mods::ModelSwap& swap, const Look& look);
+
+        // A replacement's image as a material: the same in every palette, so uploaded once and its
+        // pixels let go.
+        Engine::Render::Material ImageOf(HdTextures::HdImage& image);
     };
 }

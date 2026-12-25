@@ -53,6 +53,15 @@ namespace Mdk::Game::Kurt
             }
         }
 
+        // The images are on the GPU now.
+        for (auto& s : _skin->Surfaces)
+        {
+            if (s.Image)
+            {
+                s.Image->Release();
+            }
+        }
+
         _mesh = _renderer.CreateDynamicMesh(static_cast<int>(_vertices.size()));
     }
 

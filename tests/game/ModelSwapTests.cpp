@@ -332,6 +332,17 @@ TEST_CASE("ModelSwapTests.WeightlessPointsFollowTheirFirstJoint")
 }
 
 // A broken image leaves its colour; many of them, each a long decode for nothing, the file.
+TEST_CASE("ModelSwapTests.ReleasesAnImagesMemory")
+{
+    Game::HdTextures::HdImage image{2, 1, 1, std::vector<byte>(8, 255)};
+
+    image.Release();
+
+    CHECK(image.Rgba.capacity() == 0);
+    CHECK(image.Width == 2);
+    CHECK(image.Height == 1);
+}
+
 TEST_CASE("ModelSwapTests.RefusesManyBrokenImages")
 {
     Glb::Scene scene;

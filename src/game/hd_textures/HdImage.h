@@ -15,6 +15,10 @@ namespace Mdk::Game::HdTextures
         int Frames = 0;
         std::vector<byte> Rgba;
 
+        // Lets the pixels go once they are on the GPU (a level's models hold hundreds of megabytes);
+        // the size stays.
+        void Release() { std::vector<byte>().swap(Rgba); }
+
         bool operator==(const HdImage&) const = default;
     };
 }
