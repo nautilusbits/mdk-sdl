@@ -26,6 +26,7 @@ namespace Mdk::Game::HdTextures
 
 namespace Mdk::Game::Hud
 {
+    class FontView;
     class TouchView;
 }
 
@@ -72,6 +73,12 @@ namespace Mdk::Game::Menu
         // Left back. `text` gives its label.
         void AddOption(std::function<std::string()> text, std::function<void(int)> change);
 
+        // A mod in a list of them: a box, ticked when it's on, not a setting of the game's. `detail` is
+        // shown under the page while it's selected.
+        //   [#] Hi-res models
+        //   [ ] Clean walls        (off: dimmed)
+        void AddMod(const std::string& name, const std::string& detail, std::function<bool()> isOn, std::function<void()> toggle);
+
         bool HandlesBack() const { return static_cast<bool>(_back); }
 
         // Selects the item at `index` (the first selectable one after it).
@@ -117,7 +124,7 @@ namespace Mdk::Game::Menu
         // The options (see Settings), a page per kind; each change is applied and saved at once.
         // Esc goes up a page.
         //   Options ─┬─ Display   mode, resolution, render scale, VSync, frame limit, GPU backend
-        //            ├─ Graphics  look, anti-aliasing, gore
+        //            ├─ Graphics  look, anti-aliasing, gore, enhanced effects, the mods' textures' compression
         //            ├─ Audio     volumes, music filter
         //            ├─ Keyboard & mouse  mouse, key bindings
         //            ├─ Gamepad   look, button bindings
@@ -187,7 +194,18 @@ namespace Mdk::Game::Menu
         static constexpr std::array<float, 9> Sensitivities{0.25f, 0.5f, 0.75f, 1.f, 1.25f, 1.5f, 2.f, 2.5f, 3.f};
         static constexpr int DefaultSensitivity = 3;
         // Longer mod names are cut (the row's width).
-        static constexpr int MaxModName = 24;
+        static constexpr int MaxModName = 28;
+        // A mod's box, its frame and tick, and the space to its name (view units at the row's own scale).
+        static constexpr float BoxSide = 16.f;
+        static constexpr float BoxLine = 2.f;
+        static constexpr float BoxTick = 4.f;
+        static constexpr float BoxGap = 10.f;
+        static constexpr Vector4 BoxBack{0.f, 0.f, 0.f, 0.6f};
+        static constexpr Vector4 BoxColour{0.93f, 0.84f, 0.64f, 1.f};
+        static constexpr float ViewMargin = 10.f;
+        // The selected mod's detail: its baseline, and the rows it needs free above it.
+        static constexpr float DetailY = 350.f;
+        static constexpr float DetailTop = 330.f;
         static constexpr std::array<const char*, 3> DifficultyNames{"Easy", "Normal", "Hard"};
         static constexpr std::array<const char*, 3> AntiAliasingNames{"Off", "2x", "4x"};
         static constexpr std::array<const char*, 3> ShadowNames{"Off", "Sun", "Sun and fires"};
@@ -224,6 +242,9 @@ namespace Mdk::Game::Menu
             bool Disabled = false;
             // An option's label, made again when an option changes.
             std::function<std::string()> Label;
+            // A mod's: whether it's on, and what's told about it.
+            std::function<bool()> IsOn;
+            std::string Detail;
             float Grow = Small;
             RectangleF Area;
 
@@ -305,6 +326,16 @@ namespace Mdk::Game::Menu
 
         // The growth of this window's rows (Enlargement(float)).
         float Enlargement() const;
+
+        // Where the page's mods start: one column, its middle on the view's.
+        float ModsLeft(Hud::FontView& font) const;
+
+        void DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline);
+
+        void DrawDetail();
+
+        // Compressing the mods' textures, and clearing what's kept of them.
+        void AddCompression(std::function<void()> back);
 
         // A scrolling page's bar on the right: the list's height, the shown rows' part lit.
         void DrawScrollBar();

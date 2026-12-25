@@ -74,9 +74,9 @@ echo "$OUT" | grep -q "^Menu: Look sensitivity: 1.00 | Invert look: Off | Vibrat
 
 # -nobloodno / -bloodyes (not saved) set gore (Options, Graphics).
 OUT=$(run --menu --options --nobloodno --press=Menu.Down@0.3,Menu.Accept@0.5 --wait=1)
-echo "$OUT" | grep -q "^Menu: Graphics: Original | Anti-aliasing: Off | Gore: Off | Enhanced effects | Back$"; check "--nobloodno" $?
+echo "$OUT" | grep -q "^Menu: Graphics: Original | Anti-aliasing: Off | Gore: Off | Enhanced effects | .*Back$"; check "--nobloodno" $?
 OUT=$(run --menu --options --bloodyes --press=Menu.Down@0.3,Menu.Accept@0.5 --wait=1)
-echo "$OUT" | grep -q "| Gore: On | Enhanced effects | Back$"; check "--bloodyes" $?
+echo "$OUT" | grep -q "| Gore: On | Enhanced effects | .*Back$"; check "--bloodyes" $?
 
 OUT=$(run --stats=7 --counts=120,60,10,5,8,20,3 --phase=1 --wait=2)
 echo "$OUT" | grep "^Score"

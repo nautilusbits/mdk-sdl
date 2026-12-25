@@ -74,6 +74,13 @@ namespace Mdk::Game::Menu
         // Enum.GetValues<TouchButtons>().Length.
         constexpr int TouchButtonsCount = 3;
 
+        // What the Mods page tells about the selected one: "Version 0.23 - Me", as far as mod.txt says.
+        std::string DetailOf(const Mods::ModInfo& mod)
+        {
+            const auto version = mod.Version.empty() ? "" : std::format("Version {}", mod.Version);
+            return version + (version.empty() || mod.Author.empty() ? "" : " - ") + mod.Author;
+        }
+
         std::vector<byte> Ascii(const std::string& text)
         {
             return std::vector<byte>(text.begin(), text.end());
@@ -121,7 +128,7 @@ namespace Mdk::Game::Menu
         std::vector<std::string> texts;
         for (const auto& e : _entries)
         {
-            texts.push_back(e->Text);
+            texts.push_back(e->IsOn ? (e->IsOn() ? "[x] " : "[ ] ") + e->Text : e->Text);
         }
 
         return Str::Join(" | ", texts);
@@ -194,6 +201,13 @@ namespace Mdk::Game::Menu
         Add(entry);
 
         entry->Label = text;
+    }
+
+    void MenuItems::AddMod(const std::string& name, const std::string& detail, std::function<bool()> isOn, std::function<void()> toggle)
+    {
+        AddOption([name] { return name; }, [toggle](int) { toggle(); });
+        _entries.back()->IsOn = std::move(isOn);
+        _entries.back()->Detail = detail;
     }
 
     void MenuItems::Add(const std::shared_ptr<Entry>& entry)
@@ -562,10 +576,17 @@ namespace Mdk::Game::Menu
         Layout();
         auto& font = UsesBigFont(_originalRow) ? *_fonts->Big : *_fonts->Small;
         auto baseline = MathF::Round(_row * Baseline);
+        const auto modsLeft = ModsLeft(font);
         for (const auto& entry : _entries)
         {
             if (entry->Area.Height <= 0.f)
             {
+                continue;
+            }
+
+            if (entry->IsOn)
+            {
+                DrawMod(font, *entry, modsLeft, baseline);
                 continue;
             }
 
@@ -581,7 +602,69 @@ namespace Mdk::Game::Menu
             _ui.View->Text(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha);
         }
 
+        DrawDetail();
         DrawScrollBar();
+    }
+
+    float MenuItems::ModsLeft(Hud::FontView& font) const
+    {
+        auto widest = 0;
+        for (const auto& entry : _entries)
+        {
+            widest = entry->IsOn ? Math::Max(widest, font.Width(Ascii(entry->Text))) : widest;
+        }
+
+        const auto width = (BoxSide + BoxGap + widest * Small) * _textScale;
+        return MathF::Max((ScreenView::Size.X - width) / 2.f, ViewMargin);
+    }
+
+    void MenuItems::DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline)
+    {
+        auto& view = *_ui.View;
+        const auto text = Ascii(entry.Text);
+        const auto isOn = entry.IsOn();
+        const auto alpha = isOn ? 1.f : DisabledAlpha;
+        const auto y = entry.Area.Y + baseline;
+
+        // The box stands on the text's baseline and doesn't grow with it.
+        const auto side = BoxSide * _textScale;
+        const RectangleF box(MathF::Round(left), y - side, side, side);
+        view.Fill(box, BoxBack);
+        _ui.Renderer().FrameRect(view.ToCanvas(box), BoxLine * view.Scale(), BoxColour * Vector4(1.f, 1.f, 1.f, alpha));
+        if (isOn)
+        {
+            const auto inset = BoxTick * _textScale;
+            view.Fill(RectangleF(box.X + inset, box.Y + inset, side - inset * 2.f, side - inset * 2.f), BoxColour);
+        }
+
+        // The selected name grows to the right, as far as the view goes.
+        const auto x = box.X + side + BoxGap * _textScale;
+        const auto grow = MathF::Min(entry.Grow * _textScale, (ScreenView::Size.X - ViewMargin - x) / Math::Max(font.Width(text), 1));
+        if (_ui.Settings().Graphics == Flow::Graphics::Enhanced)
+        {
+            view.Shadow(font, text, x, y, grow, alpha);
+        }
+
+        view.Text(font, text, x, y, grow, alpha);
+    }
+
+    void MenuItems::DrawDetail()
+    {
+        if (_selected < 0 || _selected >= static_cast<int>(_entries.size()) || _entries[_selected]->Detail.empty())
+        {
+            return;
+        }
+
+        // A long page has no room for it.
+        const auto& last = _entries.back()->Area;
+        if (Scrolls() || last.Y + last.Height > DetailTop)
+        {
+            return;
+        }
+
+        const auto text = Ascii(_entries[_selected]->Detail);
+        auto& font = *_fonts->Small;
+        _ui.View->Text(font, text, MathF::Round((ScreenView::Size.X - font.Width(text)) / 2.f), DetailY);
     }
 
     void MenuItems::DrawScrollBar()
@@ -801,7 +884,42 @@ namespace Mdk::Game::Menu
                 Select(row);
             });
         });
+        AddCompression(back);
         EndPage(back);
+    }
+
+    void MenuItems::AddCompression(std::function<void()> back)
+    {
+        using Engine::Render::Effect;
+
+        const auto compresses = _ui.Renderer().Blocks() != Engine::Render::BlockKind::None;
+        if (compresses)
+        {
+            auto& s = _ui.Settings();
+            AddOption([&s] { return std::format("Compress mod textures: {}", OnOff(s.Compression == Effect::On)); },
+                [&s](int) { s.Compression = s.Compression == Effect::On ? Effect::Off : Effect::On; });
+        }
+
+        const auto cache = Mods::BlockCache::FolderIn(_ui.UserFolder());
+        const auto kept = Mods::BlockCache::Size(cache);
+        if (kept == 0)
+        {
+            if (compresses)
+            {
+                AddDisabled("Texture cache: empty");
+            }
+
+            return;
+        }
+
+        // Then the item's gone: Accept pressed again must not change the page's first setting.
+        const auto row = static_cast<int>(_entries.size());
+        AddItem(std::format("Clear texture cache: {} MB", (kept >> 20) + 1), [this, cache, back, row]
+        {
+            Mods::BlockCache::Clear(cache);
+            ShowGraphics(back);
+            Select(row);
+        });
     }
 
     void MenuItems::ShowEffects(std::function<void()> back)
@@ -919,16 +1037,19 @@ namespace Mdk::Game::Menu
         ClearPage();
         _ui.ScanMods();
         auto& s = _ui.Settings();
-        AddTitle("Mods: enhanced look");
+        AddTitle("Mods");
+        if (s.Graphics == Flow::Graphics::Original)
+        {
+            AddDisabled("Only in the enhanced look");
+        }
+
         for (const auto& mod : _ui.Mods->Mods)
         {
-            auto name = static_cast<int>(mod.Name.size()) > MaxModName ? mod.Name.substr(0, MaxModName) : mod.Name;
-            auto folder = mod.Folder;
-            AddOption([&s, name, folder] { return std::format("{}: {}", name, OnOff(s.StateOf(folder) == Mods::ModState::On)); },
-                [&s, folder](int)
-                {
-                    s.Mods[folder] = s.StateOf(folder) == Mods::ModState::On ? Mods::ModState::Off : Mods::ModState::On;
-                });
+            const auto cut = static_cast<int>(mod.Name.size()) > MaxModName;
+            const auto folder = mod.Folder;
+            AddMod(cut ? mod.Name.substr(0, MaxModName) + "..." : mod.Name, DetailOf(mod),
+                [&s, folder] { return s.StateOf(folder) == Mods::ModState::On; },
+                [&s, folder] { s.Mods[folder] = s.StateOf(folder) == Mods::ModState::On ? Mods::ModState::Off : Mods::ModState::On; });
         }
 
         if (_ui.Mods->Mods.empty())
@@ -936,35 +1057,12 @@ namespace Mdk::Game::Menu
             AddDisabled("No mods in mods/");
         }
 
+        // The list ends here.
+        AddTitle("");
         auto hdItems = HdTextures::HdMenu::Items(HdTextures::HdMenu::Current());
         if (std::find(hdItems.begin(), hdItems.end(), HdTextures::HdItem::Make) != hdItems.end())
         {
             AddItem("Make HD textures", [this, back] { ShowHdTextures([this, back] { ShowMods(back); }); });
-        }
-
-        const auto compress = static_cast<int>(_entries.size());
-        const auto compresses = _ui.Renderer().Blocks() != Engine::Render::BlockKind::None;
-        if (compresses)
-        {
-            using Engine::Render::Effect;
-            AddOption([&s] { return std::format("Compress textures: {}", OnOff(s.Compression == Effect::On)); },
-                [&s](int) { s.Compression = s.Compression == Effect::On ? Effect::Off : Effect::On; });
-        }
-
-        const auto cache = Mods::BlockCache::FolderIn(_ui.UserFolder());
-        if (const auto kept = Mods::BlockCache::Size(cache); kept > 0)
-        {
-            // Then the item's gone: Accept pressed again must not switch the first mod off.
-            AddItem(std::format("Clear texture cache: {} MB", (kept >> 20) + 1), [this, cache, back, compress]
-            {
-                Mods::BlockCache::Clear(cache);
-                ShowMods(back);
-                Select(compress + 1);
-            });
-        }
-        else if (compresses)
-        {
-            AddDisabled("Texture cache: empty");
         }
 
         // Android: pick the MDK folder again (new or changed files, HD textures made on a PC).

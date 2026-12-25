@@ -258,6 +258,8 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   frame limit and gamma (always fullscreen, Vulkan).
 - **Graphics**: the original or the enhanced look, anti-aliasing, gore; Enhanced effects: shadows,
   dynamic lights (shots, explosions, fires), relief of HD textures, ambient occlusion, heat haze.
+  "Compress mod textures" (from the next level load: about a quarter of the graphics memory they take
+  otherwise) and "Clear texture cache".
 - **3D Stereo**: the stereo layout, the eyes' separation and convergence ([above](#stereo-3d)).
 - **Audio**: master, music and effects volumes, the music filter.
 - **Keyboard & mouse**: mouse sensitivity and inversion, key bindings.
@@ -267,8 +269,7 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   move it, its corner handle or - / + to resize it (overlaps show red, Done keeps them), Reset,
   Done or Cancel (asking first when something changed); the tools move away from a dragged control.
 - **Game**: difficulty.
-- **Mods**: each mod on or off, "Make HD textures" (desktop), "Compress textures" (the mods' textures, from the
-  next level load: about a quarter of the graphics memory they take otherwise), "Clear texture cache", "Import from folder" (Android).
+- **Mods**: the mods found, ticked when on, "Make HD textures" (desktop), "Import from folder" (Android).
 
 Gamepads (Xbox, PlayStation, Switch, Android Bluetooth pads), by default: left stick walks, right
 stick looks, RT fires, LT toggles sniper mode, A jumps, B runs (turbo), L3 always runs, X uses the item, Y / RB /

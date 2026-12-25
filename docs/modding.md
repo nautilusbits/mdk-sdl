@@ -54,7 +54,8 @@ priority=10
 
 ## Switching mods on and off
 
-- Options, **Mods**: every mod found, On/Off. A new mod is on. Saved in `settings.cfg` as
+- Options, **Mods**: every mod found, its box ticked when it's on; the selected one's version and author
+  below. A new mod is on. Saved in `settings.cfg` as
   `mod.<folder>=Off`. Textures and models take effect from the next level, 2D images on the next
   screen.
 - `mdk --mod=a,b`: only these mods (folder names) for this run (tests).
@@ -100,7 +101,7 @@ as-is: see the legal note.
   level first needs them, and kept in the player's `cache/textures/` (2 GB at most, the longest unused go
   first). Ship plain PNGs; a changed one is compressed again. Sides of whole 4 texels stay as they are,
   others are fitted to the nearest. Images under 64 or over 4096 a side, animated textures, sprites and 2D images aren't
-  compressed. Options, Mods: `Compress textures` (`settings.cfg`: `texture_compression`), `Clear texture cache`.
+  compressed. Options, Graphics: `Compress mod textures` (`settings.cfg`: `texture_compression`), `Clear texture cache`.
 - Alpha is honoured: 3D surfaces and sprites cut it at half cover; 2D images blend it.
 - Animated textures: either one PNG per frame (`NAME_0.png` ... `NAME_<n-1>.png`, all one size), or
   one strip of all frames stacked downwards (`NAME.png`, height = frames x frame height).
