@@ -118,6 +118,7 @@ TEST_CASE("FlowTests.SettingsRoundTrip")
     settings.Gore = false;
     settings.Graphics = Graphics::Enhanced;
     settings.AntiAliasing = AntiAliasing::X4;
+    settings.Effects = Mdk::Engine::Render::Effects{.Shadows = ShadowLights::Sun, .Lights = Effect::Off, .Occlusion = Effect::Off};
     settings.Stereo = Stereo::InterlacedReversed;
     settings.StereoSeparation = 0.4f;
     settings.StereoConvergence = 12.f;
@@ -136,6 +137,7 @@ TEST_CASE("FlowTests.SettingsRoundTrip")
     CHECK(read.Difficulty == Difficulty::Hard);
     CHECK(read.Graphics == Graphics::Enhanced);
     CHECK(read.AntiAliasing == AntiAliasing::X4);
+    CHECK(read.Effects == settings.Effects);
     CHECK(read.Stereo == Stereo::InterlacedReversed);
     CHECK(read.StereoSeparation == 0.4f);
     CHECK(read.HeadTracking == HeadTracking::On);

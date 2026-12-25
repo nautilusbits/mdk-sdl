@@ -9,6 +9,7 @@
 
 namespace Mdk::Game::Objects
 {
+    using Engine::Render::LightShadow;
     using Engine::Render::PointLight;
 
     void LightSources::Gather(Engine::Render::PointLights& lights, Scripts::ScriptRuntime& scripts, Kurt::Kurt& kurt)
@@ -41,7 +42,7 @@ namespace Mdk::Game::Objects
             }
 
             auto reach = ExplosionReach * MathF::Max(obj->Scale, 1.f);
-            lights.Add(PointLight{obj->Position, ExplosionColour() * Fade(obj->EffectTime, obj->EffectFrames), reach});
+            lights.Add(PointLight{obj->Position + Vector3::UnitZ() * ExplosionHeight, ExplosionColour() * Fade(obj->EffectTime, obj->EffectFrames), reach, LightShadow::Flash});
         }
 
         const auto& boxes = scripts.Boxes();
@@ -55,7 +56,7 @@ namespace Mdk::Game::Objects
 
             auto size = Scripts::ScriptMath::Size(box->Model->Bounds);
             auto reach = MathF::Max(MathF::Max(size.X, size.Y) * FireReachPerSize, FireReachMin);
-            lights.Add(PointLight{box->Position, FireColour() * Flicker(scripts.TickCount(), static_cast<int>(i)), reach});
+            lights.Add(PointLight{box->Position, FireColour() * Flicker(scripts.TickCount(), static_cast<int>(i)), reach, LightShadow::Lamp});
         }
     }
 

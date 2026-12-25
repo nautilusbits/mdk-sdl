@@ -337,6 +337,8 @@ namespace Mdk::Game
         std::shared_ptr<DevTools::LevelCommands> _commands;
         // The look the level was built for.
         Flow::Graphics _look = Flow::Graphics::Original;
+        // Whether its textures got their relief.
+        Engine::Render::Effect _relief = Engine::Render::Effect::Off;
         // The enhanced look's light; null in the original look.
         std::shared_ptr<Level::LevelLight> _light;
         // The enhanced look's explosions and glowing shots; null in the original look.
@@ -456,7 +458,7 @@ namespace Mdk::Game
         // reloads and says so (GameState.Notice).
         void QuickLoad();
 
-        // Another look picked in the options: the level, built for one look, reloads in it as it is,
+        // Another look picked in the options, or the relief switched on: the level, built for one look, reloads in it as it is,
         // once it can be saved.
         void TakeLook();
 

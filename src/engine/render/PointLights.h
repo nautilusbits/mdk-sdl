@@ -7,13 +7,18 @@
 
 namespace Mdk::Engine::Render
 {
+    // How a point light casts shadows: not at all, as a lamp (it burns on: its shadow fades in and
+    // out) or as a flash (at full once).
+    enum class LightShadow { None, Lamp, Flash };
+
     // A point light of the enhanced look: where it is, its linear colour (its strength in
-    // it), and how far it reaches (it fades to nothing there).
+    // it), how far it reaches (it fades to nothing there), and its shadow.
     struct PointLight
     {
         Vector3 Position;
         Vector3 Colour;
         float Radius = 0;
+        LightShadow Shadow = LightShadow::None;
 
         bool operator==(const PointLight&) const = default;
     };

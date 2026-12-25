@@ -97,6 +97,8 @@ namespace Mdk::Game::Flow
         // The levels' look, from the next level on; the 2D screens are filtered at once.
         Flow::Graphics Graphics = Flow::Graphics::Original;
         Engine::Render::AntiAliasing AntiAliasing = Engine::Render::AntiAliasing::Off;
+        // The enhanced look's effects; the relief switched on reloads the level.
+        Engine::Render::Effects Effects;
         // How the frame holds the two eyes (Stereo), the eyes' distance apart (MDK units) and the
         // distance their images converge at (0: infinity).
         Engine::Render::Stereo Stereo = Engine::Render::Stereo::Off;

@@ -503,24 +503,27 @@ TEST_CASE("ConsoleCommandsTests.EngineSettingsAreSetAppliedAndRead")
     CHECK(VSync::Adaptive == game.Stored.VSync);
     CHECK(Lines{"fpslimit 120"} == registry.Run("fpslimit 120"));
     CHECK(Lines{"quality full (no effect in the original look)"} == registry.Run("quality"));
+    CHECK(Lines{"effects shadows all, lights on, relief on, occlusion on (no effect in the original look)"} == registry.Run("effects"));
+    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion on (no effect in the original look)"} == registry.Run("effects shadows sun"));
+    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion off (no effect in the original look)"} == registry.Run("effects occlusion off"));
     CHECK(Lines{"scale auto"} == registry.Run("scale auto"));
     CHECK(Renderer::AutoScale == game.Stored.RenderScale);
     CHECK(Lines{"gamma 1.2"} == registry.Run("gamma 1.2"));
     CHECK(Lines{"volume music 30"} == registry.Run("volume music 30"));
     CHECK(30 == game.Stored.MusicVolume);
-    CHECK(5 == game.Applied);
+    CHECK(7 == game.Applied);
 
     // Alone: the value, nothing applied.
     CHECK(Lines{"vsync adaptive", "fpslimit 120", "volume music 30"} == registry.Run("vsync;fpslimit;volume music"));
-    CHECK(5 == game.Applied);
+    CHECK(7 == game.Applied);
 
-    for (const auto* bad : {"vsync 2", "fpslimit 75", "scale 33", "gamma nan", "gamma 99", "volume music 101", "volume bass", "quality best"})
+    for (const auto* bad : {"effects sun", "effects shadows on", "effects lights all", "effects glow on", "vsync 2", "fpslimit 75", "scale 33", "gamma nan", "gamma 99", "volume music 101", "volume bass", "quality best"})
     {
         CAPTURE(bad);
         CHECK(Str::StartsWith(registry.Run(bad)[0], "Usage: "));
     }
 
-    CHECK(5 == game.Applied);
+    CHECK(7 == game.Applied);
     registry.Run("quality mobile");
     CHECK(EffectQuality::Mobile == game.SceneQuality);
     registry.Run("screenshot shot");

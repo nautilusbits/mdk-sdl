@@ -791,6 +791,49 @@ namespace Mdk::Game::Menu
                     static_cast<int>(AntiAliasingNames.size())));
             });
         AddOption([&s] { return std::format("Gore: {}", OnOff(s.Gore)); }, [&s](int) { s.Gore = !s.Gore; });
+        const auto row = static_cast<int>(_entries.size());
+        AddItem("Enhanced effects", [this, back, row]
+        {
+            ShowEffects([this, back, row]
+            {
+                ShowGraphics(back);
+                Select(row);
+            });
+        });
+        EndPage(back);
+    }
+
+    void MenuItems::ShowEffects(std::function<void()> back)
+    {
+        using Engine::Render::Effect;
+
+        ClearPage();
+        if (_ui.Settings().Graphics == Flow::Graphics::Original)
+        {
+            AddTitle("Only in the enhanced look");
+        }
+
+        auto& effects = _ui.Settings().Effects;
+        AddOption([&effects]
+            {
+                // The fires' shadows need their light.
+                const auto isUnlit = effects.Shadows == Engine::Render::ShadowLights::All && effects.Lights == Effect::Off;
+                return std::format("Shadows: {}", isUnlit ? "Sun (lights off)" : ShadowNames[static_cast<int>(effects.Shadows)]);
+            },
+            [&effects](int step)
+            {
+                effects.Shadows = static_cast<Engine::Render::ShadowLights>(Wrap(static_cast<int>(effects.Shadows) + step,
+                    static_cast<int>(ShadowNames.size())));
+            });
+
+        const auto addSwitch = [this](const char* name, Effect& effect)
+        {
+            AddOption([name, &effect] { return std::format("{}: {}", name, OnOff(effect == Effect::On)); },
+                [&effect](int) { effect = effect == Effect::On ? Effect::Off : Effect::On; });
+        };
+        addSwitch("Dynamic lights", effects.Lights);
+        addSwitch("Relief of HD textures", effects.Relief);
+        addSwitch("Ambient occlusion", effects.Occlusion);
         EndPage(back);
     }
 

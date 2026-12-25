@@ -162,6 +162,7 @@ namespace Mdk::Game
         auto groups = std::make_shared<Level::TriangleGroups>();
         auto graphics = ui.Settings().Graphics;
         _look = graphics;
+        _relief = ui.Settings().Effects.Relief;
         MdkObject::ForgetPoses();
         // The enhanced look's mods (HD textures among them); the original look stays as made.
         ui.ScanMods();
@@ -1193,7 +1194,10 @@ namespace Mdk::Game
     void Viewer::TakeLook()
     {
         const auto isPlaying = _next == Event::None && !_ending.has_value() && !_kurt->Sniping;
-        if (_look == _ui.Settings().Graphics || !isPlaying || !_scripts->CanSnapshot())
+        const auto& settings = _ui.Settings();
+        const auto needsRelief = _look == Flow::Graphics::Enhanced && _relief == Engine::Render::Effect::Off
+            && settings.Effects.Relief == Engine::Render::Effect::On;
+        if ((_look == settings.Graphics && !needsRelief) || !isPlaying || !_scripts->CanSnapshot())
         {
             return;
         }

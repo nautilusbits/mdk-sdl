@@ -190,6 +190,7 @@ namespace Mdk::Game::Menu
         static constexpr int MaxModName = 24;
         static constexpr std::array<const char*, 3> DifficultyNames{"Easy", "Normal", "Hard"};
         static constexpr std::array<const char*, 3> AntiAliasingNames{"Off", "2x", "4x"};
+        static constexpr std::array<const char*, 3> ShadowNames{"Off", "Sun", "Sun and fires"};
         // The stereo sliders: a held Left/Right waits, then steps again.
         static constexpr float RepeatWait = 0.4f;
         static constexpr float RepeatRate = 0.06f;
@@ -332,6 +333,9 @@ namespace Mdk::Game::Menu
 
         // The levels' look, its anti-aliasing, and gore.
         void ShowGraphics(std::function<void()> back);
+
+        // The enhanced look's effects: a page of the graphics'.
+        void ShowEffects(std::function<void()> back);
 
         void ShowAudio(std::function<void()> back);
 

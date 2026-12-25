@@ -256,7 +256,8 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   Vulkan on Linux, Metal on macOS; after a restart; a backend that fails falls back to Auto).
   Gamma (0.5-2: above 1 brighter, the HUD and menus too). Android has render scale, VSync,
   frame limit and gamma (always fullscreen, Vulkan).
-- **Graphics**: the original or the enhanced look, anti-aliasing, gore.
+- **Graphics**: the original or the enhanced look, anti-aliasing, gore; Enhanced effects: shadows,
+  dynamic lights (shots, explosions, fires), relief of HD textures, ambient occlusion.
 - **3D Stereo**: the stereo layout, the eyes' separation and convergence ([above](#stereo-3d)).
 - **Audio**: master, music and effects volumes, the music filter.
 - **Keyboard & mouse**: mouse sensitivity and inversion, key bindings.
@@ -379,6 +380,7 @@ scroll, Esc closes). The screen runs on, without the keys. Outside a level `tp`,
 | `give all`, `give <SW_...>` | pickups (`give SW_HBOMB`) |
 | `health <n>`, `kill` | Kurt's health; kill the enemies of his arena |
 | `save <slot>`, `load <slot>` | a full save (as F2), a saved game |
+| `effects [shadows off\|sun\|all]`, `effects [lights\|relief\|occlusion on\|off]` | the enhanced look's effects (saved; the relief switched on reloads the level) |
 | `difficulty [easy\|normal\|hard]`, `look [original\|enhanced]`, `aa [off\|2x\|4x]` | settings (saved; the look reloads the level) |
 | `timescale [x]` | game time faster or slower (above 0, to 10) |
 | `mods` | the mods (on/off, priority); in a level, the images and models they replaced |

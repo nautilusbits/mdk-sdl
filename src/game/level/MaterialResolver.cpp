@@ -2,9 +2,12 @@
 
 #include <array>
 #include <limits>
+#include <new>
 #include <string_view>
+#include <vector>
 
 #include "game/hd_textures/HdImage.h"
+#include "game/level/ReliefMap.h"
 #include "game/mods/ModImages.h"
 
 namespace Mdk::Game::Level
@@ -166,8 +169,15 @@ namespace Mdk::Game::Level
         return std::nullopt;
     }
 
-    void MaterialResolver::Replace(const Material& material, const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette)
+    void MaterialResolver::Replace(Material& material, const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette)
     {
+        const auto own = _reliefs.find({&texture, &palette});
+        if (own != _reliefs.end())
+        {
+            material.Texture = own->second;
+            return;
+        }
+
         if (_mods == nullptr || material.Shading != Shading::Lit || !_looked.insert({&texture, &palette}).second)
         {
             return;
@@ -179,8 +189,39 @@ namespace Mdk::Game::Level
             return;
         }
 
-        _renderer.Replace(material, image->Width, image->Height, std::move(image->Rgba));
         ModFound++;
+        if (AddRelief(material, *image, texture, palette))
+        {
+            return;
+        }
+
+        _renderer.Replace(material, image->Width, image->Height, std::move(image->Rgba));
+    }
+
+    bool MaterialResolver::AddRelief(Material& material, const HdTextures::HdImage& image, const Formats::Texture& texture,
+        const Formats::Palette& palette)
+    {
+        if (_renderer.Effects.Relief == Engine::Render::Effect::Off || texture.FrameCount != 1
+            || !Engine::Render::Renderer::TakesRelief(image.Width, image.Height))
+        {
+            return false;
+        }
+
+        std::vector<byte> relief;
+        try
+        {
+            relief = ReliefMap::Of(image.Rgba, image.Width, image.Height, Math::Max(image.Width / texture.Width, 1));
+        }
+        catch (const std::bad_alloc&)
+        {
+            // A mod's big images: the surface stays flat.
+            return false;
+        }
+
+        material.Texture = _renderer.CreateIndexTexture(texture.Width, texture.Height, texture.Indices);
+        _reliefs[{&texture, &palette}] = material.Texture;
+        _renderer.ReplaceRelief(material.Texture, image.Width, image.Height, image.Rgba, relief);
+        return true;
     }
 
     void MaterialResolver::Preload(const std::shared_ptr<Formats::Palette>& palette, std::span<const std::shared_ptr<Formats::TextureArchive>> archives)
@@ -201,6 +242,14 @@ namespace Mdk::Game::Level
         if (it != _textures.end())
         {
             _renderer.UpdateTexture(it->second, texture.Width, texture.Height * texture.FrameCount, texture.Indices);
+        }
+
+        for (const auto& [drawn, id] : _reliefs)
+        {
+            if (drawn.first == &texture)
+            {
+                _renderer.UpdateTexture(id, texture.Width, texture.Height, texture.Indices);
+            }
         }
     }
 

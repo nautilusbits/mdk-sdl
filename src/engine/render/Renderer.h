@@ -125,6 +125,30 @@ namespace Mdk::Engine::Render
     // 1024² shadow map, the ambient occlusion at half the frame's sides; the post pass blurs it up).
     enum class EffectQuality { Full, Mobile };
 
+    // Which lights of the enhanced look cast shadows: none, the sun, or explosions and fires too.
+    enum class ShadowLights { Off, Sun, All };
+
+    // Whether an effect of the enhanced look is on.
+    enum class Effect { Off, On };
+
+    // The player's choice of the enhanced look's effects: shadows, the point lights (shots,
+    // explosions, fires), the textures' relief and the darker corners (ambient occlusion).
+    struct Effects
+    {
+        // Android's defaults spare the phone's memory and GPU.
+#if defined(__ANDROID__)
+        ShadowLights Shadows = ShadowLights::Sun;
+        Effect Relief = Effect::Off;
+#else
+        ShadowLights Shadows = ShadowLights::All;
+        Effect Relief = Effect::On;
+#endif
+        Effect Lights = Effect::On;
+        Effect Occlusion = Effect::On;
+
+        bool operator==(const Effects&) const = default;
+    };
+
     // The enhanced look's light: the sun (the way its light goes, its linear colour), the
     // light from the sky above and from the ground below (linear colours, blended by a face's
     // up component), the exposure scaling it all, the sun's shadows and how far they reach, the glow,
@@ -553,6 +577,9 @@ namespace Mdk::Engine::Render
 
         Render::AntiAliasing AntiAliasing = Render::AntiAliasing::Off;
 
+        // Which of the enhanced look's effects are drawn.
+        Render::Effects Effects;
+
         // ---- Gamma ----
 
         static constexpr float MinGamma = 0.5f;
@@ -582,6 +609,13 @@ namespace Mdk::Engine::Render
         // premultiplied RGBA8, the material's frames stacked downwards). Kept until its index texture or
         // palette change (then expanded again) or its scope is released.
         void Replace(const Material& material, int width, int height, std::vector<byte> rgba);
+
+        // Whether an image of this size may have a relief (as big again); a bigger one is replaced without.
+        static bool TakesRelief(int width, int height);
+
+        // The same for an index texture of one frame, through any palette, with its relief (as many
+        // texels, ReliefMap): what lit surfaces are lit by.
+        void ReplaceRelief(int texture, int width, int height, std::span<const byte> rgba, std::span<const byte> relief);
 
         // Gives a canvas image (DrawImage's index texture through a palette) an
         // RGBA image of any size, premultiplied, drawn instead in the enhanced look's canvas (filtered,

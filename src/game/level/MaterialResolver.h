@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -126,6 +127,8 @@ namespace Mdk::Game::Level
         // Keyed by identity, as the C# reference keys.
         std::unordered_map<const Formats::Texture*, int> _textures;
         std::unordered_map<const Formats::Palette*, int> _palettes;
+        // The index textures of their own that textures with a relief have, by palette.
+        std::map<std::pair<const Formats::Texture*, const Formats::Palette*>, int> _reliefs;
         // The textures and palettes looked up in mods (once each).
         std::set<std::pair<const Formats::Texture*, const Formats::Palette*>> _looked;
 
@@ -141,8 +144,13 @@ namespace Mdk::Game::Level
 
         std::optional<Surface> Colour(int index, const std::shared_ptr<Formats::Palette>& palette, Engine::Render::Pass pass);
 
-        // A lit texture's mod image, given to the renderer the first time it's seen.
-        void Replace(const Engine::Render::Material& material, const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette);
+        // A lit texture's mod image, given to the renderer the first time it's seen. With a relief the
+        // material gets an index texture of its own: the engine keeps one relief a texture, whatever the palette.
+        void Replace(Engine::Render::Material& material, const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette);
+
+        // Gives material its image with a relief; false: none wanted, too big, or no memory for one.
+        bool AddRelief(Engine::Render::Material& material, const HdTextures::HdImage& image, const Formats::Texture& texture,
+            const Formats::Palette& palette);
 
         Engine::Render::Shading ShadingOf(Engine::Render::Pass pass) const
         {

@@ -177,6 +177,10 @@ namespace Mdk::Game::Flow
             std::format("show_fps={}", BoolText(ShowFps)),
             std::format("graphics={}", EnumNames::Name(Graphics, Names::Graphics)),
             std::format("antialiasing={}", EnumNames::Name(AntiAliasing, Names::AntiAliasing)),
+            std::format("shadows={}", EnumNames::Name(Effects.Shadows, Names::ShadowLights)),
+            std::format("lights={}", EnumNames::Name(Effects.Lights, Names::Effect)),
+            std::format("relief={}", EnumNames::Name(Effects.Relief, Names::Effect)),
+            std::format("ambient_occlusion={}", EnumNames::Name(Effects.Occlusion, Names::Effect)),
             std::format("stereo={}", EnumNames::Name(Stereo, Names::Stereo)),
             std::format("stereo_separation={}", Str::FromFloat(StereoSeparation)),
             std::format("stereo_convergence={}", Str::FromFloat(StereoConvergence)),
@@ -382,6 +386,22 @@ namespace Mdk::Game::Flow
         {
             TryParseDefined(value, Names::AntiAliasing, AntiAliasing);
         }
+        else if (name == "shadows")
+        {
+            TryParseDefined(value, Names::ShadowLights, Effects.Shadows);
+        }
+        else if (name == "lights")
+        {
+            TryParseDefined(value, Names::Effect, Effects.Lights);
+        }
+        else if (name == "relief")
+        {
+            TryParseDefined(value, Names::Effect, Effects.Relief);
+        }
+        else if (name == "ambient_occlusion")
+        {
+            TryParseDefined(value, Names::Effect, Effects.Occlusion);
+        }
         else if (name == "stereo")
         {
             TryParseDefined(value, Names::Stereo, Stereo);
@@ -425,6 +445,7 @@ namespace Mdk::Game::Flow
         Engine::Render::Renderer& renderer, Engine::Platform::Input& input)
     {
         renderer.AntiAliasing = AntiAliasing;
+        renderer.Effects = Effects;
         renderer.StereoMode = Stereo;
         renderer.StereoSeparation = StereoSeparation;
         renderer.StereoConvergence = StereoConvergence;

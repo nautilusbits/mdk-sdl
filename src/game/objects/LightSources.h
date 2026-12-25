@@ -52,6 +52,8 @@ namespace Mdk::Game::Objects
         static constexpr float ShotReach = 18.f;
         static Vector3 ExplosionColour() { return Vector3(1.f, 0.55f, 0.2f) * 8.f; }
         static constexpr float ExplosionReach = 60.f;
+        // Over the body that blows up: inside it its own pieces would shadow everything.
+        static constexpr float ExplosionHeight = 6.f;
         static Vector3 FireColour() { return Vector3(1.f, 0.5f, 0.15f) * 3.f; }
         // A fire reaches this many times its box's widest side, at least the minimum.
         static constexpr float FireReachPerSize = 4.f;

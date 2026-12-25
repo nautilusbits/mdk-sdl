@@ -58,6 +58,16 @@ namespace Mdk::Engine::Render
         // Light above this shines: white after the tone curve is about 2 before it.
         constexpr float GlowThreshold = 1.5f;
 
+        // Shadowed point lights a frame: the fires that matter most, and a slot kept for explosions.
+        constexpr int LampShadows = 2;
+        constexpr int FlashShadows = 1;
+        // Seconds a fire's shadow fades in or out as fires change places.
+        constexpr float ShadowFade = 0.25f;
+
+        // Corners darken this far from their edge (units; Kurt is 5 tall), and how much.
+        constexpr float OcclusionRadius = 12.0f;
+        constexpr float OcclusionStrength = 1.5f;
+
         // Where parallel eyes (convergence 0) meet: far enough to be infinity.
         constexpr float ParallelDepth = 1e6f;
 
@@ -331,15 +341,26 @@ namespace Mdk::Engine::Render
 
         // The light as the engine takes it. The exposure goes into the light: the engine's own
         // would brighten the sky and the sprites too.
-        Retro::Lighting ToEngine(const Lighting& lighting, EffectQuality quality)
+        Retro::Lighting ToEngine(const Lighting& lighting, const Effects& effects, EffectQuality quality)
         {
-            const auto shadows = lighting.Shadows == Shadows::Off ? Retro::ShadowQuality::Off
+            // Under a roof only the point lights cast shadows.
+            const auto sunCasts = lighting.Shadows == Shadows::On && effects.Shadows != ShadowLights::Off;
+            const auto shadows = !sunCasts && effects.Shadows != ShadowLights::All ? Retro::ShadowQuality::Off
                 : quality == EffectQuality::Full ? Retro::ShadowQuality::High : Retro::ShadowQuality::Low;
             const auto exposed = [&lighting](Vector3 light) { return ToVec(light * lighting.Exposure); };
             Retro::Lighting result(ToVec(lighting.SunDirection), exposed(lighting.Sun), exposed(lighting.Sky), exposed(lighting.Ground), shadows,
                 lighting.ShadowDistance, lighting.Glow, ToVec(lighting.HazeColour), lighting.HazeDensity);
             result.glow_intensity = GlowIntensity;
             result.glow_threshold = GlowThreshold;
+            result.sun_shadows = sunCasts ? Retro::Shadows::On : Retro::Shadows::Off;
+            result.point_shadow_count = effects.Shadows == ShadowLights::All ? LampShadows + FlashShadows : 0;
+            result.flash_shadow_slots = effects.Shadows == ShadowLights::All ? FlashShadows : 0;
+            result.point_shadow_fade = ShadowFade;
+            // Read for every pixel in a light's reach: the cheapest filter.
+            result.point_shadow_filter = Retro::ShadowFilter::Single;
+            result.surface_relief = effects.Relief == Effect::On;
+            result.occlusion_radius = OcclusionRadius;
+            result.occlusion_strength = effects.Occlusion == Effect::On ? OcclusionStrength : 0.0f;
             return result;
         }
 
@@ -814,15 +835,17 @@ namespace Mdk::Engine::Render
             return;
         }
 
-        _engine->set_lighting(ToEngine(*Lighting, _quality));
+        _engine->set_lighting(ToEngine(*Lighting, Effects, _quality));
 
         std::array<PointLight, PointLights::Gathered> nearest;
         std::array<Retro::PointLight, PointLights::Gathered> lights;
-        const auto count = _lights.Pack(_eye, nearest);
+        const auto count = Effects.Lights == Effect::On ? _lights.Pack(_eye, nearest) : 0;
         for (int i = 0; i < count; i++)
         {
             const auto& light = nearest[i];
             lights[i] = {ToVec(light.Position), ToVec(light.Colour), light.Radius, light.Radius * EnergyPerReach * Lighting->Exposure};
+            lights[i].casts_shadow = light.Shadow != LightShadow::None && Effects.Shadows == ShadowLights::All;
+            lights[i].shadow_role = light.Shadow == LightShadow::Flash ? Retro::ShadowRole::Flash : Retro::ShadowRole::Lamp;
         }
 
         _engine->set_lights(lights.data(), static_cast<size_t>(count));
@@ -943,6 +966,19 @@ namespace Mdk::Engine::Render
         }
 
         _engine->replace(translated, width, height, rgba.data(), rgba.size());
+    }
+
+    bool Renderer::TakesRelief(int width, int height) { return Replaceable(width, height, 2); }
+
+    void Renderer::ReplaceRelief(int texture, int width, int height, std::span<const byte> rgba, std::span<const byte> relief)
+    {
+        if (!TakesRelief(width, height))
+        {
+            return;
+        }
+
+        // Drawn through one palette, asked for right away: no need of the pixels once they're uploaded.
+        _engine->replace_texture(TextureOf(texture), width, height, rgba.data(), rgba.size(), relief.data(), relief.size(), Retro::HdPixels::Released);
     }
 
     void Renderer::ReplaceImage(int texture, int palette, int width, int height, std::vector<byte> rgba)

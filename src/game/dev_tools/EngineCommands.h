@@ -39,6 +39,9 @@ namespace Mdk::Game::DevTools
         // "volume", "volume music", "volume music 30".
         static std::string Volume(ICommandTarget& target, const Args& args);
 
+        // "effects", "effects shadows sun", "effects relief off".
+        static std::string Effects(ICommandTarget& target, const Args& args);
+
         static int& VolumeOf(Flow::Settings& settings, size_t bus);
 
         // "screenshot", "screenshot shot.bmp".

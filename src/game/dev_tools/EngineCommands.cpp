@@ -25,6 +25,12 @@ namespace Mdk::Game::DevTools
         constexpr std::array<const char*, 2> QualityWords{"full", "mobile"};
         constexpr std::array<const char*, 3> StyleWords{"normal", "ascii", "engraving"};
         constexpr std::array<const char*, 3> InkWords{"source", "green", "amber"};
+        // The enhanced look's effects: the shadows' choices, and those either on or off.
+        constexpr const char* ShadowsWord = "shadows";
+        constexpr std::array<const char*, 3> ShadowWords{"off", "sun", "all"};
+        constexpr std::array<const char*, 3> EffectWords{"lights", "relief", "occlusion"};
+        constexpr std::array<const char*, 2> SwitchWords{"off", "on"};
+
         // Settings' volumes, as VolumeOf takes them.
         constexpr std::array<const char*, 3> VolumeWords{"master", "music", "effects"};
 
@@ -35,7 +41,10 @@ namespace Mdk::Game::DevTools
         constexpr const char* QualityUsage = "quality [full|mobile]";
         constexpr const char* StyleUsage = "style [normal|ascii|engraving] [source|green|amber]";
         constexpr const char* VolumeUsage = "volume [master|music|effects] [0-100]";
+        constexpr const char* EffectsUsage = "effects [shadows off|sun|all], effects [lights|relief|occlusion on|off]";
         constexpr const char* ShotUsage = "screenshot [file.bmp]";
+
+        constexpr const char* IdleNote = " (no effect in the original look)";
 
         constexpr const char* AutoWord = "auto";
         constexpr const char* OffWord = "off";
@@ -99,6 +108,8 @@ namespace Mdk::Game::DevTools
             [](size_t index) { return index == 0 ? Words(StyleWords) : index == 1 ? Words(InkWords) : std::vector<std::string>{}; }});
         registry.Add({"volume", VolumeUsage, [t](const Args& args) { return Volume(*t, args); }, std::nullopt,
             "the volumes (saved)", First(Words(VolumeWords))});
+        registry.Add({"effects", EffectsUsage, [t](const Args& args) { return Effects(*t, args); }, std::nullopt,
+            "the enhanced look's effects (saved); the relief switched on reloads the level", First({ShadowsWord, "lights", "relief", "occlusion"})});
         registry.Add({"screenshot", ShotUsage, [t](const Args& args) { return Screenshot(*t, args); }, std::nullopt,
             "closes the console and saves the picture", {}});
         registry.Add({"stats", "stats", [t](const Args&) { return t->Stats(); }, std::nullopt,
@@ -220,7 +231,7 @@ namespace Mdk::Game::DevTools
         }
 
         auto idle = target.Settings().Graphics == Flow::Graphics::Original;
-        return std::format("quality {}{}", QualityWords[static_cast<size_t>(target.Quality())], idle ? " (no effect in the original look)" : "");
+        return std::format("quality {}{}", QualityWords[static_cast<size_t>(target.Quality())], idle ? IdleNote : "");
     }
 
     std::string EngineCommands::Style(ICommandTarget& target, const Args& args)
@@ -279,6 +290,46 @@ namespace Mdk::Game::DevTools
     {
         const std::array<int*, VolumeWords.size()> volumes{&settings.MasterVolume, &settings.MusicVolume, &settings.EffectsVolume};
         return *volumes[bus];
+    }
+
+    std::string EngineCommands::Effects(ICommandTarget& target, const Args& args)
+    {
+        auto& effects = target.Settings().Effects;
+        const std::array<Engine::Render::Effect*, EffectWords.size()> switches{&effects.Lights, &effects.Relief, &effects.Occlusion};
+        if (args.size() == 2)
+        {
+            const auto isShadows = Str::EqualsIgnoreCase(args[0], ShadowsWord);
+            const auto effect = IndexOf(EffectWords, args[0]);
+            const auto value = isShadows ? IndexOf(ShadowWords, args[1]) : IndexOf(SwitchWords, args[1]);
+            if (!value || (!isShadows && !effect))
+            {
+                return Usage(EffectsUsage);
+            }
+
+            if (isShadows)
+            {
+                effects.Shadows = static_cast<Engine::Render::ShadowLights>(*value);
+            }
+            else
+            {
+                *switches[*effect] = static_cast<Engine::Render::Effect>(*value);
+            }
+
+            target.ApplySettings();
+        }
+        else if (!args.empty())
+        {
+            return Usage(EffectsUsage);
+        }
+
+        auto text = std::format("effects {} {}", ShadowsWord, ShadowWords[static_cast<size_t>(effects.Shadows)]);
+        for (size_t i = 0; i < switches.size(); i++)
+        {
+            text += std::format(", {} {}", EffectWords[i], SwitchWords[static_cast<size_t>(*switches[i])]);
+        }
+
+        const auto isIdle = target.Settings().Graphics == Flow::Graphics::Original;
+        return text + (isIdle ? IdleNote : "");
     }
 
     std::string EngineCommands::Screenshot(ICommandTarget& target, const Args& args)
