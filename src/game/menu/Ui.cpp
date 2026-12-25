@@ -45,9 +45,9 @@ namespace Mdk::Game::Menu
         _menuImages = nullptr;
     }
 
-    std::shared_ptr<Game::Mods::ModImages> Ui::ModImages(std::optional<int> level)
+    std::shared_ptr<Game::Mods::ModImages> Ui::ModImages(std::optional<int> level, std::shared_ptr<Game::Mods::BlockCache> blocks)
     {
-        return Mods->ModImages(_settings, level);
+        return Mods->ModImages(_settings, level, std::move(blocks));
     }
 
     std::shared_ptr<Game::Mods::ModImages> Ui::MenuImages()

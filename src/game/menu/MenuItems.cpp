@@ -23,6 +23,7 @@
 #include "game/menu/MenuCursor.h"
 #include "game/menu/TouchLayoutPage.h"
 #include "game/menu/Ui.h"
+#include "game/mods/BlockCache.h"
 #include "game/mods/ModCatalog.h"
 #include "game/mods/ModInfo.h"
 
@@ -939,6 +940,31 @@ namespace Mdk::Game::Menu
         if (std::find(hdItems.begin(), hdItems.end(), HdTextures::HdItem::Make) != hdItems.end())
         {
             AddItem("Make HD textures", [this, back] { ShowHdTextures([this, back] { ShowMods(back); }); });
+        }
+
+        const auto compress = static_cast<int>(_entries.size());
+        const auto compresses = _ui.Renderer().Blocks() != Engine::Render::BlockKind::None;
+        if (compresses)
+        {
+            using Engine::Render::Effect;
+            AddOption([&s] { return std::format("Compress textures: {}", OnOff(s.Compression == Effect::On)); },
+                [&s](int) { s.Compression = s.Compression == Effect::On ? Effect::Off : Effect::On; });
+        }
+
+        const auto cache = Mods::BlockCache::FolderIn(_ui.UserFolder());
+        if (const auto kept = Mods::BlockCache::Size(cache); kept > 0)
+        {
+            // Then the item's gone: Accept pressed again must not switch the first mod off.
+            AddItem(std::format("Clear texture cache: {} MB", (kept >> 20) + 1), [this, cache, back, compress]
+            {
+                Mods::BlockCache::Clear(cache);
+                ShowMods(back);
+                Select(compress + 1);
+            });
+        }
+        else if (compresses)
+        {
+            AddDisabled("Texture cache: empty");
         }
 
         // Android: pick the MDK folder again (new or changed files, HD textures made on a PC).

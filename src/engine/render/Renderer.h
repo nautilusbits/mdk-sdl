@@ -10,6 +10,7 @@
 #include "engine/render/Glows.h"
 #include "engine/render/GpuBackend.h"
 #include "engine/render/PointLights.h"
+#include "engine/render/TextureBlocks.h"
 
 #include <retroeng/render/handles.h>
 
@@ -623,6 +624,12 @@ namespace Mdk::Engine::Render
         // The same for an index texture of one frame, through any palette, with its relief (as many
         // texels, ReliefMap): what lit surfaces are lit by.
         void ReplaceRelief(int texture, int width, int height, std::span<const byte> rgba, std::span<const byte> relief);
+
+        // The compressed textures this GPU reads.
+        BlockKind Blocks() const;
+
+        // ReplaceRelief with compressed texels; without a relief in them, the surface is flat.
+        void ReplaceBlocks(int texture, const TextureBlocks& blocks);
 
         // Gives a canvas image (DrawImage's index texture through a palette) an
         // RGBA image of any size, premultiplied, drawn instead in the enhanced look's canvas (filtered,

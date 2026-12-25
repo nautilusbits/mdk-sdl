@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "core/Drawing.h"
 #include "core/Numerics.h"
@@ -31,8 +32,8 @@ namespace Mdk::Game::Menu
         // The loading screen of LEVELn, made once: it's redrawn as the level loads.
         LoadingScreen(Ui& ui, int level);
 
-        // Draws and shows one frame with the bar `progress` (0 to 1) full.
-        void Show(float progress);
+        // Draws and shows one frame with the bar `progress` (0 to 1) full, a note under it.
+        void Show(float progress, const std::string& note = "");
 
     private:
         // The image, the font and the bar's colours.
@@ -47,6 +48,8 @@ namespace Mdk::Game::Menu
         static constexpr Vector2 ImagePosition{200.f, 25.f};
         static constexpr float TextY = 260.f;
         static constexpr RectangleF Bar{10.f, 290.f, 580.f, 20.f};
+        static constexpr float NoteY = 338.f;
+        static constexpr float NoteScale = 0.6f;
         static constexpr int PaletteSize = 768;
         static constexpr int BarFill = 3;
         static constexpr int BarFrame = 4;

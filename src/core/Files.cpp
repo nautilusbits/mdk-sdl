@@ -213,6 +213,11 @@ namespace Mdk
         return static_cast<long long>(t.time_since_epoch().count());
     }
 
+    void File::Touch(const std::string& path)
+    {
+        fs::last_write_time(P(path), fs::file_time_type::clock::now());
+    }
+
     // ---- Directory ----
 
     bool Directory::Exists(const std::string& path)

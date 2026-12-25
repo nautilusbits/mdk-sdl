@@ -20,6 +20,7 @@ namespace Mdk::Game::Level
 
 namespace Mdk::Game::Mods
 {
+    class BlockCache;
     class ModFiles;
     class ModSkin;
 }
@@ -38,7 +39,10 @@ namespace Mdk::Game::Kurt
 
         // The first mod's; null: none, or broken.
         static std::shared_ptr<KurtModel> Load(Engine::Render::Renderer& renderer, Level::MaterialResolver& resolver,
-            const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level);
+            const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level, Mods::BlockCache* blocks);
+
+        // Whether the file has a sprite's animation (or one that stands for it): the sprite's isn't drawn.
+        bool Has(const std::string& animation) const;
 
         // Queues Kurt in a frame of the sprite's animation, at a game time (seconds): on the space's floor, or
         // in a ride's place (OnDeck); false: the file hasn't it.
@@ -128,6 +132,9 @@ namespace Mdk::Game::Kurt
         // Turning on the spot: the sprite steps round with the yaw, the model stands and turns.
         static constexpr const char* Turning = "K_TRN45";
         static constexpr const char* Standing = "K_STILL";
+
+        // The file's clip for a sprite's animation.
+        std::string ClipOf(const std::string& animation) const;
         // Both chute animations' (K_CHUTE, K_CHUTEC) and both jumps' names.
         static constexpr std::string_view ChutePrefix = "K_CHUTE";
         static constexpr std::array<std::string_view, 2> Jumps{"K_JUMP", "K_RJMP"};

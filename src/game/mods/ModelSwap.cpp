@@ -8,6 +8,7 @@
 #include "core/Console.h"
 #include "core/IoErrors.h"
 #include "formats/Png.h"
+#include "game/mods/BlockCache.h"
 #include "game/mods/ModCatalog.h"
 #include "game/mods/ModImages.h"
 
@@ -25,7 +26,7 @@ namespace Mdk::Game::Mods
     }
 
     std::shared_ptr<ModelSwap> ModelSwap::Of(const Formats::Glb::Scene& scene, const Formats::Model& model,
-        std::vector<std::string>& unknown)
+        std::vector<std::string>& unknown, BlockCache* blocks)
     {
         // Parts of the same name take the nodes of that name in order.
         std::map<std::string, std::deque<int>, FolderLess> byName;
@@ -54,19 +55,28 @@ namespace Mdk::Game::Mods
             return nullptr;
         }
 
-        return std::make_shared<ModelSwap>(model, std::move(parts), SurfacesOf(scene));
+        return std::make_shared<ModelSwap>(model, std::move(parts), SurfacesOf(scene, MaxImageBytes, blocks));
     }
 
-    std::vector<ModelSwap::Surface> ModelSwap::SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes)
+    std::vector<ModelSwap::Surface> ModelSwap::SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes, BlockCache* blocks)
     {
         std::vector<Surface> surfaces;
         size_t bytes = 0;
         auto broken = 0;
         for (const auto& m : scene.Materials)
         {
-            surfaces.push_back(Surface{m.Name, ToSrgb(m.Colour), m.Png ? Decode(*m.Png) : std::nullopt});
+            const auto imageOf = [&]() -> std::optional<HdTextures::HdImage>
+            {
+                if (!m.Png)
+                {
+                    return std::nullopt;
+                }
+
+                return blocks != nullptr ? blocks->Get(*m.Png, "", [&] { return Decode(*m.Png); }) : Decode(*m.Png);
+            };
+            surfaces.push_back(Surface{m.Name, ToSrgb(m.Colour), imageOf()});
             const auto& image = surfaces.back().Image;
-            bytes += image ? image->Rgba.size() : 0;
+            bytes += image ? (image->Blocks ? image->Blocks->Size() : image->Rgba.size()) : 0;
             if (bytes > maxBytes)
             {
                 throw InvalidDataException("glTF images too large together");

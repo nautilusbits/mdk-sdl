@@ -18,6 +18,7 @@ namespace Mdk::Formats
 
 namespace Mdk::Game::Mods
 {
+    class BlockCache;
     class ModelSwap;
     class ModSkin;
 
@@ -33,13 +34,14 @@ namespace Mdk::Game::Mods
         const std::vector<std::string>& Found() const { return _found; }
 
         static std::shared_ptr<ModModels> Load(const std::vector<std::shared_ptr<ModFiles>>& mods, int level,
-            const std::vector<std::shared_ptr<Formats::Model>>& models);
+            const std::vector<std::shared_ptr<Formats::Model>>& models, BlockCache* blocks = nullptr);
 
         // The first mod's whole model over a model's parts (ModSkin: Kurt in the fall), or null.
         static std::shared_ptr<ModSkin> Skin(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const Formats::Model& model);
 
         // The first mod's model of a name with its own animations (ModSkin: Kurt in the levels), or null.
-        static std::shared_ptr<ModSkin> Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name);
+        static std::shared_ptr<ModSkin> Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name,
+            BlockCache* blocks = nullptr);
 
         std::shared_ptr<ModelSwap> Of(const Formats::Model& model) const;
 
@@ -56,7 +58,7 @@ namespace Mdk::Game::Mods
 
         // A file read as Swap (ModelSwap, ModSkin); null when broken or naming no part (and says why).
         template <typename Swap>
-        static std::shared_ptr<Swap> Read(const ModFile& path, const Formats::Model& model);
+        static std::shared_ptr<Swap> Read(const ModFile& path, const Formats::Model& model, BlockCache* blocks);
 
         // What `make` makes of a file; null when broken (and says why).
         template <typename Made>

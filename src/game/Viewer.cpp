@@ -57,6 +57,7 @@
 #include "game/menu/Ui.h"
 #include "game/mods/ModCatalog.h"
 #include "game/mods/ModImages.h"
+#include "game/mods/BlockCache.h"
 #include "game/mods/ModModels.h"
 #include "game/objects/EffectsView.h"
 #include "game/objects/FloorPull.h"
@@ -166,7 +167,8 @@ namespace Mdk::Game
         MdkObject::ForgetPoses();
         // The enhanced look's mods (HD textures among them); the original look stays as made.
         ui.ScanMods();
-        auto mods = graphics == Flow::Graphics::Enhanced ? ui.ModImages(level.Number) : nullptr;
+        auto blocks = graphics == Flow::Graphics::Enhanced ? BlocksOf(ui, progress) : nullptr;
+        auto mods = graphics == Flow::Graphics::Enhanced ? ui.ModImages(level.Number, blocks) : nullptr;
         auto surfaces = std::make_shared<Level::MaterialResolver>(renderer, level.Dti, EnhancedLook::Surfaces(graphics), mods);
         progress.Report(Loaded::Data);
         Preload(*surfaces, level);
@@ -206,7 +208,10 @@ namespace Mdk::Game
             _beta->AddSprites(*sprites);
         }
 
-        _sprite = std::make_shared<KurtSprite>(renderer, sprites, level.Dti->Palette, EnhancedLook::Sprites(graphics), mods);
+        const auto files = mods != nullptr ? ui.Mods->Files(ui.Settings()) : std::vector<std::shared_ptr<Mods::ModFiles>>{};
+        _model = mods != nullptr ? Kurt::KurtModel::Load(renderer, *surfaces, files, level.Number, blocks.get()) : nullptr;
+        _sprite = std::make_shared<KurtSprite>(renderer, sprites, level.Dti->Palette, EnhancedLook::Sprites(graphics), mods,
+            [model = _model](const std::string& animation) { return model != nullptr && model->Has(animation); });
         progress.Report(Loaded::Kurt);
         for (const auto& name : KurtSprite::LevelAnimations())
         {
@@ -276,9 +281,7 @@ namespace Mdk::Game
                 }
             }
 
-            const auto files = ui.Mods->Files(ui.Settings());
-            swaps = Mods::ModModels::Load(files, level.Number, models);
-            _model = Kurt::KurtModel::Load(renderer, *surfaces, files, level.Number);
+            swaps = Mods::ModModels::Load(files, level.Number, models, blocks.get());
             if (_model != nullptr)
             {
                 _kurt->StepRate = Kurt::KurtModel::Cadence;
@@ -324,6 +327,12 @@ namespace Mdk::Game
             mods->Trim();
         }
 
+        if (blocks != nullptr)
+        {
+            blocks->Finish();
+            progress.Note("");
+        }
+
         _test = options.Screenshot.has_value() || options.Frames.has_value();
         _blending = _test && !options.FrameRate.has_value() ? Blending::Off : Blending::On;
         _blend = std::make_shared<FrameBlend>(_blending);
@@ -340,6 +349,18 @@ namespace Mdk::Game
     }
 
     Viewer::~Viewer() = default;
+
+    std::shared_ptr<Mods::BlockCache> Viewer::BlocksOf(Menu::Ui& ui, Flow::LoadProgress& progress)
+    {
+        const auto kind = ui.Renderer().Blocks();
+        if (ui.Settings().Compression == Engine::Render::Effect::Off || kind == Engine::Render::BlockKind::None)
+        {
+            return nullptr;
+        }
+
+        return std::make_shared<Mods::BlockCache>(Mods::BlockCache::FolderIn(ui.UserFolder()), kind,
+            [&progress](int count) { progress.Note(std::format("Compressing new textures: {}", count)); });
+    }
 
     void Viewer::EnterStartArena(GameState& state)
     {

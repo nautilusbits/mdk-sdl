@@ -18,9 +18,9 @@ namespace Mdk::Game::Kurt
     using Engine::Render::Vertex;
 
     std::shared_ptr<KurtModel> KurtModel::Load(Renderer& renderer, Level::MaterialResolver& resolver,
-        const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level)
+        const std::vector<std::shared_ptr<Mods::ModFiles>>& mods, int level, Mods::BlockCache* blocks)
     {
-        auto skin = Mods::ModModels::Animated(mods, level, FileName);
+        auto skin = Mods::ModModels::Animated(mods, level, FileName, blocks);
         if (skin == nullptr)
         {
             return nullptr;
@@ -65,10 +65,17 @@ namespace Mdk::Game::Kurt
         _mesh = _renderer.CreateDynamicMesh(static_cast<int>(_vertices.size()));
     }
 
+    std::string KurtModel::ClipOf(const std::string& animation) const
+    {
+        return animation == Turning && !_skin->Has(Turning) ? Standing : animation;
+    }
+
+    bool KurtModel::Has(const std::string& animation) const { return _skin->Has(ClipOf(animation)); }
+
     bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw,
         Collision::ArenaSpace& space, float time, const std::optional<Matrix4x4>& ride)
     {
-        const std::string clip = animation == Turning && !_skin->Has(Turning) ? Standing : animation;
+        const auto clip = ClipOf(animation);
         if (!_skin->Has(clip))
         {
             _clip.clear();

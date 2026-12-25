@@ -36,6 +36,8 @@ namespace Mdk
         long long Length(const std::string& path);
         // Last write time in the file system's ticks since an arbitrary epoch (comparisons only).
         long long LastWriteTime(const std::string& path);
+        // Written now (LastWriteTime); IOException when it can't.
+        void Touch(const std::string& path);
     }
 
     namespace Directory

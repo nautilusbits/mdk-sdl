@@ -209,7 +209,8 @@ light, exposure, shadows, glow) and the frame's
   the point lights, ambient occlusion, the heat haze over explosions, fires and
   fans, and the relief of HD textures (`level/ReliefMap.cpp`:
   normals guessed from the colours when a level loads, lamps left flat; a texture with one gets an index texture
-  per palette; switched on in a level, it reloads). Android starts with the sun's shadows, no relief
+  per palette; switched on in a level, it reloads; compressed textures (`mods/BlockCache.cpp`,
+  `TextureBlocks`) keep theirs in the cache's file). Android starts with the sun's shadows, no relief
   and no haze.
 
 RetroEng draws it (`RetroRenderer.cpp`) from the `Lighting`, the `PointLights` and the colour

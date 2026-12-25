@@ -518,7 +518,7 @@ namespace Mdk::Game::Flow
         _levelShot = _firstLevel && _options.Start == Start::Level && test.Screenshot.has_value();
         auto loading = Clock::now();
         test.Level = _state->Level;
-        LoadProgress progress([&screen](float done) { screen.Show(done); });
+        LoadProgress progress([&screen](float done, const std::string& note) { screen.Show(done, note); });
         _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
         if (_perf != nullptr)
         {

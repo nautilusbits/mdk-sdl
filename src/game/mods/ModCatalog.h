@@ -17,6 +17,7 @@ namespace Mdk::Game::Flow
 
 namespace Mdk::Game::Mods
 {
+    class BlockCache;
     class ModFiles;
     class ModImages;
 
@@ -61,7 +62,8 @@ namespace Mdk::Game::Mods
         std::vector<std::shared_ptr<ModFiles>> Files(const Flow::Settings& settings) const;
 
         // The enabled mods' images for a level (null: the menus).
-        std::shared_ptr<Game::Mods::ModImages> ModImages(const Flow::Settings& settings, std::optional<int> level) const;
+        std::shared_ptr<Game::Mods::ModImages> ModImages(const Flow::Settings& settings, std::optional<int> level,
+            std::shared_ptr<BlockCache> blocks = nullptr) const;
 
         // Lets go of the mods' open zips (a scan again replaces this catalogue).
         void Close();

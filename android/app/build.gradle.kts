@@ -48,6 +48,11 @@ val copyLicences by tasks.registering(Sync::class) {
         include("LICENSE.txt", "THIRD-PARTY-NOTICES.txt")
         into("retroeng")
     }
+
+    from(repo.resolve("third_party/astcenc")) {
+        include("LICENSE.txt")
+        into("astcenc")
+    }
 }
 
 android {

@@ -1,6 +1,7 @@
 #include "game/level/MaterialResolver.h"
 
 #include <array>
+#include <format>
 #include <limits>
 #include <new>
 #include <string_view>
@@ -92,7 +93,15 @@ namespace Mdk::Game::Level
         std::array<byte, 1> indices{ImageIndex};
         auto texture = _renderer.CreateIndexTexture(1, 1, indices);
         auto material = Material(texture, PaletteId(ImagePalette()), Vector4::One(), image.Frames, pass, 0.f, ShadingOf(pass));
-        _renderer.Replace(material, image.Width, image.Height, image.Rgba);
+        if (image.Blocks != nullptr)
+        {
+            _renderer.ReplaceBlocks(texture, *image.Blocks);
+        }
+        else
+        {
+            _renderer.Replace(material, image.Width, image.Height, image.Rgba);
+        }
+
         _renderer.Prepare(material);
         return Surface{material, nullptr};
     }
@@ -171,8 +180,8 @@ namespace Mdk::Game::Level
 
     void MaterialResolver::Replace(Material& material, const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette)
     {
-        const auto own = _reliefs.find({&texture, &palette});
-        if (own != _reliefs.end())
+        const auto own = _owns.find({&texture, &palette});
+        if (own != _owns.end())
         {
             material.Texture = own->second;
             return;
@@ -183,13 +192,23 @@ namespace Mdk::Game::Level
             return;
         }
 
-        auto image = _mods->Texture(name, texture, palette);
+        // The relief's strength goes by the original's texels.
+        const auto relief = _renderer.Effects.Relief == Engine::Render::Effect::On;
+        const auto variant = relief ? std::format("-relief{}", texture.Width) : "";
+        auto image = _mods->Surface(name, texture, palette, variant,
+            [&](const HdTextures::HdImage& made) { return ReliefOf(made, texture); });
         if (!image.has_value())
         {
             return;
         }
 
         ModFound++;
+        if (image->Blocks != nullptr)
+        {
+            _renderer.ReplaceBlocks(OwnTexture(material, texture, palette), *image->Blocks);
+            return;
+        }
+
         if (AddRelief(material, *image, texture, palette))
         {
             return;
@@ -198,19 +217,24 @@ namespace Mdk::Game::Level
         _renderer.Replace(material, image->Width, image->Height, std::move(image->Rgba));
     }
 
-    bool MaterialResolver::AddRelief(Material& material, const HdTextures::HdImage& image, const Formats::Texture& texture,
-        const Formats::Palette& palette)
+    std::vector<byte> MaterialResolver::ReliefOf(const HdTextures::HdImage& image, const Formats::Texture& texture) const
     {
         if (_renderer.Effects.Relief == Engine::Render::Effect::Off || texture.FrameCount != 1
             || !Engine::Render::Renderer::TakesRelief(image.Width, image.Height))
         {
-            return false;
+            return {};
         }
 
+        return ReliefMap::Of(image.Rgba, image.Width, image.Height, Math::Max(image.Width / texture.Width, 1));
+    }
+
+    bool MaterialResolver::AddRelief(Material& material, const HdTextures::HdImage& image, const Formats::Texture& texture,
+        const Formats::Palette& palette)
+    {
         std::vector<byte> relief;
         try
         {
-            relief = ReliefMap::Of(image.Rgba, image.Width, image.Height, Math::Max(image.Width / texture.Width, 1));
+            relief = ReliefOf(image, texture);
         }
         catch (const std::bad_alloc&)
         {
@@ -218,10 +242,20 @@ namespace Mdk::Game::Level
             return false;
         }
 
-        material.Texture = _renderer.CreateIndexTexture(texture.Width, texture.Height, texture.Indices);
-        _reliefs[{&texture, &palette}] = material.Texture;
-        _renderer.ReplaceRelief(material.Texture, image.Width, image.Height, image.Rgba, relief);
+        if (relief.empty())
+        {
+            return false;
+        }
+
+        _renderer.ReplaceRelief(OwnTexture(material, texture, palette), image.Width, image.Height, image.Rgba, relief);
         return true;
+    }
+
+    int MaterialResolver::OwnTexture(Material& material, const Formats::Texture& texture, const Formats::Palette& palette)
+    {
+        material.Texture = _renderer.CreateIndexTexture(texture.Width, texture.Height, texture.Indices);
+        _owns[{&texture, &palette}] = material.Texture;
+        return material.Texture;
     }
 
     void MaterialResolver::Preload(const std::shared_ptr<Formats::Palette>& palette, std::span<const std::shared_ptr<Formats::TextureArchive>> archives)
@@ -244,7 +278,7 @@ namespace Mdk::Game::Level
             _renderer.UpdateTexture(it->second, texture.Width, texture.Height * texture.FrameCount, texture.Indices);
         }
 
-        for (const auto& [drawn, id] : _reliefs)
+        for (const auto& [drawn, id] : _owns)
         {
             if (drawn.first == &texture)
             {

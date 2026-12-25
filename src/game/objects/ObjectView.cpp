@@ -316,7 +316,13 @@ namespace Mdk::Game::Objects
             return made->second;
         }
 
-        const auto material = _resolver->Image(image, Pass::DoubleSided).Material;
+        const auto same = image.Name.empty() ? _named.end() : _named.find(image.Name);
+        const auto material = same != _named.end() ? same->second : _resolver->Image(image, Pass::DoubleSided).Material;
+        if (!image.Name.empty())
+        {
+            _named.emplace(image.Name, material);
+        }
+
         image.Release();
         _images.emplace(&image, material);
         return material;

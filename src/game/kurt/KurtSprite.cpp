@@ -92,8 +92,9 @@ namespace Mdk::Game::Kurt
     }
 
     KurtSprite::KurtSprite(Engine::Render::Renderer& renderer, std::shared_ptr<Formats::Bni> sprites, std::shared_ptr<Formats::Palette> palette,
-        Shading shading, std::shared_ptr<Mods::ModImages> mods)
-        : _renderer(renderer), _sprites(std::move(sprites)), _shading(shading), _colours(std::move(palette)), _mods(std::move(mods))
+        Shading shading, std::shared_ptr<Mods::ModImages> mods, std::function<bool(const std::string&)> modelled)
+        : _renderer(renderer), _sprites(std::move(sprites)), _shading(shading), _colours(std::move(palette)), _mods(std::move(mods)),
+          _modelled(std::move(modelled))
     {
         _palette = renderer.CreatePalette(_colours->Rgba);
         _mesh = renderer.CreateDynamicMesh(FrameVertices);
@@ -135,6 +136,11 @@ namespace Mdk::Game::Kurt
         std::vector<std::pair<std::string, std::shared_ptr<Formats::Texture>>> frames;
         for (const auto& animation : animations)
         {
+            if (!TakesMods(animation->Name()))
+            {
+                continue;
+            }
+
             for (int frame = 0; frame < animation->FrameCount(); frame++)
             {
                 frames.emplace_back(FrameName(animation->Name(), frame), animation->GetFrame(frame).Image);
@@ -151,7 +157,8 @@ namespace Mdk::Game::Kurt
         {
             std::shared_ptr<Formats::Texture> image = animation.GetFrame(frame).Image;
             Material material = MaterialOf(animation.Name(), frame, *image);
-            if (std::optional<HdTextures::HdImage> hd = Upscaled(_mods.get(), _shading, FrameName(animation.Name(), frame), *image, *_colours))
+            auto* mods = TakesMods(animation.Name()) ? _mods.get() : nullptr;
+            if (std::optional<HdTextures::HdImage> hd = Upscaled(mods, _shading, FrameName(animation.Name(), frame), *image, *_colours))
             {
                 _renderer.Replace(material, hd->Width, hd->Height, std::move(hd->Rgba));
             }

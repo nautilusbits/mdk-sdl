@@ -6,6 +6,7 @@
 #include "engine/platform/Window.h"
 #include "engine/render/RetroDebug.h"
 
+#include <retroeng/core/block_image.h>
 #include <retroeng/core/file_io.h>
 #include <retroeng/render/renderer.h>
 #include <retroeng/render/shader_library.h>
@@ -994,6 +995,23 @@ namespace Mdk::Engine::Render
 
         // Drawn through one palette, asked for right away: no need of the pixels once they're uploaded.
         _engine->replace_texture(TextureOf(texture), width, height, rgba.data(), rgba.size(), relief.data(), relief.size(), Retro::HdPixels::Released);
+    }
+
+    BlockKind Renderer::Blocks() const
+    {
+        if (_engine->supports_blocks(retroeng::BlockFormat::Bc7))
+        {
+            return BlockKind::Bc7;
+        }
+
+        return _engine->supports_blocks(retroeng::BlockFormat::Astc4x4) ? BlockKind::Astc : BlockKind::None;
+    }
+
+    void Renderer::ReplaceBlocks(int texture, const TextureBlocks& blocks)
+    {
+        const auto& layers = blocks.Layers();
+        const auto* relief = layers.size() > 1 ? &layers[1] : nullptr;
+        _engine->replace_texture(TextureOf(texture), layers[0], relief, Retro::HdPixels::Released);
     }
 
     void Renderer::ReplaceImage(int texture, int palette, int width, int height, std::vector<byte> rgba)

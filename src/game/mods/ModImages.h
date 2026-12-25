@@ -13,6 +13,7 @@
 #include "core/DotNet.h"
 #include "formats/Png.h"
 #include "game/hd_textures/HdImage.h"
+#include "game/mods/BlockCache.h"
 #include "game/mods/ModCatalog.h"
 #include "game/mods/ModFiles.h"
 
@@ -44,8 +45,10 @@ namespace Mdk::Game::Mods
         // The names replaced so far (each once).
         const std::vector<std::string>& Found() const { return _found; }
 
-        // The images of `mods` (first wins) for a level (null: no level's folder).
-        static std::shared_ptr<ModImages> Open(const std::vector<std::shared_ptr<ModFiles>>& mods, std::optional<int> level);
+        // The images of `mods` (first wins) for a level (null: no level's folder). With blocks, Surface
+        // compresses, and the level's textures aren't decoded here.
+        static std::shared_ptr<ModImages> Open(const std::vector<std::shared_ptr<ModFiles>>& mods, std::optional<int> level,
+            std::shared_ptr<BlockCache> blocks = nullptr);
 
         static std::string FolderOf(Kind kind) { return kind == Kind::Textures ? "textures" : "images"; }
 
@@ -67,6 +70,11 @@ namespace Mdk::Game::Mods
         {
             return Find(Kind::Textures, name, texture, palette);
         }
+
+        // The same for a surface: compressed (HdImage::Blocks) with the relief made for it, when it can be.
+        // variant: what the relief depends on (BlockCache).
+        std::optional<HdTextures::HdImage> Surface(const std::string& name, const Formats::Texture& texture,
+            const Formats::Palette& palette, const std::string& variant, const BlockCache::Relief& relief);
 
         // A 2D image's replacement (HUD, menus, fonts), or null.
         std::optional<HdTextures::HdImage> Image(const std::string& name, const Formats::Texture& texture,
@@ -100,6 +108,8 @@ namespace Mdk::Game::Mods
         // Decoded files (premultiplied), null when broken.
         std::unordered_map<ModFile, std::shared_ptr<const Formats::Png::Image>, ModFileHash> _decoded;
         std::vector<std::string> _found;
+        // Null: images are given as decoded.
+        std::shared_ptr<BlockCache> _blocks;
 
         ModImages() = default;
 

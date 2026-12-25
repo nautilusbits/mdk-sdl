@@ -5,7 +5,7 @@
 
 namespace Mdk::Game::Flow
 {
-    LoadProgress::LoadProgress(std::function<void(float)> draw)
+    LoadProgress::LoadProgress(Draw draw)
         : LoadProgress(std::move(draw), [start = std::chrono::steady_clock::now()]
             {
                 return std::chrono::duration_cast<TimeSpan>(std::chrono::steady_clock::now() - start);
@@ -15,6 +15,7 @@ namespace Mdk::Game::Flow
 
     void LoadProgress::Report(float done)
     {
+        _done = std::clamp(done, 0.f, 1.f);
         auto now = _clock();
         if (_drawn.has_value() && now - *_drawn < Every)
         {
@@ -22,6 +23,12 @@ namespace Mdk::Game::Flow
         }
 
         _drawn = now;
-        _draw(std::clamp(done, 0.f, 1.f));
+        _draw(_done, _note);
+    }
+
+    void LoadProgress::Note(const std::string& note)
+    {
+        _note = note;
+        Report(_done);
     }
 }

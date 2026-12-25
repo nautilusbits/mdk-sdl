@@ -96,6 +96,11 @@ as-is: see the legal note.
 
 - PNG, 8-bit RGB, RGBA or with a palette (grey works), not interlaced. Any resolution; keep the original's aspect
   ratio (UVs are unchanged: a 64 x 32 texture should stay 2:1, e.g. 512 x 256).
+- Surfaces and models' images are compressed for the graphics card (BC7 on a PC, ASTC on a phone) when a
+  level first needs them, and kept in the player's `cache/textures/` (2 GB at most, the longest unused go
+  first). Ship plain PNGs; a changed one is compressed again. Sides of whole 4 texels stay as they are,
+  others are fitted to the nearest. Images under 64 or over 4096 a side, animated textures, sprites and 2D images aren't
+  compressed. Options, Mods: `Compress textures` (`settings.cfg`: `texture_compression`), `Clear texture cache`.
 - Alpha is honoured: 3D surfaces and sprites cut it at half cover; 2D images blend it.
 - Animated textures: either one PNG per frame (`NAME_0.png` ... `NAME_<n-1>.png`, all one size), or
   one strip of all frames stacked downwards (`NAME.png`, height = frames x frame height).

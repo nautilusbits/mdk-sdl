@@ -112,9 +112,10 @@ namespace Mdk::Game::Mods
         return files;
     }
 
-    std::shared_ptr<Game::Mods::ModImages> ModCatalog::ModImages(const Flow::Settings& settings, std::optional<int> level) const
+    std::shared_ptr<Game::Mods::ModImages> ModCatalog::ModImages(const Flow::Settings& settings, std::optional<int> level,
+        std::shared_ptr<BlockCache> blocks) const
     {
-        return Game::Mods::ModImages::Open(Files(settings), level);
+        return Game::Mods::ModImages::Open(Files(settings), level, std::move(blocks));
     }
 
     void ModCatalog::Close()

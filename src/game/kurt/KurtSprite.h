@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -51,8 +52,10 @@ namespace Mdk::Game::Kurt
         // The animations Kurt is drawn with: TRAVSPRT.BNI's, then the levels' (the HD textures' export).
         static std::vector<std::string> Drawn();
 
+        // modelled: whether a 3D model is drawn instead of an animation (its mods' images aren't loaded).
         KurtSprite(Engine::Render::Renderer& renderer, std::shared_ptr<Formats::Bni> sprites, std::shared_ptr<Formats::Palette> palette,
-            Engine::Render::Shading shading, std::shared_ptr<Mods::ModImages> mods = nullptr);
+            Engine::Render::Shading shading, std::shared_ptr<Mods::ModImages> mods = nullptr,
+            std::function<bool(const std::string&)> modelled = {});
 
         // A frame's mod image (HD textures too): the enhanced look's sprites only.
         static std::optional<HdTextures::HdImage> Upscaled(Mods::ModImages* mods, Engine::Render::Shading shading, const std::string& name,
@@ -160,11 +163,15 @@ namespace Mdk::Game::Kurt
         Engine::Render::Shading _shading;
         std::shared_ptr<Formats::Palette> _colours;
         std::shared_ptr<Mods::ModImages> _mods;
+        std::function<bool(const std::string&)> _modelled;
         int _mesh = 0;
         int _muzzleMesh = 0;
         std::map<std::pair<std::string, int>, int> _textures;
         // Frames from the level's archives (the board's K_SURF and K_SURFJ).
         std::unordered_map<std::string, std::shared_ptr<Formats::SpriteAnimation>> _extra;
+
+        // Whether an animation's frames take mods' images.
+        bool TakesMods(const std::string& animation) const { return _mods != nullptr && !(_modelled && _modelled(animation)); }
 
         // Decodes the frames' mod images on every core before they're asked for one by one
         // (the HD textures' Kurt: 360 files a level's load).

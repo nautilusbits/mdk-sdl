@@ -120,6 +120,8 @@ namespace Mdk::Game::Flow
         Dictionary<Engine::Platform::Key, std::string> PadBindings;
         // Console lines keys and mouse buttons run in a level: control name → line (the console's bind).
         std::map<std::string, std::string> KeyLines;
+        // The mods' textures compressed for the GPU and kept in the user's folder (Mods::BlockCache).
+        Engine::Render::Effect Compression = Engine::Render::Effect::On;
         // Mods by folder; those not listed are on (ModCatalog).
         std::map<std::string, Game::Mods::ModState, Game::Mods::FolderLess> Mods;
         // The HD textures' upscaler archive and its SHA-256; empty: the platform's default.

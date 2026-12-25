@@ -15,6 +15,8 @@
 
 namespace Mdk::Game::Mods
 {
+    class BlockCache;
+
     // A mod's replacement of a model's parts, from a glTF file (Glb): each mesh node named as a part
     // (case ignored; a model of one unnamed part: the model's name) replaces that part's look; parts
     // without a node keep theirs. The original geometry still collides, is hit and animates: a
@@ -65,15 +67,16 @@ namespace Mdk::Game::Mods
         // The replacement a scene makes of a model; null when no node names a part. Nodes naming
         // no part are listed in `unknown`.
         static std::shared_ptr<ModelSwap> Of(const Formats::Glb::Scene& scene, const Formats::Model& model,
-            std::vector<std::string>& unknown);
+            std::vector<std::string>& unknown, BlockCache* blocks = nullptr);
 
         // The most a model's images may take decoded.
         static constexpr size_t MaxImageBytes = size_t{1} << 30;
         // A broken one costs its decode, whatever it declares.
         static constexpr int MaxBrokenImages = 8;
 
-        // A scene's materials, their PNGs decoded; InvalidDataException past maxBytes.
-        static std::vector<Surface> SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes = MaxImageBytes);
+        // A scene's materials, their PNGs decoded, or compressed with blocks; InvalidDataException past maxBytes.
+        static std::vector<Surface> SurfacesOf(const Formats::Glb::Scene& scene, size_t maxBytes = MaxImageBytes,
+            BlockCache* blocks = nullptr);
 
         // glTF's base colour is linear; the game's colours sRGB.
         static Vector4 ToSrgb(Vector4 linear);

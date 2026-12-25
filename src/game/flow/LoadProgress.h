@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <optional>
+#include <string>
 
 #include "core/TimeSpan.h"
 
@@ -14,17 +15,25 @@ namespace Mdk::Game::Flow
     public:
         static constexpr TimeSpan Every = std::chrono::milliseconds(100);
 
-        LoadProgress(std::function<void(float)> draw, std::function<TimeSpan()> clock)
+        // draw: how far, and what takes long ("": nothing).
+        using Draw = std::function<void(float, const std::string&)>;
+
+        LoadProgress(Draw draw, std::function<TimeSpan()> clock)
             : _draw(std::move(draw)), _clock(std::move(clock)) {}
 
         // Timed by the wall clock.
-        explicit LoadProgress(std::function<void(float)> draw);
+        explicit LoadProgress(Draw draw);
 
         void Report(float done);
 
+        // Says what takes long, until told otherwise.
+        void Note(const std::string& note);
+
     private:
-        std::function<void(float)> _draw;
+        Draw _draw;
         std::function<TimeSpan()> _clock;
         std::optional<TimeSpan> _drawn;
+        float _done = 0.f;
+        std::string _note;
     };
 }

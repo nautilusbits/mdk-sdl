@@ -39,11 +39,11 @@ namespace Mdk::Game::Mods
         // The skin a scene makes for a model; null when nothing in it names a part. Joints and
         // nodes naming none are listed in `unknown`.
         static std::shared_ptr<ModSkin> Of(const Formats::Glb::Scene& scene, const Formats::Model& model,
-            std::vector<std::string>& unknown);
+            std::vector<std::string>& unknown, BlockCache* blocks = nullptr);
 
         // A model of its own: its joints move by the file's animations, no original's parts. The feet
         // are at the origin, facing +X. Null without a skin or an animation.
-        static std::shared_ptr<ModSkin> Of(const Formats::Glb::Scene& scene);
+        static std::shared_ptr<ModSkin> Of(const Formats::Glb::Scene& scene, BlockCache* blocks = nullptr);
 
         // Whether an animation (any case) is in the file.
         bool Has(const std::string& clip) const { return _clips.contains(clip); }
@@ -117,7 +117,7 @@ namespace Mdk::Game::Mods
         const std::vector<Vector3>& Blend();
 
         // The surfaces, and room for the poses.
-        void Finish(const Formats::Glb::Scene& scene);
+        void Finish(const Formats::Glb::Scene& scene, BlockCache* blocks);
 
         // One batch per surface; `plain` for those without a material.
         void Join(int plain);

@@ -33,16 +33,21 @@ namespace Mdk::Game::Mods
         }
     }
 
-    std::shared_ptr<ModImages> ModImages::Open(const std::vector<std::shared_ptr<ModFiles>>& mods, std::optional<int> level)
+    std::shared_ptr<ModImages> ModImages::Open(const std::vector<std::shared_ptr<ModFiles>>& mods, std::optional<int> level,
+        std::shared_ptr<BlockCache> blocks)
     {
         auto images = std::shared_ptr<ModImages>(new ModImages());
+        images->_blocks = std::move(blocks);
         std::vector<ModFile> levelFiles;
         for (const auto& mod : mods)
         {
             std::unordered_map<Kind, std::shared_ptr<Index>> kinds;
             for (const auto kind : AllKinds)
             {
-                kinds[kind] = Scan(mod, FolderOf(kind), level, levelFiles);
+                // Compressed ones aren't decoded unless they're new.
+                std::vector<ModFile> later;
+                const auto compressed = kind == Kind::Textures && images->_blocks != nullptr;
+                kinds[kind] = Scan(mod, FolderOf(kind), level, compressed ? later : levelFiles);
             }
 
             images->_mods.push_back(std::move(kinds));
@@ -227,6 +232,46 @@ namespace Mdk::Game::Mods
         }
 
         return std::nullopt;
+    }
+
+    std::optional<HdImage> ModImages::Surface(const std::string& name, const Formats::Texture& texture, const Formats::Palette& palette,
+        const std::string& variant, const BlockCache::Relief& relief)
+    {
+        const auto path = _blocks != nullptr && texture.FrameCount == 1 ? FirstFile(name, texture, palette) : std::nullopt;
+        if (!path)
+        {
+            return Texture(name, texture, palette);
+        }
+
+        std::vector<byte> png;
+        try
+        {
+            png = path->Read();
+        }
+        catch (const std::exception& e)
+        {
+            if (!IsReadError(e))
+            {
+                throw;
+            }
+
+            // Reported there; another mod's may do.
+            return Texture(name, texture, palette);
+        }
+
+        auto image = _blocks->Get(png, variant, [&] { return Strip(*path, 1); }, relief);
+        if (!image)
+        {
+            return Texture(name, texture, palette);
+        }
+
+        // Decoded only to be compressed.
+        if (const auto decoded = _decoded.find(*path); decoded != _decoded.end())
+        {
+            _decoded.erase(decoded);
+        }
+
+        return Report(name, std::move(*image));
     }
 
     HdImage ModImages::Report(const std::string& name, HdImage image)

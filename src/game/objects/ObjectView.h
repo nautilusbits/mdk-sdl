@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -124,6 +125,8 @@ namespace Mdk::Game::Objects
         std::map<std::pair<const Formats::Model*, const Formats::Palette*>, std::shared_ptr<Layout>> _layouts;
         std::map<std::pair<const Mods::ModelSwap*, const Formats::Palette*>, std::vector<std::optional<Engine::Render::Material>>> _surfaces;
         std::map<const HdTextures::HdImage*, Engine::Render::Material> _images;
+        // The same by content (HdImage::Name): models of one skin share it.
+        std::map<std::string, Engine::Render::Material> _named;
 
         // An explosion's surfaces in the enhanced look shine unlit (their own point light
         // would wash them out) and cast no shadow.

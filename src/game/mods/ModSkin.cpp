@@ -9,7 +9,8 @@ namespace Mdk::Game::Mods
 {
     using Formats::Glb;
 
-    std::shared_ptr<ModSkin> ModSkin::Of(const Glb::Scene& scene, const Formats::Model& model, std::vector<std::string>& unknown)
+    std::shared_ptr<ModSkin> ModSkin::Of(const Glb::Scene& scene, const Formats::Model& model, std::vector<std::string>& unknown,
+        BlockCache* blocks)
     {
         std::map<std::string, int, FolderLess> parts;
         for (int p = 0; p < std::ssize(model.PartList); p++)
@@ -66,11 +67,11 @@ namespace Mdk::Game::Mods
             skin->_fits.emplace_back(p->Vertices, p->TriangleIndices);
         }
 
-        skin->Finish(scene);
+        skin->Finish(scene, blocks);
         return skin;
     }
 
-    std::shared_ptr<ModSkin> ModSkin::Of(const Glb::Scene& scene)
+    std::shared_ptr<ModSkin> ModSkin::Of(const Glb::Scene& scene, BlockCache* blocks)
     {
         auto skin = std::make_shared<ModSkin>();
         for (const auto& mesh : scene.Meshes)
@@ -122,15 +123,15 @@ namespace Mdk::Game::Mods
             return nullptr;
         }
 
-        skin->Finish(scene);
+        skin->Finish(scene, blocks);
         // No triangle: he'd be invisible.
         return skin->Batches.empty() ? nullptr : skin;
     }
 
-    void ModSkin::Finish(const Glb::Scene& scene)
+    void ModSkin::Finish(const Glb::Scene& scene, BlockCache* blocks)
     {
         // A primitive without a material takes the white one at the end.
-        Surfaces = ModelSwap::SurfacesOf(scene);
+        Surfaces = ModelSwap::SurfacesOf(scene, ModelSwap::MaxImageBytes, blocks);
         Surfaces.push_back(ModelSwap::Surface{"", Vector4::One(), std::nullopt});
         Join(static_cast<int>(Surfaces.size()) - 1);
         _partMoves.resize(_fits.size());

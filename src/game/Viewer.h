@@ -556,6 +556,9 @@ namespace Mdk::Game
         // The camera pitch of Kurt's arena (DTI, degrees; camera_update 0x4174d0).
         float ArenaPitch(const std::string& name);
 
+        // The mods' textures compressed for this GPU (its progress shown), or null: off, or not possible.
+        static std::shared_ptr<Mods::BlockCache> BlocksOf(Menu::Ui& ui, Flow::LoadProgress& progress);
+
         // The level's sky and the panorama its mirrors show, through the level's palette.
         // The level's sky and mirrors, a mod's images of them (SKY, MIRRORSKY) if any.
         static Engine::Render::Panorama CreatePanorama(Engine::Render::Renderer& renderer, const Formats::Dti& dti, Mods::ModImages* mods);

@@ -53,6 +53,7 @@ namespace Mdk::Game::Hud
 
 namespace Mdk::Game::Mods
 {
+    class BlockCache;
     class ModCatalog;
     class ModImages;
 }
@@ -93,8 +94,8 @@ namespace Mdk::Game::Menu
 
         void ScanMods();
 
-        // The enabled mods' images for a level (null: the menus).
-        std::shared_ptr<Game::Mods::ModImages> ModImages(std::optional<int> level);
+        // The enabled mods' images for a level (null: the menus), its surfaces compressed with blocks.
+        std::shared_ptr<Game::Mods::ModImages> ModImages(std::optional<int> level, std::shared_ptr<Game::Mods::BlockCache> blocks = nullptr);
 
         // The menus' mod images (2D: drawn by the enhanced look only), kept while the same mods are on.
         std::shared_ptr<Game::Mods::ModImages> MenuImages();

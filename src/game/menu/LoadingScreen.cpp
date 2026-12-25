@@ -38,7 +38,7 @@ namespace Mdk::Game::Menu
         _look = Look{image, font, Colour(*palette, BarFill), Colour(*palette, BarFrame)};
     }
 
-    void LoadingScreen::Show(float progress)
+    void LoadingScreen::Show(float progress, const std::string& note)
     {
         auto& view = *_ui.View;
         view.Layout(ScreenView::Fit::Height);
@@ -48,6 +48,8 @@ namespace Mdk::Game::Menu
             image->Draw(view, ImagePosition);
             auto text = _ui.Fti->GetTextBytes("LOAD_MSG");
             view.Text(*font, text, (ScreenView::Size.X - font->Width(text)) / 2.f, TextY);
+            const std::vector<byte> letters(note.begin(), note.end());
+            view.Text(*font, letters, (ScreenView::Size.X - font->Width(letters) * NoteScale) / 2.f, NoteY, NoteScale);
             view.Fill(RectangleF(Bar.X, Bar.Y, Bar.Width * Math::Clamp(progress, 0.f, 1.f), Bar.Height), fill);
             _ui.Renderer().FrameRect(view.ToCanvas(Bar), view.Scale(), frame);
         }

@@ -182,6 +182,7 @@ namespace Mdk::Game::Flow
             std::format("relief={}", EnumNames::Name(Effects.Relief, Names::Effect)),
             std::format("ambient_occlusion={}", EnumNames::Name(Effects.Occlusion, Names::Effect)),
             std::format("heat_haze={}", EnumNames::Name(Effects.Haze, Names::Effect)),
+            std::format("texture_compression={}", EnumNames::Name(Compression, Names::Effect)),
             std::format("stereo={}", EnumNames::Name(Stereo, Names::Stereo)),
             std::format("stereo_separation={}", Str::FromFloat(StereoSeparation)),
             std::format("stereo_convergence={}", Str::FromFloat(StereoConvergence)),
@@ -406,6 +407,10 @@ namespace Mdk::Game::Flow
         else if (name == "heat_haze")
         {
             TryParseDefined(value, Names::Effect, Effects.Haze);
+        }
+        else if (name == "texture_compression")
+        {
+            TryParseDefined(value, Names::Effect, Compression);
         }
         else if (name == "stereo")
         {

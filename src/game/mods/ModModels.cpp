@@ -16,7 +16,7 @@
 namespace Mdk::Game::Mods
 {
     std::shared_ptr<ModModels> ModModels::Load(const std::vector<std::shared_ptr<ModFiles>>& mods, int level,
-        const std::vector<std::shared_ptr<Formats::Model>>& models)
+        const std::vector<std::shared_ptr<Formats::Model>>& models, BlockCache* blocks)
     {
         auto loaded = std::make_shared<ModModels>();
         std::vector<std::map<std::string, ModFile, FolderLess>> files;
@@ -50,7 +50,7 @@ namespace Mdk::Game::Mods
                 continue;
             }
 
-            auto swap = Read<ModelSwap>(*path, *model);
+            auto swap = Read<ModelSwap>(*path, *model, blocks);
             if (swap == nullptr)
             {
                 continue;
@@ -74,14 +74,15 @@ namespace Mdk::Game::Mods
             const auto found = files.find(model.Name);
             if (found != files.end())
             {
-                return Read<ModSkin>(found->second, model);
+                return Read<ModSkin>(found->second, model, nullptr);
             }
         }
 
         return nullptr;
     }
 
-    std::shared_ptr<ModSkin> ModModels::Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name)
+    std::shared_ptr<ModSkin> ModModels::Animated(const std::vector<std::shared_ptr<ModFiles>>& mods, int level, const std::string& name,
+        BlockCache* blocks)
     {
         for (const auto& m : mods)
         {
@@ -89,7 +90,7 @@ namespace Mdk::Game::Mods
             const auto found = files.find(name);
             if (found != files.end())
             {
-                return Make<ModSkin>(found->second, [](const Formats::Glb::Scene& scene) { return ModSkin::Of(scene); });
+                return Make<ModSkin>(found->second, [&](const Formats::Glb::Scene& scene) { return ModSkin::Of(scene, blocks); });
             }
         }
 
@@ -133,12 +134,12 @@ namespace Mdk::Game::Mods
     }
 
     template <typename Swap>
-    std::shared_ptr<Swap> ModModels::Read(const ModFile& path, const Formats::Model& model)
+    std::shared_ptr<Swap> ModModels::Read(const ModFile& path, const Formats::Model& model, BlockCache* blocks)
     {
         return Make<Swap>(path, [&](const Formats::Glb::Scene& scene)
         {
             std::vector<std::string> unknown;
-            auto swap = Swap::Of(scene, model, unknown);
+            auto swap = Swap::Of(scene, model, unknown, blocks);
             if (!unknown.empty())
             {
                 Console::Error().WriteLine(std::format("Mod model {}: no part {} in {}", path.ToString(), Str::Join(", ", unknown), model.Name));
