@@ -338,7 +338,8 @@ TEST_CASE("ModelSwapTests.RefusesManyBrokenImages")
     scene.Materials.assign(1, {"BROKEN", Vector4::One(), std::vector<byte>{1, 2, 3}});
     CHECK(!ModelSwap::SurfacesOf(scene)[0].Image.has_value());
 
-    scene.Materials.assign(1000, scene.Materials[0]);
+    const auto broken = scene.Materials[0];
+    scene.Materials.assign(1000, broken);
     CHECK_THROWS_AS(ModelSwap::SurfacesOf(scene), InvalidDataException);
 }
 
