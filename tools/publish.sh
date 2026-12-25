@@ -30,7 +30,8 @@ for P in $PLATFORMS; do
   done
 
   case $P in
-    linux-*) tar -czf $OUT/mdk-$P.tar.gz -C $S $EXE $ICON retroeng ;;
+    # Packed on Windows too: the game stays executable, no user's name inside.
+    linux-*) tar --owner=0 --group=0 --numeric-owner --mode=755 -czf $OUT/mdk-$P.tar.gz -C $S $EXE $ICON retroeng ;;
     *) (cd $S && rm -f ../mdk-$P.zip && zip -qr ../mdk-$P.zip $EXE $ICON retroeng) ;;
   esac
 done
