@@ -185,6 +185,33 @@ TEST_CASE("FireParticlesTests.ALateFireStaysSmooth")
     }
 }
 
+TEST_CASE("FireParticlesTests.HotAirOutlastsTheFlash")
+{
+    // The air shakes over an explosion, then calms down; a fire's as long as it burns.
+    FireParticles fire;
+    const auto shaking = [&fire](int age)
+    {
+        auto explosion = Explosion();
+        explosion->EffectTime = static_cast<float>(age);
+        FireParticles alone;
+        alone.Update(List{explosion}, Began + age, Began + static_cast<float>(age), Still);
+        return alone.Haze().empty() ? 0.f : alone.Haze().front().Colour.W;
+    };
+
+    CHECK(shaking(8) > 0.f);
+    CHECK(shaking(30) < shaking(8));
+    CHECK(shaking(50) == 0.f);
+
+    auto box = Shot("FIRE");
+    box->Model->Bounds = {Vector3(-2.f, -2.f, -2.f), Vector3(2.f, 2.f, 2.f)};
+    box->Variables[0] = 0.4f;
+    fire.Update(List{}, Began, Began, Still);
+    fire.AddFires(List{box}, Began);
+    REQUIRE(fire.Haze().size() == 1);
+    CHECK(fire.Haze().front().Flame > 0.f);
+    CHECK(fire.Haze().front().Position.Z > box->Position.Z);
+}
+
 TEST_CASE("FireParticlesTests.ATrailCoolsToSmoke")
 {
     auto puff = std::make_shared<Game::Scripts::Effects::Effect>();

@@ -503,9 +503,9 @@ TEST_CASE("ConsoleCommandsTests.EngineSettingsAreSetAppliedAndRead")
     CHECK(VSync::Adaptive == game.Stored.VSync);
     CHECK(Lines{"fpslimit 120"} == registry.Run("fpslimit 120"));
     CHECK(Lines{"quality full (no effect in the original look)"} == registry.Run("quality"));
-    CHECK(Lines{"effects shadows all, lights on, relief on, occlusion on (no effect in the original look)"} == registry.Run("effects"));
-    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion on (no effect in the original look)"} == registry.Run("effects shadows sun"));
-    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion off (no effect in the original look)"} == registry.Run("effects occlusion off"));
+    CHECK(Lines{"effects shadows all, lights on, relief on, occlusion on, haze on (no effect in the original look)"} == registry.Run("effects"));
+    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion on, haze on (no effect in the original look)"} == registry.Run("effects shadows sun"));
+    CHECK(Lines{"effects shadows sun, lights on, relief on, occlusion off, haze on (no effect in the original look)"} == registry.Run("effects occlusion off"));
     CHECK(Lines{"scale auto"} == registry.Run("scale auto"));
     CHECK(Renderer::AutoScale == game.Stored.RenderScale);
     CHECK(Lines{"gamma 1.2"} == registry.Run("gamma 1.2"));

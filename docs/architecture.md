@@ -206,9 +206,11 @@ light, exposure, shadows, glow) and the frame's
   (faces by area, sun on 70% of them) to 1.15: the original's unlit textures, plus the roll-off.
 - The player's `Effects` (Options, Graphics, Enhanced effects; the console's `effects`): shadows of the
   sun, or of explosions and fires too (3 a frame, 1 kept for explosions; indoors as well),
-  the point lights, ambient occlusion, and the relief of HD textures (`level/ReliefMap.cpp`:
-  normals guessed from the colours when a level loads; a texture with one gets an index texture
-  per palette; switched on in a level, it reloads). Android starts with the sun's shadows and no relief.
+  the point lights, ambient occlusion, the heat haze over explosions, fires and
+  fans, and the relief of HD textures (`level/ReliefMap.cpp`:
+  normals guessed from the colours when a level loads, lamps left flat; a texture with one gets an index texture
+  per palette; switched on in a level, it reloads). Android starts with the sun's shadows, no relief
+  and no haze.
 
 RetroEng draws it (`RetroRenderer.cpp`) from the `Lighting`, the `PointLights` and the colour
 textures (index textures expanded through their palettes); its passes (shadows, ambient occlusion,

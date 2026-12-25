@@ -59,6 +59,7 @@ namespace Mdk::Game::Objects
         _smoke.clear();
         _fire.clear();
         _flames.clear();
+        _haze.clear();
 
         // Burnt out, or begun later than now: a loaded game went back.
         std::erase_if(_bursts, [&](const Burst& burst) { return now - burst.Start > SmokeTicksMax || burst.Start > static_cast<float>(tick); });
@@ -131,8 +132,25 @@ namespace Mdk::Game::Objects
         _bursts.push_back(std::move(burst));
     }
 
+    void FireParticles::AddHaze(const Burst& burst, float age)
+    {
+        if (age >= HazeTicks)
+        {
+            return;
+        }
+
+        const auto gone = age / HazeTicks;
+        const auto reach = Reach * burst.Scale;
+        const auto strength = HazeStrength * Math::Min(age / HazeComes, 1.f) * (1.f - gone);
+        Glow air{burst.Position + Vector3::UnitZ() * (reach * HazeRise * gone), reach * HazeSize, Vector4(0.f, 0.f, 0.f, strength),
+            age / TicksPerSecond, burst.Motes.front().Seed};
+        air.Flame = 1.f;
+        _haze.push_back(air);
+    }
+
     void FireParticles::Add(const Burst& burst, float age)
     {
+        AddHaze(burst, age);
         if (age < FlashTicks)
         {
             const auto left = 1.f - age / FlashTicks;
@@ -278,6 +296,11 @@ namespace Mdk::Game::Objects
             sheet.Flame = tall / wide;
             _fire.push_back(sheet);
         }
+
+        Glow air{foot + Vector3::UnitZ() * (size.Z * BoxHazeUp), width * BoxHazeWidth, Vector4(0.f, 0.f, 0.f, BoxHazeStrength),
+            now / TicksPerSecond, 1.f + Chance(number) * 90.f};
+        air.Flame = size.Z * BoxHazeTall / air.Size;
+        _haze.push_back(air);
 
         // Each flame begins again and again, elsewhere on the foot each time.
         for (int i = 0; i < BoxFlames + BoxPuffs; i++)

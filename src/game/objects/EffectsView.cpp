@@ -214,6 +214,7 @@ namespace Mdk::Game::Objects
         constexpr float Softness = 0.3f;
         _draft.Begin(static_cast<float>(scripts.TickCount()) - 1.f + tick);
         scripts.Fans->EachBlowing([this](const Scripts::Fans::Column& column) { _draft.Add(column); });
+        _renderer.DrawHaze(_draft.Haze(), Softness);
         _renderer.DrawGlows(_draft.Motes(), Engine::Render::Blend::Alpha, Softness);
         _renderer.DrawGlows(_draft.Lights(), Engine::Render::Blend::Add, Softness);
     }

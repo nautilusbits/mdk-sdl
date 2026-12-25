@@ -67,6 +67,9 @@ namespace Mdk::Game::Objects
         // wash them out.
         std::span<const Engine::Render::Glow> Flames() const { return _flames; }
 
+        // The hot air over explosions and fires, bending what is behind it.
+        std::span<const Engine::Render::Glow> Haze() const { return _haze; }
+
     private:
         // The original's explosion sprite is about this far from its middle to its edge at scale 1.
         static constexpr float Reach = 7.f;
@@ -96,6 +99,18 @@ namespace Mdk::Game::Objects
         static constexpr float Drag = 0.22f;
         static constexpr float FireRise = 0.05f;
         static constexpr float SmokeRise = 0.11f;
+        // An explosion's hot air: ticks it shakes, the first of them coming, its strength, its size in
+        // explosions and how far it rises in them.
+        static constexpr float HazeTicks = 42.f;
+        static constexpr float HazeComes = 3.f;
+        static constexpr float HazeStrength = 0.8f;
+        static constexpr float HazeSize = 2.6f;
+        static constexpr float HazeRise = 0.7f;
+        // A fire's: strength, its size and its height over the foot in fires.
+        static constexpr float BoxHazeStrength = 0.5f;
+        static constexpr float BoxHazeWidth = 1.2f;
+        static constexpr float BoxHazeTall = 1.6f;
+        static constexpr float BoxHazeUp = 1.3f;
         // A shot's halo and the bolt's hot core: units across and along it.
         static constexpr float HaloWidth = 3.2f;
         static constexpr float HaloLength = 13.f;
@@ -168,6 +183,7 @@ namespace Mdk::Game::Objects
         std::vector<Engine::Render::Glow> _smoke;
         std::vector<Engine::Render::Glow> _fire;
         std::vector<Engine::Render::Glow> _flames;
+        std::vector<Engine::Render::Glow> _haze;
 
         void Begin(const std::shared_ptr<MdkObject>& obj, int tick);
 
@@ -192,5 +208,8 @@ namespace Mdk::Game::Objects
 
         // A flame's light by how much of its life is gone: white-yellow, orange, dark red.
         static Vector3 FireLight(float gone);
+
+        // The shaking air over a burst.
+        void AddHaze(const Burst& burst, float age);
     };
 }

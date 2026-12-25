@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include <doctest.h>
 
 #include "game/objects/FanDraft.h"
@@ -22,6 +24,8 @@ TEST_CASE("FanDraftTests.TheMotesRiseInTheirBox")
         draft.Add(Tube);
         CHECK(static_cast<int>(draft.Motes().size()) == FanDraft::CountOf(Tube));
         CHECK_FALSE(draft.Lights().empty());
+        REQUIRE(draft.Haze().size() == 1);
+        CHECK(draft.Haze()[0].Position.Z > Tube.Start.Z);
         for (const auto& mote : draft.Motes())
         {
             CHECK(mote.Position.X > Tube.Start.X - Aside);
@@ -58,4 +62,15 @@ TEST_CASE("FanDraftTests.AFlatBoxHasNoAir")
     draft.Begin(1.f);
     draft.Add(Fans::Column{Vector3::Zero(), Vector3(10.f, 10.f, 0.f), 20.f});
     CHECK(draft.Motes().empty());
+}
+
+// A broken save's box: a haze without a width has no shape to draw.
+TEST_CASE("FanDraftTests.AThinBoxHasNoHaze")
+{
+    FanDraft draft;
+    draft.Begin(1.f);
+    draft.Add(Fans::Column{Vector3::Zero(), Vector3(0.f, 0.f, 50.f), 20.f});
+    draft.Add(Fans::Column{Vector3::Zero(), Vector3(-5.f, -5.f, 50.f), 20.f});
+    draft.Add(Fans::Column{Vector3::Zero(), Vector3(INFINITY, 5.f, 50.f), 20.f});
+    CHECK(draft.Haze().empty());
 }

@@ -66,6 +66,8 @@ namespace Mdk::Engine::Render
 
         // Corners darken this far from their edge (units; Kurt is 5 tall), and how much.
         constexpr float OcclusionRadius = 12.0f;
+        // The engine fades large particles out up to 60 units from the eye; Kurt fights at a tenth of that.
+        constexpr float CloseFade = 0.1f;
         constexpr float OcclusionStrength = 1.5f;
 
         // Where parallel eyes (convergence 0) meet: far enough to be infinity.
@@ -708,13 +710,8 @@ namespace Mdk::Engine::Render
         _engine->draw_lines(MeshOf(mesh), firstVertex, vertexCount, Placed(material));
     }
 
-    void Renderer::DrawGlows(std::span<const Glow> glows, Blend blend, float softness, NearFade fade)
+    void Renderer::Collect(std::span<const Glow> glows)
     {
-        if (glows.empty())
-        {
-            return;
-        }
-
         _particles.clear();
         for (const auto& glow : glows)
         {
@@ -730,12 +727,30 @@ namespace Mdk::Engine::Render
 
             _particles.push_back(particle);
         }
+    }
 
-        // The engine fades large ones out up to 60 units from the eye; Kurt fights at a tenth of that.
-        constexpr float CloseFade = 0.1f;
+    void Renderer::DrawGlows(std::span<const Glow> glows, Blend blend, float softness, NearFade fade)
+    {
+        if (glows.empty())
+        {
+            return;
+        }
+
+        Collect(glows);
 
         _engine->draw_particles(_particles.data(), _particles.size(), blend == Blend::Add ? Retro::ParticleBlend::Add : Retro::ParticleBlend::Alpha, softness,
             true, fade == NearFade::Close ? CloseFade : 1.f);
+    }
+
+    void Renderer::DrawHaze(std::span<const Glow> glows, float softness)
+    {
+        if (glows.empty() || Effects.Haze == Effect::Off)
+        {
+            return;
+        }
+
+        Collect(glows);
+        _engine->draw_particles(_particles.data(), _particles.size(), Retro::ParticleBlend::Distort, softness, true, CloseFade);
     }
 
     void Renderer::DrawImage(int texture, int palette, Vector2 textureSize, RectangleF source, RectangleF target, Vector4 tint)

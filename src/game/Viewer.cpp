@@ -1033,6 +1033,7 @@ namespace Mdk::Game
         }
 
         using Engine::Render::NearFade;
+        _renderer.DrawHaze(_fire->Haze(), BodySoftness);
         _renderer.DrawGlows(_fire->Flames(), Engine::Render::Blend::Alpha, BodySoftness, NearFade::Close);
         _renderer.DrawGlows(_fire->Smoke(), Engine::Render::Blend::Alpha, BodySoftness, NearFade::Close);
         _renderer.DrawGlows(_fire->Fire(), Engine::Render::Blend::Add, Softness, NearFade::Close);

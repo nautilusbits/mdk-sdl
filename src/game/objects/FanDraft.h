@@ -30,6 +30,9 @@ namespace Mdk::Game::Objects
         // Added to the scene: the embers' glow.
         std::span<const Engine::Render::Glow> Lights() const { return _lights; }
 
+        // The blown air, bending what is behind it a little.
+        std::span<const Engine::Render::Glow> Haze() const { return _haze; }
+
         // How many motes a fan of this size keeps in the air.
         static int CountOf(const Scripts::Fans::Column& column);
 
@@ -55,11 +58,21 @@ namespace Mdk::Game::Objects
         static constexpr float Sway = 0.6f;
         static constexpr float SwayTurns = 1.5f;
 
+        // The shaking air: its strength, and its height in widths of the grate.
+        static constexpr float HazeStrength = 0.3f;
+        static constexpr float HazeTall = 1.4f;
+        // Seconds its clock turns over: a long game's would run out of digits.
+        static constexpr float HazeClock = 100.f;
+
         float _now = 0;
         std::vector<Engine::Render::Glow> _motes;
         std::vector<Engine::Render::Glow> _lights;
+        std::vector<Engine::Render::Glow> _haze;
 
         // An even number in 0-1 for a mote's n-th way up.
         static float Chance(uint mote, uint way, uint use);
+
+        // The shaking air over a column's grate, up to reach units high.
+        void AddHaze(const Scripts::Fans::Column& column, float reach);
     };
 }

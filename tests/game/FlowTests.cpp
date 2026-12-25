@@ -119,6 +119,7 @@ TEST_CASE("FlowTests.SettingsRoundTrip")
     settings.Graphics = Graphics::Enhanced;
     settings.AntiAliasing = AntiAliasing::X4;
     settings.Effects = Mdk::Engine::Render::Effects{.Shadows = ShadowLights::Sun, .Lights = Effect::Off, .Occlusion = Effect::Off};
+    settings.Effects.Haze = Effect::Off;
     settings.Stereo = Stereo::InterlacedReversed;
     settings.StereoSeparation = 0.4f;
     settings.StereoConvergence = 12.f;

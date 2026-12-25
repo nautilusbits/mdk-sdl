@@ -28,7 +28,7 @@ namespace Mdk::Game::DevTools
         // The enhanced look's effects: the shadows' choices, and those either on or off.
         constexpr const char* ShadowsWord = "shadows";
         constexpr std::array<const char*, 3> ShadowWords{"off", "sun", "all"};
-        constexpr std::array<const char*, 3> EffectWords{"lights", "relief", "occlusion"};
+        constexpr std::array<const char*, 4> EffectWords{"lights", "relief", "occlusion", "haze"};
         constexpr std::array<const char*, 2> SwitchWords{"off", "on"};
 
         // Settings' volumes, as VolumeOf takes them.
@@ -41,7 +41,7 @@ namespace Mdk::Game::DevTools
         constexpr const char* QualityUsage = "quality [full|mobile]";
         constexpr const char* StyleUsage = "style [normal|ascii|engraving] [source|green|amber]";
         constexpr const char* VolumeUsage = "volume [master|music|effects] [0-100]";
-        constexpr const char* EffectsUsage = "effects [shadows off|sun|all], effects [lights|relief|occlusion on|off]";
+        constexpr const char* EffectsUsage = "effects [shadows off|sun|all], effects [lights|relief|occlusion|haze on|off]";
         constexpr const char* ShotUsage = "screenshot [file.bmp]";
 
         constexpr const char* IdleNote = " (no effect in the original look)";
@@ -109,7 +109,7 @@ namespace Mdk::Game::DevTools
         registry.Add({"volume", VolumeUsage, [t](const Args& args) { return Volume(*t, args); }, std::nullopt,
             "the volumes (saved)", First(Words(VolumeWords))});
         registry.Add({"effects", EffectsUsage, [t](const Args& args) { return Effects(*t, args); }, std::nullopt,
-            "the enhanced look's effects (saved); the relief switched on reloads the level", First({ShadowsWord, "lights", "relief", "occlusion"})});
+            "the enhanced look's effects (saved); the relief switched on reloads the level", First({ShadowsWord, "lights", "relief", "occlusion", "haze"})});
         registry.Add({"screenshot", ShotUsage, [t](const Args& args) { return Screenshot(*t, args); }, std::nullopt,
             "closes the console and saves the picture", {}});
         registry.Add({"stats", "stats", [t](const Args&) { return t->Stats(); }, std::nullopt,
@@ -295,7 +295,8 @@ namespace Mdk::Game::DevTools
     std::string EngineCommands::Effects(ICommandTarget& target, const Args& args)
     {
         auto& effects = target.Settings().Effects;
-        const std::array<Engine::Render::Effect*, EffectWords.size()> switches{&effects.Lights, &effects.Relief, &effects.Occlusion};
+        const std::array<Engine::Render::Effect*, EffectWords.size()> switches{&effects.Lights, &effects.Relief, &effects.Occlusion,
+            &effects.Haze};
         if (args.size() == 2)
         {
             const auto isShadows = Str::EqualsIgnoreCase(args[0], ShadowsWord);

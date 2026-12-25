@@ -834,6 +834,7 @@ namespace Mdk::Game::Menu
         addSwitch("Dynamic lights", effects.Lights);
         addSwitch("Relief of HD textures", effects.Relief);
         addSwitch("Ambient occlusion", effects.Occlusion);
+        addSwitch("Heat haze", effects.Haze);
         EndPage(back);
     }
 

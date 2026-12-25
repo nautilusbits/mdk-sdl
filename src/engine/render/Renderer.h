@@ -132,16 +132,19 @@ namespace Mdk::Engine::Render
     enum class Effect { Off, On };
 
     // The player's choice of the enhanced look's effects: shadows, the point lights (shots,
-    // explosions, fires), the textures' relief and the darker corners (ambient occlusion).
+    // explosions, fires), the textures' relief, the darker corners (ambient occlusion) and hot air
+    // bending what is behind it (haze).
     struct Effects
     {
         // Android's defaults spare the phone's memory and GPU.
 #if defined(__ANDROID__)
         ShadowLights Shadows = ShadowLights::Sun;
         Effect Relief = Effect::Off;
+        Effect Haze = Effect::Off;
 #else
         ShadowLights Shadows = ShadowLights::All;
         Effect Relief = Effect::On;
+        Effect Haze = Effect::On;
 #endif
         Effect Lights = Effect::On;
         Effect Occlusion = Effect::On;
@@ -495,6 +498,10 @@ namespace Mdk::Engine::Render
         // (units) they fade out where they meet a surface.
         void DrawGlows(std::span<const Glow> glows, Blend blend, float softness, NearFade fade = NearFade::Far);
 
+        // Queues shaking air (flames whose alpha is its strength) before the scene, under every glow;
+        // the enhanced look only.
+        void DrawHaze(std::span<const Glow> glows, float softness);
+
         // Draws the queued batches (opaque first, then blended) and shows them. With
         // screenshot, also saves the frame as a BMP (a failed write is only reported).
         void Present(const View& view, Vector4 clearColour, const std::optional<std::string>& screenshot = std::nullopt);
@@ -657,6 +664,8 @@ namespace Mdk::Engine::Render
         int _blended = 0;
         // The glows as the engine's (kept: no allocation per frame).
         std::vector<retroeng::render::Particle> _particles;
+        // Fills _particles with glows as the engine takes them.
+        void Collect(std::span<const Glow> glows);
         // Where the frame is seen from: which point lights come first.
         Vector3 _eye;
 

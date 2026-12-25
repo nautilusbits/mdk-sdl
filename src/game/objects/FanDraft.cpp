@@ -1,5 +1,7 @@
 #include "game/objects/FanDraft.h"
 
+#include <cmath>
+
 namespace Mdk::Game::Objects
 {
     using Engine::Render::Glow;
@@ -10,6 +12,7 @@ namespace Mdk::Game::Objects
         _now = MathF::Max(now, 0.f);
         _motes.clear();
         _lights.clear();
+        _haze.clear();
     }
 
     int FanDraft::CountOf(const Fans::Column& column)
@@ -29,6 +32,24 @@ namespace Mdk::Game::Objects
         return static_cast<float>(h >> 8) / static_cast<float>(1u << 24);
     }
 
+    void FanDraft::AddHaze(const Fans::Column& column, float reach)
+    {
+        const auto size = column.End - column.Start;
+        const auto wide = Math::Max(size.X, size.Y);
+
+        // A broken save's box.
+        if (!(wide > 0.f && std::isfinite(wide + column.Start.LengthSquared())))
+        {
+            return;
+        }
+
+        const auto tall = MathF::Min(wide * HazeTall, reach);
+        Glow air{Vector3(column.Start.X + size.X * 0.5f, column.Start.Y + size.Y * 0.5f, column.Start.Z + tall * 0.5f), wide,
+            Vector4(0.f, 0.f, 0.f, HazeStrength), std::fmod(_now / TicksPerSecond, HazeClock), 1.f};
+        air.Flame = tall / wide;
+        _haze.push_back(air);
+    }
+
     void FanDraft::Add(const Fans::Column& column)
     {
         enum Use : uint { Phase, Pace, AcrossX, AcrossY, Swing };
@@ -39,6 +60,8 @@ namespace Mdk::Game::Objects
         {
             return;
         }
+
+        AddHaze(column, reach);
 
         const auto speed = Math::Clamp(column.Speed, SpeedMin, SpeedMax);
         const auto count = static_cast<uint>(CountOf(column));
