@@ -10,13 +10,52 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      sign_release:
+        description: "A draft release's tag: sign its mdk-android-unsigned.apk, build nothing"
+        default: ""
 
 env:
   LLVM_MINGW_TAG: "20261104"
   ZIG_VERSION: 0.16.0
 
 jobs:
+  # The release key is only in this repository's secrets, the engine's SDK only at home: the APK is
+  # built there, uploaded unsigned into the draft release and signed here.
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.sign_release != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.sign_release }}
+    steps:
+      - name: Download
+        run: gh release download "$TAG" -p mdk-android-unsigned.apk
+
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          KEY="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$KEY"
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASS \
+            --key-pass env:KEYSTORE_PASS --out mdk-android.apk mdk-android-unsigned.apk
+          "$TOOLS/apksigner" verify --print-certs mdk-android.apk
+
+      - name: Upload
+        run: |
+          gh release upload "$TAG" mdk-android.apk --clobber
+          gh release delete-asset "$TAG" mdk-android-unsigned.apk --yes
+
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.sign_release == ''
     strategy:
       fail-fast: false
       matrix:
