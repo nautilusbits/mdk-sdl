@@ -238,14 +238,14 @@ TEST_CASE("KurtSpriteTests.ARidersFeetStayOnTheTiltedBoard")
     CHECK(Vector3::Distance(Vector3::Transform(sole, rider), onBoard) == doctest::Approx(0.f));
 }
 
-// The model's run steps faster than the sprite's, round and round, backwards too.
+// The model's run steps at the sprite's pace, round and round, backwards too.
 TEST_CASE("KurtSpriteTests.TheModelsRunKeepsItsStride")
 {
     constexpr auto frames = 24.f;
     CHECK(KurtModel::StrideAt(0.f, 0.f, frames) == 0.f);
-    CHECK(KurtModel::StrideAt(10.f, 0.f, frames) == doctest::Approx(12.5f));
-    CHECK(KurtModel::StrideAt(20.f, 0.f, frames) == doctest::Approx(1.f));
-    CHECK(KurtModel::StrideAt(-5.f, 0.f, frames) == doctest::Approx(17.75f));
+    CHECK(KurtModel::StrideAt(10.f, 0.f, frames) == doctest::Approx(10.f));
+    CHECK(KurtModel::StrideAt(30.f, 0.f, frames) == doctest::Approx(6.f));
+    CHECK(KurtModel::StrideAt(-5.f, 0.f, frames) == doctest::Approx(19.f));
 
     // Firing starts the animation again: the shift keeps the legs where they were.
     CHECK(KurtModel::StrideAt(0.f, 16.f, frames) == doctest::Approx(16.f));

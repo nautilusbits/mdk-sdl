@@ -96,9 +96,9 @@ namespace Mdk::Game::Kurt
         // fast one FastPace, so the feet don't slide.
         static float FastShare(float speed) { return Math::Clamp((MathF::Abs(speed) - RunPace) / (FastPace - RunPace), 0.f, 1.f); }
 
-        // How much faster than the sprite's a run's steps go: at the sprite's pace a stride would be 16
-        // units, 6.8 m on his scale, and he would float; much faster, he seems to run faster than he does.
-        static constexpr float Cadence = 1.25f;
+        // A run's steps go at the sprite's pace: 1.25 times as fast, he already seemed to run faster than the
+        // original's Kurt at the same speed.
+        static constexpr float Cadence = 1.f;
 
         // The frame (0 to `count`) of a run's clip at Kurt's animation frame, `shift` on.
         static float StrideAt(float frame, float shift, float count);
