@@ -17,6 +17,11 @@ namespace Mdk::Formats
         int SampleRate = 0;
         int BitsPerSample = 0;
         std::vector<byte> Data;
+        // The format's tag (WAVE_FORMAT_EXTENSIBLE: the one it wraps).
+        int Format = Pcm;
+
+        // WAVE_FORMAT_PCM.
+        static constexpr int Pcm = 1;
 
         bool operator==(const Wav&) const = default;
 
@@ -27,5 +32,8 @@ namespace Mdk::Formats
         static constexpr int ChunkHeader = 8;
         // Stereo.
         static constexpr int MaxChannels = 2;
+        static constexpr int Extensible = 0xFFFE;
+        // Where an extensible format keeps the tag it wraps.
+        static constexpr int WrappedTag = 24;
     };
 }

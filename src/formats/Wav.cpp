@@ -43,6 +43,8 @@ namespace Mdk::Formats
             return std::nullopt;
         }
 
-        return Wav{channels, rate, Bin::U16(*format, 14), std::move(*data)};
+        const auto tag = Bin::U16(*format, 0);
+        const auto wrapped = tag == Extensible ? Bin::U16(*format, WrappedTag) : tag;
+        return Wav{channels, rate, Bin::U16(*format, 14), std::move(*data), wrapped};
     }
 }

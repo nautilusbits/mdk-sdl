@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,6 +13,7 @@
 #include "formats/MdkData.h"
 #include "formats/Sni.h"
 #include "formats/SpriteAnimation.h"
+#include "formats/Wav.h"
 #include "game/audio/SoundMixer.h"
 
 namespace Mdk::Game::Audio
@@ -29,7 +31,7 @@ namespace Mdk::Game::Audio
         static std::shared_ptr<SoundBank> ForLevel(const Formats::MdkData& data, int level,
             const std::vector<std::shared_ptr<Formats::Arena>>& arenas = {});
 
-        // The arenas' own sounds by name; when arenas share a name, the first's, and the others' with their
+        // The arenas' own sounds by name; when arenas share a name, the first's, and other sounds with their
         // arena, as HMO_8/SMASH.
         static Mdk::Dictionary<std::string, std::vector<byte>> ArenaSounds(const std::vector<std::shared_ptr<Formats::Arena>>& arenas);
 
@@ -42,6 +44,12 @@ namespace Mdk::Game::Audio
         // Kurt is in arena: its own sounds are heard. The original had only the loaded arenas' in memory.
         void Enter(const std::string& arena) { _arena = arena; }
 
+        // A sound's replacement by name (the mods' sounds), or null.
+        using Replacements = std::function<std::optional<Formats::Wav>(const std::string&)>;
+
+        // Sounds converted from now on play a replacement's samples, with the original's volume and looping.
+        void Replace(Replacements replacements) { _replacements = std::move(replacements); }
+
         // Converts every sound of the archives now (a level's load: none while playing).
         void Preload();
 
@@ -53,6 +61,7 @@ namespace Mdk::Game::Audio
         std::unordered_map<std::string, std::optional<SoundMixer::Entry>> _cache;
         // Kurt's arena.
         std::string _arena;
+        Replacements _replacements;
         Mdk::Dictionary<std::string, std::vector<byte>> _arenaSounds;
 
         static std::string OwnName(const std::string& arena, const std::string& name) { return arena + "/" + name; }
@@ -62,5 +71,8 @@ namespace Mdk::Game::Audio
 
         std::optional<SoundMixer::Entry> Cached(const std::string& name);
         std::optional<SoundMixer::Entry> Load(const std::string& name) const;
+
+        // The original, or its replacement.
+        SoundMixer::Entry Made(const std::string& name, const Formats::Wav& original, Engine::Audio::Looping looping, int volume) const;
     };
 }

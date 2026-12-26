@@ -59,6 +59,7 @@
 #include "game/mods/ModImages.h"
 #include "game/mods/BlockCache.h"
 #include "game/mods/ModModels.h"
+#include "game/mods/ModSounds.h"
 #include "game/objects/EffectsView.h"
 #include "game/objects/FloorPull.h"
 #include "game/objects/MdkObject.h"
@@ -175,6 +176,9 @@ namespace Mdk::Game
         _view = std::make_shared<Level::LevelView>(renderer, level, groups, EnhancedLook::Surfaces(graphics), surfaces);
         progress.Report(Loaded::Geometry);
         const auto bank = _bank = _beta != nullptr ? Audio::SoundBank::ForBeta(*_beta, options.Level) : Audio::SoundBank::ForLevel(data, options.Level, level.Arenas);
+        const auto files = mods != nullptr ? ui.Mods->Files(ui.Settings()) : std::vector<std::shared_ptr<Mods::ModFiles>>{};
+        const auto sounds = Mods::ModSounds::Open(files, level.Number);
+        bank->Replace([sounds](const std::string& name) { return sounds->Find(name); });
         bank->Preload();
         _mixer = std::make_shared<Audio::SoundMixer>(_audio, [bank](const std::string& name) { return bank->Get(name); });
         auto cmi = _beta != nullptr
@@ -208,7 +212,6 @@ namespace Mdk::Game
             _beta->AddSprites(*sprites);
         }
 
-        const auto files = mods != nullptr ? ui.Mods->Files(ui.Settings()) : std::vector<std::shared_ptr<Mods::ModFiles>>{};
         _model = mods != nullptr ? Kurt::KurtModel::Load(renderer, *surfaces, files, level.Number, blocks.get()) : nullptr;
         _sprite = std::make_shared<KurtSprite>(renderer, sprites, level.Dti->Palette, EnhancedLook::Sprites(graphics), mods,
             [model = _model](const std::string& animation) { return model != nullptr && model->Has(animation); });
@@ -316,7 +319,7 @@ namespace Mdk::Game
         auto enabled = static_cast<int>(ui.Mods->Enabled(ui.Settings()).size());
         if (mods != nullptr && enabled > 0)
         {
-            _mods = Mods::ModReport{ enabled, mods->Found(), swaps != nullptr ? swaps->Found() : std::vector<std::string>{} };
+            _mods = Mods::ModReport{ enabled, mods->Found(), swaps != nullptr ? swaps->Found() : std::vector<std::string>{}, sounds->Found() };
             Console::WriteLine(std::format("Mods: {}; textures {} of {}, colour textures {} MB", _mods.Summary(), surfaces->ModFound, surfaces->ModLooked(),
                 renderer.ColourBytes() >> 20));
         }

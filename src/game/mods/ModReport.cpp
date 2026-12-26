@@ -8,7 +8,7 @@ namespace Mdk::Game::Mods
 {
     std::string ModReport::Summary() const
     {
-        return std::format("mods {}: {} images, {} models", Mods, Images.size(), Models.size());
+        return std::format("mods {}: {} images, {} models, {} sounds", Mods, Images.size(), Models.size(), Sounds.size());
     }
 
     std::vector<std::string> ModReport::Lines() const
@@ -22,6 +22,11 @@ namespace Mdk::Game::Mods
         if (!Models.empty())
         {
             lines.push_back("models: " + Str::Join(" ", Models));
+        }
+
+        if (!Sounds.empty())
+        {
+            lines.push_back("sounds: " + Str::Join(" ", Sounds));
         }
 
         return lines;

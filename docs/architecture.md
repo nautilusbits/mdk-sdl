@@ -270,7 +270,7 @@ the game decides what and how.
 
 ## Mods
 
-The user folder's `mods/<name>/` (`docs/modding.md`): textures, 2D images and models replacing the
+The user folder's `mods/<name>/` (`docs/modding.md`): textures, 2D images, models and sounds replacing the
 game's in the enhanced look; the original look never reads them. `mods/`:
 
 ```
@@ -279,6 +279,7 @@ game's in the enhanced look; the original look never reads them. `mods/`:
    │    ├─► MaterialResolver (Lit textures) ─► Renderer.Replace ─► colour texture
    │    ├─► KurtSprite (frames ANIM_n) ─► Renderer.Replace
    │    └─► CanvasImages (HUD, sniper, bomber, fall, stream, menus, fonts) ─► Renderer.ReplaceImage
+   ├─► ModSounds (sounds/: LEVELn/NAME, NAME; WAV) ─► SoundBank: the original's volume and looping stay
    └─► ModModels (models/: Glb ─► ModelSwap per model: parts by node name, glTF Y up ─► MDK Z up)
          ─► ObjectView: replaced parts' own batches; each draw PartFit (the original part's pose as
             one affine fit: rigid exact) moves them; collisions, hits, scripts keep the original

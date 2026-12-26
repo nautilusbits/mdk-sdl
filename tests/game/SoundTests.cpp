@@ -276,6 +276,40 @@ TEST_CASE("SoundTests.HallsEchoLongerThanCorridors")
     CHECK(listen(100.f, true).Level < hall.Level * 0.2f);
 }
 
+// A mod's sound can be of one frame or none: a loop of one (96 kHz, over two frames a step) stays its one
+// level, an empty one ends.
+TEST_CASE("SoundTests.LoopsOfHardlyAnyFrames")
+{
+    const std::string path = "sound_loop_test.wav";
+    constexpr int HighRate = 96000;
+    constexpr float Level = 0.25f;
+    {
+        AudioDevice device(Output::Muted);
+        device.Play(std::make_shared<Sound>(std::vector<float>{Level}, 1, HighRate, Looping::Forever), 1.f, 1.f, 0.f, Bus::Music);
+        device.Record(path);
+        device.Update(0.05f);
+    }
+
+    // After the music's filter has settled.
+    constexpr int Settled = 44 + 200 * sizeof(float);
+    std::ifstream file(path, std::ios::binary);
+    file.seekg(Settled);
+    auto off = 0;
+    for (float sample = 0.f; file.read(reinterpret_cast<char*>(&sample), sizeof(sample));)
+    {
+        off += std::abs(sample - Level) > 0.01f;
+    }
+
+    file.close();
+    std::remove(path.c_str());
+    CHECK(off == 0);
+
+    AudioDevice device(Output::Muted);
+    const auto empty = device.Play(std::make_shared<Sound>(std::vector<float>{}, 1, HighRate, Looping::Forever), 1.f, 1.f, 0.f, Bus::Music);
+    device.Update(0.05f);
+    CHECK_FALSE(device.IsPlaying(empty));
+}
+
 // A level's sounds leave the memory with it.
 TEST_CASE("SoundTests.StoppedVoicesLetTheirSoundsGo")
 {

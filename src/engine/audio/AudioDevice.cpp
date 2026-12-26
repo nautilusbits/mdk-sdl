@@ -333,6 +333,11 @@ namespace Mdk::Engine::Audio
     bool AudioDevice::MixVoice(Voice& voice, std::span<float> mix, int frames)
     {
         auto& sound = *voice.Sound;
+        if (sound.Frames() == 0)
+        {
+            return false;
+        }
+
         auto step = voice.Pitch * static_cast<float>(sound.SampleRate()) / OutputRate;
         auto far = MathF::Pow(10.f, -PanRangeDb * Math::Abs(voice.Pan) / 20.f);
         auto left = voice.Gain * (voice.Pan > 0.f ? far : 1.f);
@@ -346,7 +351,8 @@ namespace Mdk::Engine::Audio
                     return false;
                 }
 
-                voice.Position -= sound.Frames();
+                // A step can pass a very short loop more than once.
+                voice.Position = std::fmod(voice.Position, sound.Frames());
             }
 
             auto i = ToInt(voice.Position);

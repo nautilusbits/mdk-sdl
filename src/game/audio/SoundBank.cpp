@@ -34,7 +34,7 @@ namespace Mdk::Game::Audio
         {
             for (const auto& [name, wav] : arena->Sounds)
             {
-                if (!sounds.TryAdd(name, wav))
+                if (!sounds.TryAdd(name, wav) && *sounds.Find(name) != wav)
                 {
                     sounds.TryAdd(OwnName(arena->Name, name), wav);
                 }
@@ -141,8 +141,7 @@ namespace Mdk::Game::Audio
             }
 
             auto looping = (found->Flags & Formats::Sni::FlagLoop) != 0 ? Looping::Forever : Looping::Once;
-            auto sound = Sound::FromPcm(wav->Data, wav->Channels, wav->SampleRate, wav->BitsPerSample, looping);
-            return SoundMixer::Entry{sound, found->Volume};
+            return Made(name, *wav, looping, found->Volume);
         }
 
         // An arena's own sound: a plain WAV, played once at full volume (as the archives' effects are).
@@ -158,7 +157,13 @@ namespace Mdk::Game::Audio
             return std::nullopt;
         }
 
-        auto sound = Sound::FromPcm(arenaWav->Data, arenaWav->Channels, arenaWav->SampleRate, arenaWav->BitsPerSample, Looping::Once);
-        return SoundMixer::Entry{sound, SoundMixer::FullVolume};
+        return Made(name, *arenaWav, Looping::Once, SoundMixer::FullVolume);
+    }
+
+    SoundMixer::Entry SoundBank::Made(const std::string& name, const Formats::Wav& original, Looping looping, int volume) const
+    {
+        const auto replacement = _replacements ? _replacements(name) : std::nullopt;
+        const auto& wav = replacement ? *replacement : original;
+        return {Sound::FromPcm(wav.Data, wav.Channels, wav.SampleRate, wav.BitsPerSample, looping), volume};
     }
 }

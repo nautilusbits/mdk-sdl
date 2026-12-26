@@ -82,6 +82,8 @@ namespace Mdk::Game::Mods
 
     private:
         static constexpr char Separator = '/';
+        // Any one file (as a zip's entries).
+        static constexpr long long MaxBytes = 256LL << 20;
 
         std::string _root;
     };

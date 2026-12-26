@@ -1,6 +1,6 @@
 # Modding
 
-Mods replace the game's textures, 2D images (HUD, menus, fonts) and models with your own files.
+Mods replace the game's textures, 2D images (HUD, menus, fonts), models and sounds with your own files.
 They apply to the **enhanced look only**; the original look always draws the game's own data,
 pixel for pixel. (Reason: the original look is the 1997 renderer's palette pipeline; RGBA images
 of any size and new meshes don't fit it, and a faithful mode should stay faithful.)
@@ -21,6 +21,9 @@ mods/
     models/               object models (glTF binary)
       XG.glb              every level
       LEVEL3/XG.glb       LEVEL3 only
+    sounds/               the levels' sound effects (WAV)
+      EXPLODE.wav         every level
+      LEVEL3/DOOR.wav     LEVEL3 only
 ```
 
 `mods/` is next to the program (the user folder: `MDK_USER_DIR` overrides it; on Android the
@@ -50,17 +53,17 @@ priority=10
   packed size (above 1 MB: zip bombs). A zip of over 100,000 entries or 2 GB unpacked, or a
   broken one, is no mod. Each is named in the output.
 - The game keeps a zip open after reading it; Options, Mods lets go of it.
-- In any mod, a PNG over 8192 pixels wide or tall is skipped (its original stays).
+- In any mod, a file over 256 MB is skipped, and a PNG over 8192 pixels wide or tall is skipped (its original stays).
 
 ## Switching mods on and off
 
 - Options, **Mods**: every mod found, its box ticked when it's on; the selected one's version and author
   below. A new mod is on. Saved in `settings.cfg` as
-  `mod.<folder>=Off`. Textures and models take effect from the next level, 2D images on the next
+  `mod.<folder>=Off`. Textures, models and sounds take effect from the next level, 2D images on the next
   screen.
 - `mdk --mod=a,b`: only these mods (folder names) for this run (tests).
 - Console: `mods` lists the mods (on/off, priority) and, in a level, what it replaced. `debug 1` shows
-  `mods N: X images, Y models` in a level.
+  `mods N: X images, Y models, Z sounds` in a level.
 
 ## Which file wins
 
@@ -92,6 +95,15 @@ models/LEVELn/NAME.glb         each level's models: parts as named nodes, textur
 
 Copy what you change into your mod, keeping the names. Never export into a folder you publish
 as-is: see the legal note.
+
+## Sounds
+
+`sounds/NAME.wav`: 8 or 16-bit PCM, mono or stereo, 4000 to 96,000 Hz, at most 60 seconds
+(all of a level's together 128 MB as 32-bit samples). The original's
+volume and looping stay. The levels' sounds only (`--export-assets` doesn't write them), not the fall's or the menus'.
+
+Some arenas of a level have different sounds of one name. The first arena's is `NAME`; another's own is
+`sounds/LEVELn/ARENA/NAME.wav`: LEVEL3's `SMASH` is breaking glass, `LEVEL3/HMO_8/SMASH.wav` a collapse.
 
 ## Textures and images
 

@@ -86,7 +86,7 @@ namespace
         std::optional<std::string> Snapshot() override { return "{}"; }
 
     private:
-        ModReport _mods{1, {"WALL"}, {"GRUNT"}};
+        ModReport _mods{1, {"WALL"}, {"GRUNT"}, {"DOOR"}};
     };
 
     // The game: the session's switches reach the level, when there's one.
@@ -486,7 +486,7 @@ TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.OneHitTogglesInThe
 // The mods found, then what the level replaced (outside a level: the list only).
 TEST_CASE_FIXTURE(ConsoleCommandsTests, "ConsoleCommandsTests.ModsListsWhatTheLevelTook")
 {
-    CHECK("Clean walls (walls) on, priority 0\nmods 1: 1 images, 1 models\nimages: WALL\nmodels: GRUNT" == Run("mods"));
+    CHECK("Clean walls (walls) on, priority 0\nmods 1: 1 images, 1 models, 1 sounds\nimages: WALL\nmodels: GRUNT\nsounds: DOOR" == Run("mods"));
 
     _game.CurrentLevel = nullptr;
     CHECK("Clean walls (walls) on, priority 0" == Run("mods"));

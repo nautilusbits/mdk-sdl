@@ -1,6 +1,7 @@
 #include "game/mods/ModFiles.h"
 
 #include <filesystem>
+#include <format>
 
 #include "core/FileStream.h"
 #include "core/Files.h"
@@ -54,7 +55,13 @@ namespace Mdk::Game::Mods
 
     std::vector<byte> FolderFiles::Read(const std::string& path)
     {
-        return File::ReadAllBytes(Where(path));
+        const auto place = Where(path);
+        if (File::Length(place) > MaxBytes)
+        {
+            throw InvalidDataException(std::format("over {} MB", MaxBytes >> 20));
+        }
+
+        return File::ReadAllBytes(place);
     }
 
     std::string FolderFiles::Where(const std::string& path)
