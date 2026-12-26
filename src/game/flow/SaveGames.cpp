@@ -12,6 +12,9 @@ namespace Mdk::Game::Flow
 {
     namespace
     {
+        // The game's own nest 8 deep.
+        constexpr int DeepestSave = 32;
+
         int Number(const nlohmann::json& root, const char* name, int fallback)
         {
             auto value = root.find(name);
@@ -36,7 +39,16 @@ namespace Mdk::Game::Flow
     {
         try
         {
-            auto root = nlohmann::json::parse(text);
+            // Writing it back goes as deep as it does: a crafted one would use up the stack.
+            auto root = nlohmann::json::parse(text, [](int depth, nlohmann::json::parse_event_t, nlohmann::json&)
+                {
+                    if (depth > DeepestSave)
+                    {
+                        throw InvalidDataException("A saved game nested too deep");
+                    }
+
+                    return true;
+                });
             auto levelValue = root.is_object() ? root.find("level") : root.end();
             if (!root.is_object() || levelValue == root.end())
             {
@@ -59,6 +71,10 @@ namespace Mdk::Game::Flow
             return SaveGame{kind, level, Number(root, "health", FullHealth), Number(root, "deaths", 0), strike, time, state};
         }
         catch (const nlohmann::json::exception&)
+        {
+            return std::nullopt;
+        }
+        catch (const InvalidDataException&)
         {
             return std::nullopt;
         }

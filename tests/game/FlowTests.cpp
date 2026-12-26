@@ -452,3 +452,12 @@ TEST_CASE("FlowTests.EndMovieFlash")
         CHECK(EndMovie::Flash(frame) == flash);
     }
 }
+
+// Reading and writing JSON go as deep as it does: a crafted save would use up the stack at every start.
+TEST_CASE("FlowTests.EndlesslyNestedSavesAreRejected")
+{
+    constexpr int Deep = 200000;
+    const auto json = "{\"level\": 3, \"snapshot\": {\"a\": " + std::string(Deep, '[') + std::string(Deep, ']') + "}}";
+
+    CHECK_FALSE(SaveGame::Parse(json).has_value());
+}

@@ -89,6 +89,9 @@ namespace Mdk::Game::Level
         static void Disable(Formats::Arena& arena, int t);
 
         void SetFlags(const std::string& arena, Group& group, State state);
+
+        // A saved group's material (null: its triangles' own); throws at one the arena doesn't have.
+        static std::optional<int> MaterialOf(const nlohmann::json& node, const Formats::Arena& arena);
     };
 
     MDK_FLAGS(TriangleGroups::State)

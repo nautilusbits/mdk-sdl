@@ -1,6 +1,7 @@
 #include "game/level/TriangleGroups.h"
 
 #include <format>
+#include <limits>
 
 namespace Mdk::Game::Level
 {
@@ -138,6 +139,23 @@ namespace Mdk::Game::Level
         return data;
     }
 
+    std::optional<int> TriangleGroups::MaterialOf(const nlohmann::json& node, const Formats::Arena& arena)
+    {
+        if (node.is_null())
+        {
+            return std::nullopt;
+        }
+
+        // An index into the arena's names, or a colour below 0.
+        const auto value = node.get<int>();
+        if (value >= std::ssize(arena.Materials) || value < std::numeric_limits<short>::min())
+        {
+            throw InvalidDataException(std::format("Material {} in {}", value, arena.Name));
+        }
+
+        return value;
+    }
+
     void TriangleGroups::Restore(const nlohmann::json& data)
     {
         for (const auto& [arena, groups] : data.items())
@@ -150,7 +168,7 @@ namespace Mdk::Game::Level
                     continue;
                 }
 
-                group->Material = node.at(1).is_null() ? std::nullopt : std::optional<int>(node.at(1).get<int>());
+                group->Material = MaterialOf(node.at(1), *_data.At(arena));
                 SetFlags(arena, *group, static_cast<State>(node.at(0).get<int>()));
                 if (Changed)
                 {

@@ -247,6 +247,8 @@ namespace Mdk::Game::Scripts
         fill(obj.DoorSounds, Whole.DoorSounds);
         fill(obj.Labels, Whole.Labels);
 
+        obj.PartMaxHealth.resize(obj.PartHealth.size());
+
         const auto depth = std::min({obj.GosubReturns.size(), obj.GosubRestarts.size(), static_cast<size_t>(ScriptVm::GosubDepth)});
         obj.GosubReturns.resize(depth);
         obj.GosubRestarts.resize(depth);

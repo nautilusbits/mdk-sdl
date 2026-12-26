@@ -182,6 +182,12 @@ namespace Mdk::Game::Objects
             AnimationTime = static_cast<float>(AnimationEndFrame);
         }
 
+        // A file's speed or a save's rate below 0, or not a number.
+        if (!(AnimationTime >= 0.f))
+        {
+            AnimationTime = 0.f;
+        }
+
         if (AnimationTime >= count - 1)
         {
             if ((Flags & FlagLoop) != 0)
@@ -474,7 +480,7 @@ namespace Mdk::Game::Objects
 
     Vector3 MdkObject::ReferencePoint(int index) const
     {
-        if (Model == nullptr || index >= static_cast<int>(Model->ReferencePoints.size()))
+        if (Model == nullptr || index < 0 || index >= static_cast<int>(Model->ReferencePoints.size()))
         {
             return Position;
         }

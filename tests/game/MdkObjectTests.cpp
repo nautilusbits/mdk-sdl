@@ -54,3 +54,32 @@ TEST_CASE("MdkObjectTests.PartBoundsAreThreadSafe")
 
     CHECK(wrong == 0);
 }
+
+// A crafted save's rate or a file's speed below 0: the frame stays one of the animation's.
+TEST_CASE("MdkObjectTests.BackwardsAnimationStaysInBounds")
+{
+    auto animation = std::make_shared<ModelAnimation>();
+    animation->FrameCount = 3;
+    animation->RootMotion = {Vector3::Zero(), Vector3::Zero(), Vector3::Zero()};
+    MdkObject object;
+    object.Animation = animation;
+    object.AnimationEndFrame = 1000;
+    object.AnimationRate = -100.f;
+
+    for (int i = 0; i < 5; i++)
+    {
+        object.AdvanceAnimation(0.1f);
+        CHECK(object.AnimationFrame >= 0);
+        CHECK(object.AnimationFrame < animation->FrameCount);
+    }
+}
+
+TEST_CASE("MdkObjectTests.NoReferencePointIsThePosition")
+{
+    MdkObject object;
+    object.Position = Vector3(1.f, 2.f, 3.f);
+    object.Model = std::make_shared<Model>();
+
+    CHECK(object.ReferencePoint(-1) == object.Position);
+    CHECK(object.ReferencePoint(0) == object.Position);
+}

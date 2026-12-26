@@ -378,7 +378,7 @@ namespace Mdk::Game::Scripts
             return;
         }
 
-        auto thump = ToInt(obj.Parameter);
+        auto thump = Math::Max(ToInt(obj.Parameter), 0);
         if (thump >= static_cast<int>(MortarThumps.size()) || obj.AnimationFrame < MortarThumps[thump])
         {
             return;

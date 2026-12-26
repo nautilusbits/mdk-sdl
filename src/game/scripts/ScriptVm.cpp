@@ -476,7 +476,13 @@ namespace Mdk::Game::Scripts
                 // (from time 0 to before its last key), flagged like spawn_flagged (0x2008a6)
                 auto path = I(o[0]);
                 auto end = _runtime->Motion->PathKeyFrame(path, _runtime->Motion->PathKeyCount(path) - 1);
-                for (auto time = 0.0f; time < end; time += F(o[1]))
+                auto step = F(o[1]);
+                if (!(step > 0.0f))
+                {
+                    break;
+                }
+
+                for (auto time = 0.0f; time < end; time += step)
                 {
                     _runtime->Spawn(obj, Text(o[2]), _runtime->Motion->PathPosition(path, time), 0.0f, -1, I(o[3]), ScriptRuntime::Spawning::Flagged);
                 }

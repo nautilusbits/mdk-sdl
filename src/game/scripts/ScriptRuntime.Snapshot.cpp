@@ -255,7 +255,9 @@ namespace Mdk::Game::Scripts
                 throw std::invalid_argument("Not a hex number: " + name);
             }
 
-            return GetAnimation(*obj, static_cast<int>(offset));
+            // A save can name any place in the file: what isn't an animation has no frames, or fails to read.
+            const auto found = GetAnimation(*obj, static_cast<int>(offset));
+            return found != nullptr && found->FrameCount > 0 ? found : nullptr;
         }
 
         auto animation = obj != nullptr ? FindArenaAnimation(obj->Arena, name) : nullptr;

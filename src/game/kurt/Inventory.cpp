@@ -48,7 +48,17 @@ namespace Mdk::Game::Kurt
     // The pickups of a full save, as they were.
     void Inventory::Restore(std::span<const Slot> slots, int selected, std::span<const int> ammo, int selectedAmmo, int superChainGun)
     {
-        _slots.assign(slots.begin(), slots.begin() + std::min<std::ptrdiff_t>(std::ssize(slots), MaxSlots));
+        _slots.clear();
+        for (const auto& slot : slots)
+        {
+            // A damaged save's: neither an unknown item nor too many.
+            const auto isKnown = slot.Item > Item::None && slot.Item <= Item::SuperBone;
+            if (isKnown && std::ssize(_slots) < MaxSlots)
+            {
+                _slots.push_back(slot);
+            }
+        }
+
         Selected = Math::Clamp(selected, 0, Math::Max(static_cast<int>(_slots.size()) - 1, 0));
         for (size_t i = 0; i < _ammo.size() && i < ammo.size(); i++)
         {

@@ -83,7 +83,8 @@ TEST_CASE("SnapshotTests.DamagedObjectsStayInBounds")
     const auto calls = nlohmann::json(std::vector<int>(100, 1));
     unpacker.Unpack(*obj, {{"Variables", {0}}, {"LevelTimers", nlohmann::json::array()}, {"PathSpeeds", {1}}, {"RopePoints", nullptr},
         {"DoorAnimations", {1}}, {"DoorSounds", {"A"}}, {"Labels", nlohmann::json::array()}, {"GosubReturns", calls},
-        {"GosubRestarts", {7}}, {"AnimationFrame", 1000}, {"AnimationTime", -5}, {"WeakPrefixLength", -5}});
+        {"GosubRestarts", {7}}, {"AnimationFrame", 1000}, {"AnimationTime", -5}, {"WeakPrefixLength", -5},
+        {"PartHealth", {5, 5}}, {"PartMaxHealth", {5}}});
 
     const MdkObject whole;
     CHECK(obj->Variables.size() == whole.Variables.size());
@@ -98,6 +99,7 @@ TEST_CASE("SnapshotTests.DamagedObjectsStayInBounds")
     CHECK(obj->AnimationFrame == 0);
     CHECK(obj->AnimationTime == 0.f);
     CHECK(obj->WeakPrefixLength == 0);
+    CHECK(obj->PartMaxHealth.size() == obj->PartHealth.size());
 
     unpacker.Unpack(*obj, {{"GosubReturns", calls}, {"GosubRestarts", calls}});
     CHECK(obj->GosubReturns.size() < obj->LevelTimers.size());

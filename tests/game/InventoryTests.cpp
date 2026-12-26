@@ -127,3 +127,15 @@ TEST_CASE("InventoryTests.HealthPickupsHeal")
         CHECK(health == after);
     }
 }
+
+// A damaged save: no item outside the enum, no selection outside the slots.
+TEST_CASE("InventoryTests.RestoreKeepsKnownItems")
+{
+    Inventory inventory;
+    const std::array<Inventory::Slot, 4> slots = {{{static_cast<Item>(1000), 1}, {Item::Grenade, 2}, {static_cast<Item>(-1), 1}, {Item::None, 1}}};
+    inventory.Restore(slots, 3, {}, 9, 0);
+
+    CHECK(inventory.Slots() == std::vector<Inventory::Slot>{{Item::Grenade, 2}});
+    CHECK(inventory.SelectedItem() == Item::Grenade);
+    CHECK(inventory.SelectedAmmo == Inventory::AmmoTypes);
+}
