@@ -11,6 +11,7 @@
 #include "formats/Fti.h"
 #include "formats/Mto.h"
 #include "formats/Sni.h"
+#include "formats/Texture.h"
 #include "formats/TextureArchive.h"
 #include "formats/Wav.h"
 #include "shared/GameData.h"
@@ -155,6 +156,22 @@ DATA_TEST_CASE("FormatTests.FontsParse")
     auto big = Font::Parse(fti->GetBytes("FONTBIG"), 6);
     std::string text = "MDK";
     CHECK(big->Width(std::vector<byte>(text.begin(), text.end())) > big->SpaceWidth() * 3);
+}
+
+// A damaged animated texture: no frames, or changes that lead out of the file.
+TEST_CASE("FormatTests.RefusesDamagedAnimations")
+{
+    // count, 2 x 2, the frame, a float, the offsets (the change's control, none, its data), then those.
+    std::vector<byte> file{2, 0, 0, 0, 2, 0, 2, 0, 1, 2, 3, 4, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0,
+        0, 0, 1, 0, 1, 0, 5, 6, 7, 8};
+    const auto animation = Texture::ParseAnimated("A", file, 0, Texture::Deltas);
+    CHECK(animation->Indices == std::vector<byte>{1, 2, 3, 4, 5, 6, 7, 8});
+
+    file.resize(file.size() - 1);
+    CHECK_THROWS(Texture::ParseAnimated("A", file, 0, Texture::Deltas));
+
+    file[0] = 0;
+    CHECK_THROWS(Texture::ParseAnimated("A", file, 0, Texture::Deltas));
 }
 
 // A damaged font: glyphs that don't lie in the file are left out, the others stay.

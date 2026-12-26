@@ -244,6 +244,12 @@ namespace Mdk::Game::Mods
 
     std::optional<std::string> ZipFiles::Refusal(const ZipEntry& entry)
     {
+        // From 2^63 on a declared size is negative here.
+        if (entry.Length < 0 || entry.CompressedLength < 0)
+        {
+            return "declares an impossible size";
+        }
+
         if (entry.Length > MaxEntry)
         {
             return std::format("is {} MB unpacked, over {} MB", entry.Length >> 20, MaxEntry >> 20);

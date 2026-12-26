@@ -1,6 +1,7 @@
 #include "formats/Texture.h"
 
 #include <algorithm>
+#include <format>
 
 #include "formats/BinReader.h"
 
@@ -23,6 +24,11 @@ namespace Mdk::Formats
         auto count = static_cast<int>(Bin::U32(bytes, offset));
         int width = Bin::U16(bytes, offset + 4);
         int height = Bin::U16(bytes, offset + 6);
+        if (count < 1)
+        {
+            throw InvalidDataException(std::format("Texture {} of {} frames", name, count));
+        }
+
         auto size = width * height;
         auto indices = (kind & Deltas) != 0
             ? ApplyDeltas(bytes, offset + 8, size, count)
@@ -41,6 +47,16 @@ namespace Mdk::Formats
     // in units of 4 pixels. Change k turns frame k into frame k + 1.
     std::vector<byte> Texture::ApplyDeltas(std::span<const byte> bytes, int p, int size, int count)
     {
+        const auto at = [&bytes](int i)
+        {
+            if (i < 0 || i >= std::ssize(bytes))
+            {
+                throw InvalidDataException("A texture's change leads out of the file");
+            }
+
+            return bytes[i];
+        };
+
         auto frame = Bin::Slice(bytes, p, size);
         std::vector<byte> frames(static_cast<size_t>(size) * count);
         std::copy(frame.begin(), frame.end(), frames.begin());
@@ -53,13 +69,13 @@ namespace Mdk::Formats
             int runs = Bin::U16(bytes, control + 2);
             for (auto run = 0; run < runs; run++)
             {
-                auto copy = bytes[control + 4 + run * 2] * DeltaUnit;
-                auto skip = bytes[control + 5 + run * 2] * DeltaUnit;
+                auto copy = at(control + 4 + run * 2) * DeltaUnit;
+                auto skip = at(control + 5 + run * 2) * DeltaUnit;
                 for (auto i = 0; i < copy; i++)
                 {
                     if (destination + i < size)
                     {
-                        frame[destination + i] = bytes[data + i];
+                        frame[destination + i] = at(data + i);
                     }
                 }
 

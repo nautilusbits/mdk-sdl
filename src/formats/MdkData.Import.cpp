@@ -176,6 +176,12 @@ namespace Mdk::Formats
     {
         for (auto& entry : tree.List(folder))
         {
+            // Another app's names (Android's document providers).
+            if (Str::Contains(entry.Name, "/") || !Path::StaysInside(entry.Name))
+            {
+                continue;
+            }
+
             auto path = Join(folder, entry.Name);
             if (entry.Kind == EntryKind::File)
             {

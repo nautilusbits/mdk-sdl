@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <utility>
 #include <vector>
 
@@ -114,6 +115,33 @@ TEST_CASE_FIXTURE(Fixture, "ImportTests.TheGameFoldersAreCopied")
     CHECK(!Directory::Exists(Path::Combine(target, "Saves")));
     CHECK(std::pair(5, 5) == steps.back());
     CHECK(MdkData::Imported(target) != nullptr);
+}
+
+// The picked folder's names come from another app (Android's document providers): none may lead out.
+TEST_CASE_FIXTURE(Fixture, "ImportTests.NamesLeadingOutAreLeftOut")
+{
+    class HostileTree : public IDataTree
+    {
+    public:
+        std::vector<DataEntry> List(const std::string& folder) override
+        {
+            if (folder.empty())
+            {
+                return {DataEntry{"MISC", EntryKind::Folder}};
+            }
+
+            return {DataEntry{"../../escaped", EntryKind::File}, DataEntry{"..", EntryKind::File}, DataEntry{"a\\b", EntryKind::File},
+                DataEntry{"", EntryKind::File}, DataEntry{"OK", EntryKind::File}};
+        }
+
+        std::unique_ptr<std::istream> Open(const std::string&) override { return std::make_unique<std::istringstream>("x"); }
+    };
+
+    HostileTree tree;
+    const auto target = Path::Combine(Temp.Path(), "a/copy");
+    CHECK(MdkData::CopyFolder(tree, "", "MISC", target, nullptr) == 1);
+    CHECK(File::Exists(Path::Combine(target, "OK")));
+    CHECK_FALSE(File::Exists(Path::Combine(Temp.Path(), "escaped")));
 }
 
 TEST_CASE_FIXTURE(Fixture, "ImportTests.AFolderBesideTheGameIsCopiedElsewhere")

@@ -236,6 +236,23 @@ TEST_CASE("HdTexturesTests.SpritesKeepSoftEdges")
 
 // --- Cache -------------------------------------------------------------------------------
 
+// Files outside the mod's folder and keys that aren't hashes (parts of paths too): a made up manifest had
+// them deleted or moved.
+TEST_CASE("HdTexturesTests.ManifestRefusesPathsOutside")
+{
+    TempFolder folder;
+    const std::string start = "format=1\nmodel=m\nscale=2\n";
+    for (const std::string line : {"abc 7 WALL 1 1 1 ../../save.sav", "abc 7 WALL 1 1 1 C:/save.sav", "abc 7 WALL 1 1 1 /save.sav",
+        "abc 7 WALL 1 1 1 a\\..\\..\\save.sav", "../abc 7 WALL 1 1 1 LEVEL7/WALL.png"})
+    {
+        CAPTURE(line);
+        File::WriteAllText(Path::Combine(folder.Path, HdManifest::FileName), start + line + "\n");
+        const auto manifest = HdManifest::Load(folder.Path);
+        REQUIRE(manifest != nullptr);
+        CHECK(manifest->Entries.Count() == 0);
+    }
+}
+
 TEST_CASE("HdTexturesTests.ManifestRoundTrips")
 {
     TempFolder folder;

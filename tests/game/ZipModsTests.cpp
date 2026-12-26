@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -250,6 +252,32 @@ namespace
         throw InvalidDataException("no central directory");
     }
 
+    // The first entry's size in a zip64 extra field: 2^63 + 1. The central directory and the end record that
+    // points past it grow by the field.
+    void DeclareHugeSize(const std::string& path)
+    {
+        constexpr size_t NameLength = 28;
+        constexpr size_t ExtraLength = 30;
+        constexpr size_t HeaderSize = 46;
+        constexpr size_t EndDirectorySize = 12;
+        constexpr size_t EndSize = 22;
+        const std::array<byte, 12> field{1, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0x80};
+
+        DeclareSize(path, std::numeric_limits<uint>::max());
+        auto bytes = File::ReadAllBytes(path);
+        const std::array<byte, 4> header{'P', 'K', 1, 2};
+        const auto at = std::search(bytes.begin(), bytes.end(), header.begin(), header.end()) - bytes.begin();
+        bytes[at + ExtraLength] = static_cast<byte>(field.size());
+        bytes.insert(bytes.begin() + at + HeaderSize + bytes[at + NameLength], field.begin(), field.end());
+
+        uint size = 0;
+        auto* directory = bytes.data() + bytes.size() - EndSize + EndDirectorySize;
+        std::memcpy(&size, directory, sizeof(uint));
+        size += static_cast<uint>(field.size());
+        std::memcpy(directory, &size, sizeof(uint));
+        File::WriteAllBytes(path, bytes);
+    }
+
     using Strings = std::vector<std::string>;
 }
 
@@ -339,6 +367,18 @@ TEST_CASE("ZipModsTests.RefusesOversizedEntries")
     auto bombFiles = fixture.Open(bomb);
     REQUIRE(bombFiles != nullptr);
     CHECK(bombFiles->List("textures").empty());
+}
+
+// A 64-bit size (zip64) no signed number holds is refused, not taken for a negative one.
+TEST_CASE("ZipModsTests.RefusesImpossibleSizes")
+{
+    Fixture fixture;
+    const auto path = fixture.Zip("huge.zip", {{"textures/HUGE.png", Image(1)}, {"textures/OK.png", Image(2)}});
+    DeclareHugeSize(path);
+
+    const auto files = fixture.Open(path);
+    REQUIRE(files != nullptr);
+    CHECK(files->List("textures") == Strings{"textures/OK.png"});
 }
 
 // An entry inflating beyond the size it declares is refused when read.

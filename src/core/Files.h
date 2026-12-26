@@ -66,6 +66,9 @@ namespace Mdk
         std::string GetDirectoryName(std::string_view path);
         std::string GetFullPath(std::string_view path);
         bool IsPathRooted(std::string_view path);
+        // Whether a relative path with '/' stays in its folder, on every system: no root or drive, "." or "..",
+        // backslash, empty part or control character ("LEVEL3/WALL.png", not "../x", "C:x").
+        bool StaysInside(std::string_view path);
         std::string GetTempPath();
         // The folder holding the executable (AppContext.BaseDirectory).
         std::string BaseDirectory();

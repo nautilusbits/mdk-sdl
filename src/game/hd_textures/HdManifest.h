@@ -56,6 +56,9 @@ namespace Mdk::Game::HdTextures
         std::string _model;
         int _scale;
 
+        // A texture's hash, in hexadecimal digits.
+        static bool IsKey(const std::string& text);
+
         static std::optional<Entry> Parse(const std::string& line);
     };
 }

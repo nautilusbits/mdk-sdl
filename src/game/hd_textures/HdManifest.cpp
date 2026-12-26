@@ -52,10 +52,21 @@ namespace Mdk::Game::HdTextures
         return manifest;
     }
 
+    bool HdManifest::IsKey(const std::string& text)
+    {
+        return !text.empty() && std::all_of(text.begin(), text.end(), [](unsigned char c) { return std::isxdigit(c) != 0; });
+    }
+
     std::optional<HdManifest::Entry> HdManifest::Parse(const std::string& line)
     {
         const auto f = Str::Split(line, ' ');
         if (std::ssize(f) != Fields)
+        {
+            return std::nullopt;
+        }
+
+        // Parts of paths: a mod's manifest may be anyone's.
+        if (!IsKey(f[0]) || !Path::StaysInside(f[6]))
         {
             return std::nullopt;
         }
