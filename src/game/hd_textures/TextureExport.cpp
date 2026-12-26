@@ -1,6 +1,7 @@
 #include "game/hd_textures/TextureExport.h"
 
 #include <algorithm>
+#include <limits>
 #include <unordered_set>
 
 #include "core/Dictionary.h"
@@ -8,6 +9,7 @@
 #include "formats/Arena.h"
 #include "formats/Bni.h"
 #include "formats/Cmi.h"
+#include "formats/Dti.h"
 #include "formats/Model.h"
 #include "formats/Palette.h"
 #include "formats/SpriteAnimation.h"
@@ -117,9 +119,35 @@ namespace Mdk::Game::HdTextures
         return nullptr;
     }
 
-    std::vector<byte> TextureExport::Frame(const Formats::Texture& texture, const Formats::Palette& palette, int frame)
+    std::vector<HdSource> TextureExport::Skies(int level, const Formats::Dti& dti)
     {
+        const auto source = [&](const char* name, const std::shared_ptr<Formats::Texture>& texture)
+        {
+            return HdSource{level, name, HdKey::Of(*texture, *dti.Palette), texture, dti.Palette, HdAlpha::Hard,
+                Mods::ModImages::Kind::Images, HdWraps::Across, HdZero::Colour};
+        };
+
+        std::vector<HdSource> skies{source("SKY", dti.Sky)};
+        if (dti.MirrorSky != dti.Sky)
+        {
+            skies.push_back(source("MIRRORSKY", dti.MirrorSky));
+        }
+
+        return skies;
+    }
+
+    std::vector<byte> TextureExport::Frame(const Formats::Texture& texture, const Formats::Palette& palette, int frame, HdZero zero)
+    {
+        constexpr size_t PixelBytes = 4;
         const auto size = static_cast<size_t>(texture.Width * texture.Height);
-        return Engine::Render::ColourMips::Expand(std::span<const byte>(texture.Indices).subspan(static_cast<size_t>(frame) * size, size), palette.Rgba);
+        const auto indices = std::span<const byte>(texture.Indices).subspan(static_cast<size_t>(frame) * size, size);
+        auto rgba = Engine::Render::ColourMips::Expand(indices, palette.Rgba);
+        for (size_t i = 0; zero == HdZero::Colour && i < size; i++)
+        {
+            std::copy_n(palette.Rgba.begin() + indices[i] * PixelBytes, PixelBytes - 1, rgba.begin() + i * PixelBytes);
+            rgba[i * PixelBytes + PixelBytes - 1] = std::numeric_limits<byte>::max();
+        }
+
+        return rgba;
     }
 }

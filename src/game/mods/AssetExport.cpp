@@ -91,12 +91,9 @@ namespace Mdk::Game::Mods
             }
 
             // The panoramas behind the level and in its mirrors (Viewer's CreatePanorama).
-            const auto& dti = *level.Dti;
-            WriteTexture(imageFolder, "SKY", *dti.Sky, *dti.Palette, Zero::Colour);
-            images++;
-            if (dti.MirrorSky != dti.Sky)
+            for (const auto& sky : HdTextures::TextureExport::Skies(number, *level.Dti))
             {
-                WriteTexture(imageFolder, "MIRRORSKY", *dti.MirrorSky, *dti.Palette, Zero::Colour);
+                WriteTexture(imageFolder, sky.Name, *sky.Texture, *sky.Palette, sky.Zero);
                 images++;
             }
 
@@ -117,21 +114,13 @@ namespace Mdk::Game::Mods
     }
 
     void AssetExport::WriteTexture(const std::string& folder, const std::string& name, const Formats::Texture& texture,
-        const Formats::Palette& palette, Zero zero)
+        const Formats::Palette& palette, HdTextures::HdZero zero)
     {
-        constexpr size_t PixelBytes = 4;
         Directory::CreateDirectory(folder);
         for (int f = 0; f < texture.FrameCount; f++)
         {
             const auto file = texture.FrameCount == 1 ? std::format("{}.png", name) : std::format("{}_{}.png", name, f);
-            auto rgba = HdTextures::TextureExport::Frame(texture, palette, f);
-            for (size_t i = 0; zero == Zero::Colour && i < rgba.size(); i += PixelBytes)
-            {
-                const auto index = static_cast<size_t>(texture.Indices[i / PixelBytes]);
-                std::copy_n(palette.Rgba.begin() + index * PixelBytes, PixelBytes - 1, rgba.begin() + i);
-                rgba[i + PixelBytes - 1] = std::numeric_limits<byte>::max();
-            }
-
+            const auto rgba = HdTextures::TextureExport::Frame(texture, palette, f, zero);
             File::WriteAllBytes(Path::Combine(folder, file), Formats::Png::Encode(texture.Width, texture.Height, rgba, Formats::Png::Channels::Rgba));
         }
     }

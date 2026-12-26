@@ -13,6 +13,7 @@ namespace Mdk::Formats
 {
     class Bni;
     class Cmi;
+    class Dti;
     class Palette;
     class SpriteAnimation;
     class Texture;
@@ -26,6 +27,9 @@ namespace Mdk::Game::Level
 
 namespace Mdk::Game::HdTextures
 {
+    // Whether colour 0 is a hole (sprites, surfaces) or a colour (the sky).
+    enum class HdZero { Clear, Colour };
+
     // A texture as a level shows it: through an arena's palette; its HD image's cover; a
     // texture or a 2D image (CanvasExport; level 0: the menus').
     struct HdSource
@@ -37,6 +41,8 @@ namespace Mdk::Game::HdTextures
         std::shared_ptr<Formats::Palette> Palette;
         HdAlpha Alpha = HdAlpha::Hard;
         Mods::ModImages::Kind Kind = Mods::ModImages::Kind::Textures;
+        HdWraps Wraps = HdWraps::Both;
+        HdZero Zero = HdZero::Clear;
 
         bool operator==(const HdSource&) const = default;
     };
@@ -45,7 +51,7 @@ namespace Mdk::Game::HdTextures
     // each arena's and corridor's surfaces and models through its palette, and the level's models
     // (the scripts' objects) through every arena's palette, each distinct image once (HdKey);
     // and Kurt's sprite frames through the level's palette (Kurt; cut-outs: index 0 clear).
-    // Not exported: the sky, the HUD, the fonts, the 2D screens, the fall's and the stream's Kurt (the
+    // The skies are apart (Skies). Not exported: the HUD, the fonts, the 2D screens, the fall's and the stream's Kurt (the
     // original look only).
     //   arena ─► its materials, its models' ─┐
     //   level models (CMI) ──────────────────┴─► names ─► archives (arena, level, other arenas) ─► texture × palette
@@ -58,8 +64,13 @@ namespace Mdk::Game::HdTextures
         static std::vector<HdSource> Kurt(Level::LevelData& level, Formats::Bni& sprites,
             const std::function<std::shared_ptr<Formats::SpriteAnimation>(const std::string&)>& levelAnimation);
 
-        // A frame's RGBA8 as the enhanced look expands it: index 0 clear (0, 0, 0, 0), the rest opaque.
-        static std::vector<byte> Frame(const Formats::Texture& texture, const Formats::Palette& palette, int frame);
+        // The panoramas behind a level and in its mirrors, where these have their own: the images Viewer's
+        // CreatePanorama asks the mods for.
+        static std::vector<HdSource> Skies(int level, const Formats::Dti& dti);
+
+        // A frame's RGBA8 as the enhanced look expands it: index 0 clear (0, 0, 0, 0) or a colour, the rest opaque.
+        static std::vector<byte> Frame(const Formats::Texture& texture, const Formats::Palette& palette, int frame,
+            HdZero zero = HdZero::Clear);
 
     private:
         // The first archive's texture of that name (the resolver's order).

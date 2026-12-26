@@ -14,6 +14,9 @@ namespace Mdk::Game::HdTextures
     // sprites, whose outline the shader cuts at half cover as smoothly as the original's).
     enum class HdAlpha { Hard, Soft };
 
+    // How a frame meets itself: a tiling surface on all sides, the sky's panorama left to right only.
+    enum class HdWraps { Both, Across };
+
     // A texture frame before and after the upscaler (RGBA8, straight alpha). The upscaler
     // sees colour only: clear texels take their neighbours' colour first (no dark fringe where a
     // cut-out ends), and the frame wraps around by a margin, so a tiling texture's edges are upscaled
@@ -35,7 +38,8 @@ namespace Mdk::Game::HdTextures
         }
 
         // The upscaler's input: the frame bled into its clear texels and wrapped by the margin, opaque.
-        static std::vector<byte> Input(std::span<const byte> rgba, int width, int height, int margin);
+        // The sky's margin above and below repeats its edge rows.
+        static std::vector<byte> Input(std::span<const byte> rgba, int width, int height, int margin, HdWraps wraps = HdWraps::Both);
 
         // The cache's frame (`scale` × the source's size) from the upscaler's output of Input
         // (`factor` × its size).

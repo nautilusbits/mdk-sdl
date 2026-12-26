@@ -5,6 +5,7 @@
 #include "core/Files.h"
 #include "formats/Bni.h"
 #include "formats/Cmi.h"
+#include "formats/Dti.h"
 #include "formats/MdkData.h"
 #include "formats/Palette.h"
 #include "formats/Png.h"
@@ -154,6 +155,32 @@ TEST_CASE("HdTexturesTests.InputBleedsAndWraps")
     CHECK(Slice(row, 1 * Rgba, Rgba) == Bytes{0, 0, 100, Opaque});
     // The clear texel: the mean of red and blue, opaque.
     CHECK(Slice(row, 3 * Rgba, Rgba) == Bytes{100, 0, 50, Opaque});
+}
+
+// The sky: colour 0 is a colour, and its top and bottom don't meet, so only its sides wrap.
+TEST_CASE("HdTexturesTests.TheSkyWrapsAcrossOnly")
+{
+    Dti dti;
+    dti.Sky = TextureOf("", 2, 2, {0, 1, 2, 3});
+    dti.MirrorSky = dti.Sky;
+    dti.Palette = Colours();
+
+    const auto skies = TextureExport::Skies(3, dti);
+    REQUIRE(skies.size() == 1);
+    CHECK(skies[0].Name == "SKY");
+    const auto source = TextureExport::Frame(*dti.Sky, *dti.Palette, 0, skies[0].Zero);
+    CHECK(source[3] == Opaque);
+
+    const auto padded = UpscaleImages::Input(source, 2, 2, 1, skies[0].Wraps);
+    const auto width = std::get<0>(UpscaleImages::Padded(2, 2, 1));
+    const auto row = [&](int y) { return Slice(padded, static_cast<size_t>(y * width * Rgba), static_cast<size_t>(width * Rgba)); };
+    CHECK(row(0) == row(1));
+    CHECK(row(3) == row(2));
+    CHECK(Slice(row(0), 0, Rgba) == Slice(source, Rgba, Rgba));
+
+    // Levels 5 and 6 have another sky for their mirrors.
+    dti.MirrorSky = TextureOf("", 2, 2, {3, 2, 1, 0});
+    CHECK(TextureExport::Skies(3, dti)[1].Name == "MIRRORSKY");
 }
 
 // The upscaler's output: the margin cut, brought to the cache's scale, the alpha the source's

@@ -261,7 +261,7 @@ animations, draws in its place (any level; enhanced look only, lit as objects ar
 ## HD textures
 
 Options, Mods, "Make HD textures" (desktop; `mdk --upscale-textures`) makes the mod
-`mods/hd-textures/`: the levels' textures, Kurt's frames and the 2D images (not the fonts) upscaled
+`mods/hd-textures/`: the levels' textures and skies, Kurt's frames and the 2D images (not the fonts) upscaled
 by Real-ESRGAN from your files, each named `NAME@<key>.png` (only the exact view it was made
 from). Switch it on the Mods page. Older builds' `textures-hd/` is moved into it at start.
 
