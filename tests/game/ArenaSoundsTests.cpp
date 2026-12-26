@@ -42,3 +42,27 @@ DATA_TEST_CASE("ArenaSoundsTests.TheBarricadeSoldiersSongIsInTheLevelsBank")
     CHECK(bank->Get("XG_SPOT1").has_value());
     CHECK_FALSE(SoundBank::ForLevel(data, 7)->Get("SING").has_value());
 }
+
+// Three arenas of LEVEL3 have a SMASH of their own: HMO_3's and HMO_10's glass, HMO_8's collapse. The
+// first arena's played everywhere.
+DATA_TEST_CASE("ArenaSoundsTests.AnArenaPlaysItsOwnSoundOfAName")
+{
+    constexpr int Level = 3;
+    const auto& data = *GameData::Data();
+    const LevelData level(data, Level);
+    const auto bank = SoundBank::ForLevel(data, Level, level.Arenas);
+    const auto smash = [&](const std::string& arena)
+    {
+        bank->Enter(arena);
+        return bank->Get("SMASH")->Sound;
+    };
+
+    const auto glass = smash("HMO_3");
+    const auto collapse = smash("HMO_8");
+    CHECK(collapse->Frames() > glass->Frames() * 3 / 2);
+    CHECK(smash("HMO_10")->Samples() == glass->Samples());
+
+    // An arena without one plays another's; coming back finds the same sound.
+    CHECK(smash("HMO_4") == glass);
+    CHECK(smash("HMO_8") == collapse);
+}

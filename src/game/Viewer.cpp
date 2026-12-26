@@ -174,7 +174,7 @@ namespace Mdk::Game
         Preload(*surfaces, level);
         _view = std::make_shared<Level::LevelView>(renderer, level, groups, EnhancedLook::Surfaces(graphics), surfaces);
         progress.Report(Loaded::Geometry);
-        auto bank = _beta != nullptr ? Audio::SoundBank::ForBeta(*_beta, options.Level) : Audio::SoundBank::ForLevel(data, options.Level, level.Arenas);
+        const auto bank = _bank = _beta != nullptr ? Audio::SoundBank::ForBeta(*_beta, options.Level) : Audio::SoundBank::ForLevel(data, options.Level, level.Arenas);
         bank->Preload();
         _mixer = std::make_shared<Audio::SoundMixer>(_audio, [bank](const std::string& name) { return bank->Get(name); });
         auto cmi = _beta != nullptr
@@ -782,6 +782,7 @@ namespace Mdk::Game
                 auto measure = _ui.Dev->Profiler.Measure(Section::Audio);
                 _music->Enter(_scripts->CurrentArena);
                 _music->Update(Step);
+                _bank->Enter(_scripts->CurrentArena);
             }
 
             if (auto arena = _level->ArenaNamed(_scripts->CurrentArena))

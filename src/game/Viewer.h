@@ -45,6 +45,7 @@ namespace Mdk::Formats
 namespace Mdk::Game::Audio
 {
     class LevelMusic;
+    class SoundBank;
     class SoundMixer;
 }
 
@@ -290,6 +291,7 @@ namespace Mdk::Game
         std::shared_ptr<Level::LevelView> _view;
         std::shared_ptr<Audio::SoundMixer> _mixer;
         std::shared_ptr<Audio::LevelMusic> _music;
+        std::shared_ptr<Audio::SoundBank> _bank;
         std::shared_ptr<Collision::ArenaSpace> _space;
         std::shared_ptr<Kurt::KurtSprite> _sprite;
         // A mod's 3D Kurt (the enhanced look's), or null.

@@ -29,13 +29,18 @@ namespace Mdk::Game::Audio
         static std::shared_ptr<SoundBank> ForLevel(const Formats::MdkData& data, int level,
             const std::vector<std::shared_ptr<Formats::Arena>>& arenas = {});
 
-        // The arenas' own sounds by name (the first arena's when two share a name).
+        // The arenas' own sounds by name; when arenas share a name, the first's, and the others' with their
+        // arena, as HMO_8/SMASH.
         static Mdk::Dictionary<std::string, std::vector<byte>> ArenaSounds(const std::vector<std::shared_ptr<Formats::Arena>>& arenas);
 
         // A level of the 1996 demo: its own archives only (sounds it lacks stay silent).
         static std::shared_ptr<SoundBank> ForBeta(const Formats::BetaDemo& beta, int number);
 
+        // The sound of a name: an archive's, else the entered arena's own, else the first arena's.
         std::optional<SoundMixer::Entry> Get(const std::string& name);
+
+        // Kurt is in arena: its own sounds are heard. The original had only the loaded arenas' in memory.
+        void Enter(const std::string& arena) { _arena = arena; }
 
         // Converts every sound of the archives now (a level's load: none while playing).
         void Preload();
@@ -46,8 +51,16 @@ namespace Mdk::Game::Audio
     private:
         std::vector<std::shared_ptr<Formats::Sni>> _archives;
         std::unordered_map<std::string, std::optional<SoundMixer::Entry>> _cache;
+        // Kurt's arena.
+        std::string _arena;
         Mdk::Dictionary<std::string, std::vector<byte>> _arenaSounds;
 
+        static std::string OwnName(const std::string& arena, const std::string& name) { return arena + "/" + name; }
+
+        // Whether an archive has a sound of this name.
+        bool Archived(const std::string& name) const;
+
+        std::optional<SoundMixer::Entry> Cached(const std::string& name);
         std::optional<SoundMixer::Entry> Load(const std::string& name) const;
     };
 }

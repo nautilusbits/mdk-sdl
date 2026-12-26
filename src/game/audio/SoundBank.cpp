@@ -1,5 +1,6 @@
 #include "game/audio/SoundBank.h"
 
+#include <algorithm>
 #include <format>
 
 #include "formats/Wav.h"
@@ -33,7 +34,10 @@ namespace Mdk::Game::Audio
         {
             for (const auto& [name, wav] : arena->Sounds)
             {
-                sounds.TryAdd(name, wav);
+                if (!sounds.TryAdd(name, wav))
+                {
+                    sounds.TryAdd(OwnName(arena->Name, name), wav);
+                }
             }
         }
 
@@ -46,6 +50,28 @@ namespace Mdk::Game::Audio
     }
 
     std::optional<SoundMixer::Entry> SoundBank::Get(const std::string& name)
+    {
+        if (_arenaSounds.ContainsKey(name))
+        {
+            const auto own = OwnName(_arena, name);
+            if (_arenaSounds.ContainsKey(own) && !Archived(name))
+            {
+                return Cached(own);
+            }
+        }
+
+        return Cached(name);
+    }
+
+    bool SoundBank::Archived(const std::string& name) const
+    {
+        return std::ranges::any_of(_archives, [&](const auto& archive)
+        {
+            return std::ranges::any_of(archive->Entries, [&](const auto& entry) { return entry.first == name && archive->IsSound(entry.second); });
+        });
+    }
+
+    std::optional<SoundMixer::Entry> SoundBank::Cached(const std::string& name)
     {
         auto it = _cache.find(name);
         if (it != _cache.end())
