@@ -8,6 +8,7 @@ import android.os.Bundle;
 import org.libsdl.app.SDL;
 
 import java.io.File;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import io.github.nemo22.mdk.game.Log;
@@ -27,6 +28,7 @@ public final class SetupActivity extends Activity {
     /** The imported game files, under the app's files folder. */
     private static final String DATA_FOLDER = "mdk";
     private static final String MODE_EXTRA = "mode";
+    private static final String TOKEN_EXTRA = "token";
     private static final String IN_PLACE_EXTRA = "inPlace";
     private static final String MESSAGE_EXTRA = "message";
     /** The game's own action: the launcher's intent would only bring the task back. */
@@ -41,8 +43,11 @@ public final class SetupActivity extends Activity {
 
     /** The game's wait for the screen it showed. */
     private static volatile CompletableFuture<Void> closed;
+    /** The waiting game's intent carries it: another app can start this exported activity, but not know it. */
+    private static volatile String token;
 
     private DataSetup setup;
+    private boolean isAsked;
 
     /** Options' "Import from folder" (SDL's thread): returns once it's done or cancelled. */
     static void reimport(String inPlace) {
@@ -58,10 +63,12 @@ public final class SetupActivity extends Activity {
     private static void await(SetupMode mode, String key, String value) {
         CompletableFuture<Void> wait = new CompletableFuture<>();
         closed = wait;
+        token = UUID.randomUUID().toString();
         Context context = SDL.getContext().getApplicationContext();
         Intent intent = new Intent(context, SetupActivity.class).setAction(GAME_ACTION)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)
             .putExtra(MODE_EXTRA, mode.ordinal())
+            .putExtra(TOKEN_EXTRA, token)
             .putExtra(key, value);
         context.startActivity(intent);
         wait.join();
@@ -77,10 +84,9 @@ public final class SetupActivity extends Activity {
         String files = external != null ? external.getAbsolutePath() : getFilesDir().getAbsolutePath();
         DataSetup setup = new DataSetup(this, new File(files, DATA_FOLDER).getPath(), files);
         this.setup = setup;
-        // The activity is exported: another app's extras count for nothing, only a waiting game's do.
-        int asked = closed != null ? getIntent().getIntExtra(MODE_EXTRA, SetupMode.START.ordinal()) : SetupMode.START.ordinal();
-        SetupMode[] modes = SetupMode.values();
-        SetupMode mode = asked >= 0 && asked < modes.length ? modes[asked] : SetupMode.START;
+        // Another app's extras count for nothing, only the waiting game's do.
+        isAsked = token != null && token.equals(getIntent().getStringExtra(TOKEN_EXTRA));
+        SetupMode mode = isAsked ? SetupMode.values()[getIntent().getIntExtra(MODE_EXTRA, SetupMode.START.ordinal())] : SetupMode.START;
         Backdrop.show(this);
         new Thread(() -> run(setup, mode)).start();
     }
@@ -96,8 +102,9 @@ public final class SetupActivity extends Activity {
         } finally {
             runOnUiThread(this::finish);
             CompletableFuture<Void> wait = closed;
-            if (wait != null) {
+            if (wait != null && isAsked) {
                 closed = null;
+                token = null;
                 wait.complete(null);
             }
         }
