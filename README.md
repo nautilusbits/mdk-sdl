@@ -257,7 +257,8 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   Gamma (0.5-2: above 1 brighter, the HUD and menus too). Android has render scale, VSync,
   frame limit and gamma (always fullscreen, Vulkan).
 - **Graphics**: the original or the enhanced look, anti-aliasing, gore; Enhanced effects: shadows,
-  dynamic lights (shots, explosions, fires), relief of HD textures, ambient occlusion, heat haze.
+  dynamic lights (shots, explosions, fires), relief of HD textures, ambient occlusion, heat haze
+  (on Android relief, occlusion and haze start off).
   "Compress mod textures" (from the next level load: about a quarter of the graphics memory they take
   otherwise) and "Clear texture cache".
 - **3D Stereo**: the stereo layout, the eyes' separation and convergence ([above](#stereo-3d)).
@@ -270,6 +271,7 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   Done or Cancel (asking first when something changed); the tools move away from a dragged control.
 - **Game**: difficulty.
 - **Mods**: the mods found, ticked when on, "Make HD textures" (desktop), "Import from folder" (Android).
+  A mod found for the first time switches to the enhanced look, the only one that shows it.
 
 Gamepads (Xbox, PlayStation, Switch, Android Bluetooth pads), by default: left stick walks, right
 stick looks, RT fires, LT toggles sniper mode, A jumps, B runs (turbo), L3 always runs, X uses the item, Y / RB /

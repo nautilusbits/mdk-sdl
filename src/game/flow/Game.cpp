@@ -98,6 +98,20 @@ namespace Mdk::Game::Flow
         return settings.Backend;
     }
 
+    void Game::WelcomeMods(const std::string& folder)
+    {
+        const auto mods = Mods::ModCatalog::Scan(Mods::ModCatalog::FolderIn(folder));
+        const auto isNew = mods->Welcome(*_settings);
+        mods->Close();
+        if (!isNew)
+        {
+            return;
+        }
+
+        Console::WriteLine("New mods: the enhanced look is on (Options, Graphics)");
+        _settings->Save(Settings::PathIn(folder));
+    }
+
     void Game::LogTechInfo(const Settings& settings)
     {
         Console::WriteLine(DevTools::TechInfo::Build(DevTools::BuildInfo::Current()));
@@ -154,6 +168,8 @@ namespace Mdk::Game::Flow
         _saves->Delete(SaveGames::LastGame);
         _settings = std::make_unique<Settings>(Settings::Load(Settings::PathIn(folder)));
         auto& settings = *_settings;
+        // Before the command line's options, which aren't saved.
+        WelcomeMods(folder);
         auto visibility = _options.Display == Display::Hidden ? Visibility::Hidden : Visibility::Shown;
         auto size = visibility == Visibility::Shown ? settings.WindowSize : Settings::DefaultWindow;
         _window = std::make_unique<Engine::Platform::Window>("MDK", size.Width, size.Height, visibility);

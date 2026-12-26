@@ -1037,6 +1037,12 @@ namespace Mdk::Game::Menu
         ClearPage();
         _ui.ScanMods();
         auto& s = _ui.Settings();
+        // Mods copied in while the game runs.
+        if (_ui.Mods->Welcome(s))
+        {
+            _ui.ApplySettings();
+        }
+
         AddTitle("Mods");
         if (s.Graphics == Flow::Graphics::Original)
         {

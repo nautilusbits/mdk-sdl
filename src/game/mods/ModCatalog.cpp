@@ -87,6 +87,22 @@ namespace Mdk::Game::Mods
         return Str::StartsWith(Path::GetFileName(path), std::string_view(&Hidden, 1));
     }
 
+    bool ModCatalog::Welcome(Flow::Settings& settings) const
+    {
+        auto isNew = false;
+        for (const auto& mod : Mods)
+        {
+            isNew |= settings.Mods.try_emplace(mod.Folder, ModState::On).second;
+        }
+
+        if (isNew)
+        {
+            settings.Graphics = Flow::Graphics::Enhanced;
+        }
+
+        return isNew;
+    }
+
     std::vector<ModInfo> ModCatalog::Enabled(const Flow::Settings& settings) const
     {
         std::vector<ModInfo> enabled;

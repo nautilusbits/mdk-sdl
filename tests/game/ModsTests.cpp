@@ -168,6 +168,33 @@ TEST_CASE_FIXTURE(ModsFixture, "ModsTests.SettingsSwitchMods")
     CHECK(Folders(catalog->Enabled(settings)) == std::vector<std::string>{"a"});
 }
 
+// A mod shows in the enhanced look only: one found for the first time switches to it, once. Original chosen
+// afterwards stays.
+TEST_CASE_FIXTURE(ModsFixture, "ModsTests.ANewModSwitchesTheLook")
+{
+    Settings settings;
+    CHECK_FALSE(ModCatalog::Scan(_folder)->Welcome(settings));
+    CHECK(settings.Graphics == Graphics::Original);
+
+    Mod("a");
+    auto catalog = ModCatalog::Scan(_folder);
+    CHECK(catalog->Welcome(settings));
+    CHECK(settings.Graphics == Graphics::Enhanced);
+
+    // Known now, also after the settings are read again.
+    settings.Graphics = Graphics::Original;
+    settings = Settings::Parse(settings.Format());
+    CHECK_FALSE(catalog->Welcome(settings));
+    CHECK(settings.Graphics == Graphics::Original);
+
+    // Another new one switches again; a mod switched off isn't new.
+    Mod("b");
+    settings.Mods["a"] = ModState::Off;
+    CHECK(ModCatalog::Scan(_folder)->Welcome(settings));
+    CHECK(settings.Graphics == Graphics::Enhanced);
+    CHECK(settings.StateOf("a") == ModState::Off);
+}
+
 TEST_CASE("ModsTests.ModSettingsRoundTrip")
 {
     Settings settings;

@@ -142,13 +142,14 @@ namespace Mdk::Engine::Render
         ShadowLights Shadows = ShadowLights::Sun;
         Effect Relief = Effect::Off;
         Effect Haze = Effect::Off;
+        Effect Occlusion = Effect::Off;
 #else
         ShadowLights Shadows = ShadowLights::All;
         Effect Relief = Effect::On;
         Effect Haze = Effect::On;
+        Effect Occlusion = Effect::On;
 #endif
         Effect Lights = Effect::On;
-        Effect Occlusion = Effect::On;
 
         bool operator==(const Effects&) const = default;
     };

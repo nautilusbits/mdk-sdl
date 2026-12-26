@@ -55,6 +55,10 @@ namespace Mdk::Game::Mods
 
         static std::shared_ptr<ModCatalog> Scan(const std::string& folder);
 
+        // Notes mods the settings don't know yet as on. They show in the enhanced look only, so it's
+        // switched on with them; once, so that the original one chosen later stays. True: there were some.
+        bool Welcome(Flow::Settings& settings) const;
+
         // The mods the settings leave on, in order.
         std::vector<ModInfo> Enabled(const Flow::Settings& settings) const;
 

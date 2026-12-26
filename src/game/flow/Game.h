@@ -208,6 +208,9 @@ namespace Mdk::Game::Flow
 
         // The program, the GPU and the look, in the log (and the console); the display's line
         // follows with the first frame.
+        // Mods found for the first time switch the settings to the enhanced look, and are saved with them.
+        void WelcomeMods(const std::string& folder);
+
         void LogTechInfo(const Settings& settings);
 
         // The display now; read every frame (no allocation).
