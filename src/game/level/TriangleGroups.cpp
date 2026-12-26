@@ -94,6 +94,7 @@ namespace Mdk::Game::Level
 
     void TriangleGroups::SetFlags(const std::string& arena, Group& group, State state)
     {
+        const auto isSame = group.State == state;
         group.State = state;
 
         // The original keeps the state in the triangles' flags, where the collisions read it.
@@ -104,7 +105,8 @@ namespace Mdk::Game::Level
             flags[t] = (flags[t] & ~StateBits) | static_cast<uint>(group.State);
         }
 
-        if (Changed)
+        // Scripts repeat themselves each tick; a listener may rebuild a mesh.
+        if (Changed && !isSame)
         {
             Changed(arena, group.Number);
         }
@@ -148,8 +150,12 @@ namespace Mdk::Game::Level
                     continue;
                 }
 
-                group->Material = node[1].is_null() ? std::nullopt : std::optional<int>(node[1].get<int>());
-                SetFlags(arena, *group, static_cast<State>(node[0].get<int>()));
+                group->Material = node.at(1).is_null() ? std::nullopt : std::optional<int>(node.at(1).get<int>());
+                SetFlags(arena, *group, static_cast<State>(node.at(0).get<int>()));
+                if (Changed)
+                {
+                    Changed(arena, group->Number);
+                }
             }
         }
     }
@@ -157,7 +163,7 @@ namespace Mdk::Game::Level
     void TriangleGroups::SetMaterial(const std::string& arena, int number, int value)
     {
         auto group = Get(arena, number);
-        if (group == nullptr || number == 0)
+        if (group == nullptr || number == 0 || group->Material == value)
         {
             return;
         }

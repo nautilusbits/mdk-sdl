@@ -118,7 +118,7 @@ namespace Mdk::Game::Objects
                 continue;
             }
 
-            auto look = LookOf(piece.Arena);
+            const auto& look = LookOf(piece.Arena);
             auto center = piece.CenterAt(tick);
             auto orientation = piece.OrientationAt(tick);
             if (piece.Source != nullptr && DrawSwapped(piece, look, center, orientation, bands))
@@ -242,7 +242,14 @@ namespace Mdk::Game::Objects
 
     std::optional<MaterialResolver::Surface> EffectsView::PieceSurface(const Scripts::Debris::Piece& piece, int triangle, const ObjectView::Look& look)
     {
-        return _resolver->Resolve(piece.Materials[triangle], *piece.Names, look.Palette, look.Archives, Pass::DoubleSided);
+        const auto material = piece.Materials[triangle];
+        const auto [found, isNew] = _pieceSurfaces.try_emplace(SurfaceKey(piece.Names, look.Palette.get(), material));
+        if (isNew)
+        {
+            found->second = _resolver->Resolve(material, *piece.Names, look.Palette, look.Archives, Pass::DoubleSided);
+        }
+
+        return found->second;
     }
 
     MaterialResolver::Surface EffectsView::SparkSurface(const Scripts::Debris::Piece& piece, const Formats::Palette& palette,
@@ -265,7 +272,7 @@ namespace Mdk::Game::Objects
             return known->second;
         }
 
-        auto look = LookOf(arena);
+        const auto& look = LookOf(arena);
         _spriteName[0] = texture;
         auto surface = _resolver->Resolve(0, _spriteName, look.Palette, look.Archives, Pass::DoubleSided);
         std::optional<MaterialResolver::Surface> sprite;
@@ -326,7 +333,7 @@ namespace Mdk::Game::Objects
         }
     }
 
-    ObjectView::Look EffectsView::LookOf(const std::string& name)
+    const ObjectView::Look& EffectsView::LookOf(const std::string& name)
     {
         auto found = _looks.find(name);
         if (found != _looks.end())

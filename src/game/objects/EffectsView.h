@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <tuple>
 #include <memory>
 #include <optional>
 #include <span>
@@ -91,6 +92,12 @@ namespace Mdk::Game::Objects
 
         int _mesh;
         std::unordered_map<std::string, ObjectView::Look> _looks;
+
+        // A piece's material: the names (kept alive, so an address is never another list's), the palette, the index.
+        using SurfaceKey = std::tuple<std::shared_ptr<const std::vector<std::string>>, const Formats::Palette*, int>;
+
+        // The pieces' surfaces, found once: hundreds of pieces fly every frame of an explosion.
+        std::map<SurfaceKey, std::optional<Level::MaterialResolver::Surface>> _pieceSurfaces;
         std::vector<Engine::Render::Vertex> _vertices;
         std::vector<Queued> _draws;
         // This frame's piece batches in the order their surfaces (and bands) came, their
@@ -140,6 +147,6 @@ namespace Mdk::Game::Objects
         void AddRibbon(const Scripts::Twister& twister, Engine::Render::DepthBand band);
 
         // The palette and textures an arena's effects draw with.
-        ObjectView::Look LookOf(const std::string& name);
+        const ObjectView::Look& LookOf(const std::string& name);
     };
 }

@@ -324,7 +324,7 @@ namespace Mdk::Game
         bool _flying = false;
         // Photo mode, while it's open: the game waits.
         std::shared_ptr<PhotoMode> _photo;
-        std::shared_ptr<Menu::Fonts> _photoFonts;
+        std::shared_ptr<Menu::Fonts> _overlayFonts;
         // The gamepad's vibration.
         Rumble _rumble;
         float _time = 0;
@@ -453,6 +453,9 @@ namespace Mdk::Game
         // F2 (0x42b520(0)): the game stops and the name is asked, the level's number offered.
         void OpenSnapshot();
 
+        // The save prompt's and photo mode's, made once: their textures live as long as the level.
+        const std::shared_ptr<Menu::Fonts>& OverlayFonts();
+
         // A frame of F2's prompt (on black); Enter saves the level as it was, Esc gives up.
         Flow::Event AskSnapshot(float elapsed, const std::optional<std::string>& screenshot);
 
@@ -520,7 +523,7 @@ namespace Mdk::Game
         void DrawBoard(Vector3 eye, Vector3 forward);
 
         // An arena's palette and textures for its objects (the level's outside the arenas).
-        static Objects::ObjectView::Look ObjectLook(Level::LevelData& level, Looks& looks, const std::string& name);
+        static const Objects::ObjectView::Look& ObjectLook(Level::LevelData& level, Looks& looks, const std::string& name);
 
         // For tests: the objects of Kurt's arena (like the Godot port's --profile).
         static void Profile(Scripts::ScriptRuntime& scripts, float time);

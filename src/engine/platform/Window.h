@@ -122,6 +122,10 @@ namespace Mdk::Engine::Platform
         // Shakes the gamepads (motors 0-1); nothing without one.
         void Rumble(float low, float high, int milliseconds);
 
+        // Collects events for the next PumpEvents: called now and then in long work, or the system takes the
+        // window for hung.
+        void KeepAlive();
+
         // Handles pending events. Returns false when the window closes.
         bool PumpEvents(Input& input);
 

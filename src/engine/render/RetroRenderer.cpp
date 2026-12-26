@@ -306,6 +306,13 @@ namespace Mdk::Engine::Render
         // blended draws.
         Retro::RenderState LitOf(Retro::RenderState state, DepthBand band, int& blended)
         {
+            // Over both bands and all the blended draws.
+            if (state.queue == OnTopQueue)
+            {
+                state.queue += LitBand - SolidQueue + MostBlended;
+                return state;
+            }
+
             const auto isBlended = state.queue == BlendedQueue;
             state.queue += (band == DepthBand::Front ? LitBand : 0) - SolidQueue;
             if (isBlended)

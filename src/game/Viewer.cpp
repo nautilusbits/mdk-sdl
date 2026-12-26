@@ -670,12 +670,6 @@ namespace Mdk::Game
         auto eye = Eye();
         _photo = std::make_shared<PhotoMode>(SceneView().Position, eye.Forward, eye.FieldOfView,
             _kurt->Sniping ? PhotoMode::Subject::Absent : PhotoMode::Subject::Shown);
-        // Kept for the next time: their textures live as long as the level.
-        if (_photoFonts == nullptr)
-        {
-            _photoFonts = std::make_shared<Menu::Fonts>(_renderer, *_ui.Fti, nullptr, _ui.CanvasMods());
-        }
-
         Console::WriteLine("Photo mode");
     }
 
@@ -732,7 +726,7 @@ namespace Mdk::Game
         // Past the view's sides on a wide screen.
         auto size = Menu::ScreenView::Size;
         _ui.View->Fill(RectangleF(-size.X, PhotoHintTop, size.X * 3.f, size.Y - PhotoHintTop), PhotoHintDim);
-        auto& font = *_photoFonts->Small;
+        auto& font = *OverlayFonts()->Small;
         auto y = PhotoHintY;
         for (const auto& line : notice != nullptr ? std::array{*notice, std::string()} : _photo->Hint(_ui.Input()))
         {
@@ -1164,6 +1158,16 @@ namespace Mdk::Game
         Console::WriteLine(std::format("restored hash {}, objects {}", Scripts::Snapshot::Hash(_scripts->Capture()), _scripts->Objects.size()));
     }
 
+    const std::shared_ptr<Menu::Fonts>& Viewer::OverlayFonts()
+    {
+        if (_overlayFonts == nullptr)
+        {
+            _overlayFonts = std::make_shared<Menu::Fonts>(_renderer, *_ui.Fti, nullptr, _ui.CanvasMods());
+        }
+
+        return _overlayFonts;
+    }
+
     void Viewer::OpenSnapshot()
     {
         if (!_scripts->CanSnapshot() || _kurt->Sniping)
@@ -1175,7 +1179,7 @@ namespace Mdk::Game
         auto name = std::to_string(GameState::IndexOf(_level->Number) + 1);
         auto json = _scripts->Capture();
         Console::WriteLine(std::format("snapshot hash {}, objects {}", Scripts::Snapshot::Hash(json), _scripts->Objects.size()));
-        _snapshotPrompt = std::make_shared<Menu::SavePrompt>(_ui, std::make_shared<Menu::Fonts>(_renderer, *_ui.Fti, nullptr, _ui.CanvasMods()),
+        _snapshotPrompt = std::make_shared<Menu::SavePrompt>(_ui, OverlayFonts(),
             SaveGames::In(_ui.UserFolder()), SnapshotSave(json), name);
         _ui.Window().CaptureMouse(Capture::Off);
     }
@@ -1421,7 +1425,7 @@ namespace Mdk::Game
         }
     }
 
-    ObjectView::Look Viewer::ObjectLook(LevelData& level, Looks& looks, const std::string& name)
+    const ObjectView::Look& Viewer::ObjectLook(LevelData& level, Looks& looks, const std::string& name)
     {
         auto found = looks.find(name);
         if (found != looks.end())

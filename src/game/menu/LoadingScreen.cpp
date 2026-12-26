@@ -3,6 +3,7 @@
 #include <format>
 
 #include "core/Files.h"
+#include "engine/platform/Window.h"
 #include "engine/render/Renderer.h"
 #include "formats/BetaDemo.h"
 #include "formats/Fti.h"
@@ -61,6 +62,7 @@ namespace Mdk::Game::Menu
         renderer.Panorama = std::nullopt;
         renderer.Lighting = std::nullopt;
         _ui.Present(std::nullopt);
+        _ui.Window().KeepAlive();
         renderer.Panorama = sky;
         renderer.Lighting = light;
     }

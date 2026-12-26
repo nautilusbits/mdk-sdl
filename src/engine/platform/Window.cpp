@@ -301,6 +301,8 @@ namespace Mdk::Engine::Platform
         }
     }
 
+    void Window::KeepAlive() { SDL_PumpEvents(); }
+
     bool Window::PumpEvents(Input& input)
     {
         input.BeginFrame();
