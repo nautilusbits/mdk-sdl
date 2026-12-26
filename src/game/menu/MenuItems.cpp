@@ -1068,7 +1068,7 @@ namespace Mdk::Game::Menu
         auto hdItems = HdTextures::HdMenu::Items(HdTextures::HdMenu::Current());
         if (std::find(hdItems.begin(), hdItems.end(), HdTextures::HdItem::Make) != hdItems.end())
         {
-            AddItem("Make HD textures", [this, back] { ShowHdTextures([this, back] { ShowMods(back); }); });
+            AddItem("Make HD textures", [this, back] { AskUpscaler([this, back] { ShowMods(back); }); });
         }
 
         // Android: pick the MDK folder again (new or changed files, HD textures made on a PC).
@@ -1083,6 +1083,25 @@ namespace Mdk::Game::Menu
         }
 
         EndPage(back);
+    }
+
+    void MenuItems::AskUpscaler(std::function<void()> back)
+    {
+        const auto source = _ui.Settings().Upscaler();
+        if (source == Engine::Upscale::UpscalerSource::Default())
+        {
+            ShowHdTextures(back);
+            return;
+        }
+
+        ClearPage();
+        _back = back;
+        AddTitle("Run another upscaler?");
+        const auto& url = source.Url;
+        AddTitle(url.length() > MaxModName ? url.substr(0, MaxModName) + "..." : url);
+        AddTitle("settings.cfg names this program");
+        AddItem("Download and run it", [this, back] { ShowHdTextures(back); });
+        AddItem("Back", back);
     }
 
     void MenuItems::ShowHdTextures(std::function<void()> back)

@@ -388,6 +388,9 @@ namespace Mdk::Game::Menu
         // makes them) and, on Android, the import of the MDK folder again.
         void ShowMods(std::function<void()> back);
 
+        // A program settings.cfg names (someone else's file, perhaps) runs only when the player agrees.
+        void AskUpscaler(std::function<void()> back);
+
         // Makes the HD textures (HdGenerator, minutes on a GPU) while showing its progress;
         // leaving the page cancels it.
         void ShowHdTextures(std::function<void()> back);
