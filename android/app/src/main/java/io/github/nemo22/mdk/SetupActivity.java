@@ -77,7 +77,10 @@ public final class SetupActivity extends Activity {
         String files = external != null ? external.getAbsolutePath() : getFilesDir().getAbsolutePath();
         DataSetup setup = new DataSetup(this, new File(files, DATA_FOLDER).getPath(), files);
         this.setup = setup;
-        SetupMode mode = SetupMode.values()[getIntent().getIntExtra(MODE_EXTRA, SetupMode.START.ordinal())];
+        // The activity is exported: another app's extras count for nothing, only a waiting game's do.
+        int asked = closed != null ? getIntent().getIntExtra(MODE_EXTRA, SetupMode.START.ordinal()) : SetupMode.START.ordinal();
+        SetupMode[] modes = SetupMode.values();
+        SetupMode mode = asked >= 0 && asked < modes.length ? modes[asked] : SetupMode.START;
         Backdrop.show(this);
         new Thread(() -> run(setup, mode)).start();
     }
@@ -94,6 +97,7 @@ public final class SetupActivity extends Activity {
             runOnUiThread(this::finish);
             CompletableFuture<Void> wait = closed;
             if (wait != null) {
+                closed = null;
                 wait.complete(null);
             }
         }
