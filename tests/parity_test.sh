@@ -11,8 +11,9 @@ LOOK=${1:-original}
 OUT=${OUT:-${TMPDIR:-/tmp}/mdk_parity}/$LOOK
 JOBS=${JOBS:-3}
 LIMIT=${LIMIT:-0.05}
-# The panorama at texel edges, seen in many mirrors at once.
-MIRROR_LIMIT=${MIRROR_LIMIT:-0.4}
+# The panorama at texel edges, seen in many mirrors at once, and the seams the reference draws over them
+# (it stacked coplanar triangles by size, not in the original's order).
+MIRROR_LIMIT=${MIRROR_LIMIT:-1.2}
 PYTHON=${PYTHON:-python}
 rm -rf "$OUT"
 mkdir -p "$OUT/user"
