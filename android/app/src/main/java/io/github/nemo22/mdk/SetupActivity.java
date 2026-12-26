@@ -47,7 +47,8 @@ public final class SetupActivity extends Activity {
     private static volatile String token;
 
     private DataSetup setup;
-    private boolean isAsked;
+    /** The wait this screen ends, when the game asked for it. */
+    private CompletableFuture<Void> waited;
 
     /** Options' "Import from folder" (SDL's thread): returns once it's done or cancelled. */
     static void reimport(String inPlace) {
@@ -85,7 +86,8 @@ public final class SetupActivity extends Activity {
         DataSetup setup = new DataSetup(this, new File(files, DATA_FOLDER).getPath(), files);
         this.setup = setup;
         // Another app's extras count for nothing, only the waiting game's do.
-        isAsked = token != null && token.equals(getIntent().getStringExtra(TOKEN_EXTRA));
+        boolean isAsked = token != null && token.equals(getIntent().getStringExtra(TOKEN_EXTRA));
+        waited = isAsked ? closed : null;
         SetupMode mode = isAsked ? SetupMode.values()[getIntent().getIntExtra(MODE_EXTRA, SetupMode.START.ordinal())] : SetupMode.START;
         Backdrop.show(this);
         new Thread(() -> run(setup, mode)).start();
@@ -101,11 +103,8 @@ public final class SetupActivity extends Activity {
             Dialogs.tell(this, new Prompt(STOPPED_TITLE, typeName(e) + ": " + text));
         } finally {
             runOnUiThread(this::finish);
-            CompletableFuture<Void> wait = closed;
-            if (wait != null && isAsked) {
-                closed = null;
-                token = null;
-                wait.complete(null);
+            if (waited != null) {
+                waited.complete(null);
             }
         }
     }

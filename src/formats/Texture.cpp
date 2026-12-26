@@ -30,13 +30,14 @@ namespace Mdk::Formats
         }
 
         // Each frame is in the file, or a change of 2 offsets there: a made up count asks for no memory.
-        auto size = width * height;
-        const auto frameBytes = (kind & Deltas) != 0 ? static_cast<long long>(ChangeOffsets) : size;
-        if (frameBytes * count > std::ssize(bytes) + frameBytes)
+        const auto pixels = static_cast<long long>(width) * height;
+        const auto frameBytes = (kind & Deltas) != 0 ? ChangeOffsets : pixels;
+        if (pixels > std::ssize(bytes) || frameBytes * count > std::ssize(bytes) + frameBytes)
         {
             throw InvalidDataException(std::format("Texture {} of {} frames, more than the file", name, count));
         }
 
+        const auto size = static_cast<int>(pixels);
         auto indices = (kind & Deltas) != 0
             ? ApplyDeltas(bytes, offset + 8, size, count)
             : Bin::Slice(bytes, offset + 8, size * count);

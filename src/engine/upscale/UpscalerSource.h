@@ -22,5 +22,8 @@ namespace Mdk::Engine::Upscale
 
         // Whose server it's from, to ask the user by: "github.com"; a local path as it is.
         std::string Host() const;
+
+        // What follows the host: "/owner/project/up.zip"; "" for a local path.
+        std::string PathOf() const;
     };
 }

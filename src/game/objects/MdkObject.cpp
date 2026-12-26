@@ -182,8 +182,8 @@ namespace Mdk::Game::Objects
             AnimationTime = static_cast<float>(AnimationEndFrame);
         }
 
-        // A file's speed or a save's rate below 0, or not a number.
-        if (!(AnimationTime >= 0.f))
+        // A file's speed or a save's rate below 0, not a number, or beyond all frames (a step is a part of one).
+        if (!(AnimationTime >= 0.f && AnimationTime < 2.f * count))
         {
             AnimationTime = 0.f;
         }

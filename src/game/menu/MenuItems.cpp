@@ -1100,6 +1100,10 @@ namespace Mdk::Game::Menu
         // A long one keeps its end: there's the owner's name ("...evil.example").
         const auto host = source.Host();
         AddTitle(host.length() > MaxModName ? "..." + host.substr(host.length() - MaxModName) : host);
+
+        // The path tells apart the many owners of one server ("/xinntao/Real-ESRGAN/...").
+        const auto path = source.PathOf();
+        AddTitle(path.length() > MaxModName ? path.substr(0, MaxModName) + "..." : path);
         AddTitle("settings.cfg names this program");
         AddItem("Download and run it", [this, back] { ShowHdTextures(back); });
         AddItem("Back", back);

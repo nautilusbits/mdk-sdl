@@ -181,6 +181,10 @@ TEST_CASE("FormatTests.RefusesMoreFramesThanTheFile")
     file.resize(file.size() + 256 * 256);
 
     CHECK_THROWS(Texture::ParseAnimated("A", file, 0, 0));
+
+    // 49152 x 49152 is negative in 32 bits.
+    const std::vector<byte> vast{16, 0, 0, 0, 0, 0xC0, 0, 0xC0};
+    CHECK_THROWS(Texture::ParseAnimated("A", vast, 0, 0));
 }
 
 // A damaged font: glyphs that don't lie in the file are left out, the others stay.

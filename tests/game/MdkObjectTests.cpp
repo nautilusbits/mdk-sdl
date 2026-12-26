@@ -3,6 +3,7 @@
 #include "game/objects/MdkObject.h"
 
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -56,21 +57,27 @@ TEST_CASE("MdkObjectTests.PartBoundsAreThreadSafe")
 }
 
 // A crafted save's rate or a file's speed below 0: the frame stays one of the animation's.
-TEST_CASE("MdkObjectTests.BackwardsAnimationStaysInBounds")
+TEST_CASE("MdkObjectTests.WildAnimationStaysInBounds")
 {
     auto animation = std::make_shared<ModelAnimation>();
     animation->FrameCount = 3;
     animation->RootMotion = {Vector3::Zero(), Vector3::Zero(), Vector3::Zero()};
-    MdkObject object;
-    object.Animation = animation;
-    object.AnimationEndFrame = 1000;
-    object.AnimationRate = -100.f;
-
-    for (int i = 0; i < 5; i++)
+    for (const auto rate : {-100.f, 1e30f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
     {
-        object.AdvanceAnimation(0.1f);
-        CHECK(object.AnimationFrame >= 0);
-        CHECK(object.AnimationFrame < animation->FrameCount);
+        CAPTURE(rate);
+        MdkObject object;
+        object.Animation = animation;
+        object.AnimationEndFrame = 1000;
+        object.Flags = MdkObject::FlagLoop;
+        object.AnimationRate = rate;
+        for (int i = 0; i < 5; i++)
+        {
+            object.AdvanceAnimation(0.1f);
+            CHECK(object.AnimationFrame >= 0);
+            CHECK(object.AnimationFrame < animation->FrameCount);
+            CHECK(object.AnimationTime >= 0.f);
+            CHECK(object.AnimationTime <= animation->FrameCount);
+        }
     }
 }
 

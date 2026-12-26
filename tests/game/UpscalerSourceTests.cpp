@@ -137,5 +137,7 @@ TEST_CASE("UpscalerSourceTests.HostIsTheServers")
     CHECK(UpscalerSource::Default().Host() == "github.com");
     CHECK(UpscalerSource{"https://github.com@evil.example:8080/a@b.zip", ""}.Host() == "evil.example:8080");
     CHECK(UpscalerSource{"https://evil.example?github.com/", ""}.Host() == "evil.example");
+    CHECK(UpscalerSource{"https://github.com/evil/up.zip", ""}.PathOf() == "/evil/up.zip");
+    CHECK(UpscalerSource{"C:/tools/up.zip", ""}.PathOf().empty());
     CHECK(UpscalerSource{"C:/tools/up.zip", ""}.Host() == "C:/tools/up.zip");
 }
