@@ -12,6 +12,7 @@
 #include "game/collision/ArenaSpace.h"
 #include "game/kurt/Kurt.h"
 #include "game/kurt/KurtShadow.h"
+#include "game/mods/ModSkin.h"
 
 namespace Mdk::Game::Level
 {
@@ -22,7 +23,6 @@ namespace Mdk::Game::Mods
 {
     class BlockCache;
     class ModFiles;
-    class ModSkin;
 }
 
 namespace Mdk::Game::Kurt
@@ -44,10 +44,26 @@ namespace Mdk::Game::Kurt
         // Whether the file has a sprite's animation (or one that stands for it): the sprite's isn't drawn.
         bool Has(const std::string& animation) const;
 
+        // Where Kurt stands and looks: his feet, his yaw and the view's way down (degrees; up: negative).
+        struct Stance
+        {
+            Vector3 Feet;
+            float Yaw = 0.f;
+            float Down = 0.f;
+        };
+
         // Queues Kurt in a frame of the sprite's animation, at a game time (seconds): on the space's floor, or
         // in a ride's place (OnDeck); false: the file hasn't it.
-        bool Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw, Collision::ArenaSpace& space,
+        bool Draw(const Kurt& kurt, const std::string& animation, int frame, const Stance& stance, Collision::ArenaSpace& space,
             float time, const std::optional<Matrix4x4>& ride);
+
+        // How far down a clip's gun points for a view's way down (degrees): with the view where he holds
+        // it up, as the sprite's, which always faced the camera; level where it hangs (running) or he
+        // does something else.
+        static float AimOf(std::string_view clip, float down);
+
+        // What follows the view, the gun by all of it: his trunk leans by a part, his arm by the rest.
+        static std::vector<Mods::ModSkin::Turn> Aiming(float down);
 
         // A rider's place: on the board's deck, this high in it, leaning and pulled to the eye with it.
         static Matrix4x4 OnDeck(const Matrix4x4& board, float deck) { return Matrix4x4::CreateTranslation(0.f, 0.f, deck) * board; }
@@ -94,17 +110,26 @@ namespace Mdk::Game::Kurt
         // chute is gone at once.
         static float FadeOf(std::string_view from, std::string_view to);
 
-        // A muzzle flash: K_MUZZF's frame, and where.
+        // A muzzle flash: K_MUZZF's frame, where, and the way the gun points.
         struct Flash
         {
             int Frame = 0;
             Vector3 At;
+            Vector3 Along;
         };
 
         // The flash of the last frame drawn; none when the gun doesn't show one.
         std::optional<Flash> FlashOf(const Kurt& kurt, int frame) const;
 
     private:
+        // The clips he holds the gun up in.
+        static constexpr std::array<std::string_view, 5> Aimed{"K_STILL", "K_SHOT", "K_RUNFIR", "K_SIDE", "K_TRN45"};
+        // The gun's most, up or down: past it the arm would go through him.
+        static constexpr float MaxAim = 60.f;
+        // The trunk's part of it.
+        static constexpr float TrunkShare = 0.35f;
+        // The gun eases to a new way by e in this long (seconds).
+        static constexpr float AimEase = 0.05f;
         // The joint at the gun's end.
         static constexpr const char* Muzzle = "MUZZLE";
         static constexpr const char* Hips = "ABDOMEN";
@@ -112,6 +137,7 @@ namespace Mdk::Game::Kurt
         static constexpr std::array<const char*, 2> Balls{"TOE-L", "TOE-R"};
         static constexpr float SoleBelow = 0.08f;
         static constexpr float MaxLift = 1.f;
+        static constexpr float ShadowRise = 3.f;
         // The slope moves what is under the knees in full, what is over the hips not at all.
         static constexpr float KneeHeight = 1.25f;
         static constexpr float HipHeight = 2.3f;
@@ -154,6 +180,8 @@ namespace Mdk::Game::Kurt
         int _mesh = 0;
         std::vector<Batch> _batches;
         std::vector<Engine::Render::Vertex> _vertices;
+        // The triangles' corners in the world that cast his shadow.
+        std::vector<Vector3> _body;
         // Whether an animation is a run, firing or not.
         static bool Runs(std::string_view clip) { return clip == "K_RUN" || clip == "K_RUNFIR"; }
 
@@ -166,11 +194,14 @@ namespace Mdk::Game::Kurt
         // His place on the floor: lying along it, or lifted by a foot under it.
         Matrix4x4 OnFloor(const Kurt& kurt, Vector3 feet, float yaw, Collision::ArenaSpace& space, float share);
 
-        // The spot under him, on the floor or what he stands on (a lift, a crate).
+        // His shadow, on the floor or what he stands on (a lift, a crate).
         void Shade(const Kurt& kurt, Vector3 feet, Collision::ArenaSpace& space);
 
         // How much of an ease this frame makes; all of it after a pause or a jump in time.
         float EaseShare(float time);
+
+        // The same for an ease of another length (seconds) than FloorEase.
+        static float Eased(float share, float length) { return 1.f - MathF::Pow(1.f - share, FloorEase / length); }
 
         // The most his place or a foot needs, the model posed and placed. On a slope the game's own
         // feet are under the floor: counted by the feet alone, he rose with each step.
@@ -192,6 +223,8 @@ namespace Mdk::Game::Kurt
         // The floor's normal his lying body follows.
         Vector3 _leaning = Vector3::UnitZ();
         float _eased = 0.f;
+        // How far down his gun points (degrees).
+        float _aim = 0.f;
         // The last frame's place in the world.
         Matrix4x4 _world;
     };

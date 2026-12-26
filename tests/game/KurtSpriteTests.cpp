@@ -138,6 +138,32 @@ TEST_CASE("KurtSpriteTests.AFootUnderTheFloorLiftsTheModel")
     CHECK(KurtModel::Lift(10.f, 14.f) == 1.f);
 }
 
+// Looking up or down, the 3D Kurt's gun stayed level: the sprite's seemed to aim where he looked.
+TEST_CASE("KurtSpriteTests.TheModelsGunFollowsTheView")
+{
+    for (const auto* clip : {"K_STILL", "K_SHOT", "K_RUNFIR", "K_SIDE"})
+    {
+        CAPTURE(clip);
+        CHECK(KurtModel::AimOf(clip, -30.f) == -30.f);
+        CHECK(KurtModel::AimOf(clip, 40.f) == 40.f);
+        CHECK(KurtModel::AimOf(clip, 89.f) < 89.f);
+    }
+
+    CHECK(KurtModel::AimOf("K_RUN", 40.f) == 0.f);
+    CHECK(KurtModel::AimOf("K_IDLE", 40.f) == 0.f);
+
+    // The gun turns by all of it, the trunk by less.
+    auto gun = 0.f;
+    const auto turns = KurtModel::Aiming(40.f);
+    for (const auto& turn : turns)
+    {
+        gun += turn.Down;
+    }
+
+    CHECK(gun == doctest::Approx(40.f));
+    CHECK(turns.front().Down < 20.f);
+}
+
 // Running uphill, the 3D Kurt hopped: a foot ahead went under the slope and lifted all of him.
 // His legs follow the slope, his body stays.
 TEST_CASE("KurtSpriteTests.TheModelsFeetFollowTheSlope")

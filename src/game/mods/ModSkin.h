@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -51,6 +52,16 @@ namespace Mdk::Game::Mods
         // The vertices in an animation's frame, between two for a fraction; past the last, the last.
         const std::vector<Vector3>& Pose(const std::string& clip, float frame);
 
+        // Joints tipped forward (degrees, up: negative) about where one of them is in the pose.
+        //    o──      o
+        //    |    ─►  |╲
+        struct Turn
+        {
+            std::span<const char* const> Joints;
+            const char* About = "";
+            float Down = 0.f;
+        };
+
         // An animation's frame with a share of another's same frame, and of the pose kept by Keep.
         //   Clip ─(OtherShare)─ Other ─(KeptShare)─ the kept pose
         struct Mix
@@ -60,12 +71,14 @@ namespace Mdk::Game::Mods
             std::string Other;
             float OtherShare = 0.f;
             float KeptShare = 0.f;
+            // Then, in order, joints turned on (the arm after the view).
+            std::vector<Turn> Turns;
         };
 
         const std::vector<Vector3>& Pose(const Mix& mix);
 
-        // Keeps the last pose, to fade from it.
-        void Keep() { _kept = _moves; }
+        // Keeps the last pose, its turns apart, to fade from it.
+        void Keep() { _kept = _untipped; }
 
         // Where a joint is in the last pose; none without one of that name.
         std::optional<Vector3> At(const std::string& joint) const;
@@ -102,6 +115,7 @@ namespace Mdk::Game::Mods
         std::vector<Matrix4x4> _partMoves;
         std::vector<Matrix4x4> _moves;
         std::vector<Vector3> _posed;
+        std::vector<Matrix4x4> _untipped;
         std::vector<Matrix4x4> _kept;
 
         // A glTF transform (Y up) between MDK coordinates (Z up).
@@ -112,6 +126,9 @@ namespace Mdk::Game::Mods
 
         // A joint's way in an animation's frame, between two for a fraction; past the last, the last.
         static Matrix4x4 Way(const Clip& clip, float frame, size_t joint);
+
+        // Turns joints of the last pose on.
+        void Tip(const Turn& turn);
 
         // The vertices moved by _moves.
         const std::vector<Vector3>& Blend();

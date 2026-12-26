@@ -1,3 +1,4 @@
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -130,6 +131,24 @@ TEST_CASE("ModSkinTests.MixesClips")
     skin->Keep();
     Near(Vector3(1, 0, 9.5f), skin->Pose({.Clip = "K_FALL", .KeptShare = 0.5f})[1]);
     Near(Vector3(1, 0, 13), skin->Pose("K_FALL", 0.f)[1]);
+}
+
+// The arm after the view: a joint tipped down about its own place, the kept pose without it.
+TEST_CASE("ModSkinTests.TipsJoints")
+{
+    auto scene = Skinned("MUZZLE");
+    scene.Meshes[0].Joints[1].Bind = Matrix4x4::CreateTranslation(0, -5, 0);
+    scene.Meshes[0].Clips = {{"K_SHOT", {std::vector<Matrix4x4>(2, Matrix4x4::Identity())}}};
+    auto skin = ModSkin::Of(scene);
+    REQUIRE(skin != nullptr);
+    Near(Vector3(1, 0, 5), skin->Pose("K_SHOT", 0.f)[1]);
+
+    static constexpr std::array Gun{"MUZZLE", "NOT THERE"};
+    const ModSkin::Mix down{.Clip = "K_SHOT", .Turns = {{Gun, "MUZZLE", 90.f}}};
+    Near(Vector3(0, 0, 4), skin->Pose(down)[1]);
+
+    skin->Keep();
+    Near(Vector3(1, 0, 5), skin->Pose({.Clip = "K_SHOT", .KeptShare = 1.f})[1]);
 }
 
 // Animations without a frame, and a skin without a triangle, have nothing to show.

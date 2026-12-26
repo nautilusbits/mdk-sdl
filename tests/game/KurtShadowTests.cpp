@@ -49,5 +49,36 @@ TEST_CASE("KurtShadowTests.FadesWithHeight")
     CHECK(KurtShadow::Darkness(0.f) > KurtShadow::Darkness(5.f));
     CHECK(KurtShadow::Darkness(KurtShadow::FadeHeight) == 0.f);
     CHECK(KurtShadow::Darkness(-1.f) == KurtShadow::Darkness(0.f));
-    CHECK(KurtShadow::Radius(10.f) > KurtShadow::Radius(0.f));
+}
+
+// A spot was hard to see on most floors: the body's own outline, along the light, from the feet on.
+TEST_CASE("KurtShadowTests.CastsTheBodysOutline")
+{
+    // A pole of height 2 and width 0.4, light going down and to +X.
+    const Vector3 feet(10.f, 5.f, 3.f);
+    const Vector3 side(0.f, 0.2f, 0.f);
+    const Vector3 up(0.f, 0.f, 2.f);
+    const std::vector pole{feet - side, feet + side, feet + side + up, feet - side, feet + side + up, feet - side + up};
+    std::vector<byte> cover;
+
+    const auto patch = KurtShadow::Cast(pole, feet, Vector3(1.f, 0.f, -1.f), cover);
+
+    REQUIRE(cover.size() == KurtShadow::ImageSide * KurtShadow::ImageSide);
+    const auto at = [&](float x, float y)
+    {
+        const auto texel = [&](float a, float middle) { return static_cast<int>(((a - middle) / patch.Radius + 1.f) * KurtShadow::ImageSide / 2.f); };
+        return static_cast<int>(cover[texel(y, patch.Middle.Y) * KurtShadow::ImageSide + texel(x, patch.Middle.X)]);
+    };
+
+    CHECK(patch.Middle.X == doctest::Approx(11.f));
+    CHECK(at(10.2f, 5.f) == 255);
+    CHECK(at(11.8f, 5.f) == 255);
+    CHECK(at(11.f, 5.6f) == 0);
+    CHECK(at(9.95f, 5.f) < 255);
+}
+
+TEST_CASE("KurtShadowTests.NothingCastsNothing")
+{
+    std::vector<byte> cover;
+    CHECK(KurtShadow::Cast({}, Vector3::Zero(), Vector3(0.f, 0.f, -1.f), cover).Radius == 0.f);
 }

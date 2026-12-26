@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 
+#include "game/Angles.h"
 #include "game/mods/ModCatalog.h"
 
 namespace Mdk::Game::Mods
@@ -252,7 +253,33 @@ namespace Mdk::Game::Mods
             _moves[j] = fades ? Matrix4x4::Lerp(way, _kept[j], mix.KeptShare) : way;
         }
 
+        _untipped = _moves;
+        for (const auto& turn : mix.Turns)
+        {
+            Tip(turn);
+        }
+
         return Blend();
+    }
+
+    void ModSkin::Tip(const Turn& turn)
+    {
+        const auto about = At(turn.About);
+        if (!about || turn.Down == 0.f)
+        {
+            return;
+        }
+
+        const auto way = Matrix4x4::CreateTranslation(*about * -1.f) * Matrix4x4::CreateRotationY(DegreesToRadians(turn.Down))
+            * Matrix4x4::CreateTranslation(*about);
+        for (const auto* name : turn.Joints)
+        {
+            const auto found = _points.find(name);
+            if (found != _points.end())
+            {
+                _moves[found->second.first] = _moves[found->second.first] * way;
+            }
+        }
     }
 
     Matrix4x4 ModSkin::Way(const Clip& clip, float frame, size_t joint)

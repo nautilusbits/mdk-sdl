@@ -4,6 +4,8 @@
 #include <array>
 #include <limits>
 
+#include "game/level/EnhancedLook.h"
+
 namespace Mdk::Game::Kurt
 {
     using Engine::Render::Material;
@@ -11,30 +13,99 @@ namespace Mdk::Game::Kurt
 
     constexpr int QuadCorners = 6;
 
+    constexpr int Channels = 4;
+    constexpr byte Full = std::numeric_limits<byte>::max();
+
     KurtShadow::KurtShadow(Engine::Render::Renderer& renderer)
-        : _renderer(renderer), _image(renderer.CreateImage(ImageSide, ImageSide, Spot())),
-          _mesh(renderer.CreateDynamicMesh(Cells * Cells * QuadCorners))
+        : _renderer(renderer), _mesh(renderer.CreateDynamicMesh(Cells * Cells * QuadCorners)),
+          _rgba(ImageSide * ImageSide * Channels, Full)
     {
+        _image = renderer.CreateImage(ImageSide, ImageSide, _rgba);
     }
 
-    std::vector<byte> KurtShadow::Spot()
+    KurtShadow::Patch KurtShadow::Cast(std::span<const Vector3> body, Vector3 feet, Vector3 light, std::vector<byte>& cover)
     {
-        constexpr int Channels = 4;
-        constexpr float Full = std::numeric_limits<byte>::max();
-        std::vector<byte> rgba(ImageSide * ImageSide * Channels, std::numeric_limits<byte>::max());
-        for (auto y = 0; y < ImageSide; y++)
+        // Down the light to the feet's height.
+        const auto flat = [&](Vector3 p) { return Vector2(p.X, p.Y) - Vector2(light.X, light.Y) * ((p.Z - feet.Z) / light.Z); };
+        cover.assign(ImageSide * ImageSide, 0);
+        if (body.empty())
         {
-            for (auto x = 0; x < ImageSide; x++)
-            {
-                const auto at = (Vector2(x + 0.5f, y + 0.5f) / static_cast<float>(ImageSide) - Vector2(0.5f, 0.5f)) * 2.f;
-                const auto in = MathF::Max(1.f - at.Length(), 0.f);
-
-                // Smooth at the rim and in the middle.
-                rgba[(y * ImageSide + x) * Channels + 3] = static_cast<byte>(in * in * (3.f - 2.f * in) * Full);
-            }
+            return Patch{feet, 0.f};
         }
 
-        return rgba;
+        auto low = flat(body.front());
+        auto high = low;
+        for (const auto& p : body)
+        {
+            const auto at = flat(p);
+            low = Vector2(MathF::Min(low.X, at.X), MathF::Min(low.Y, at.Y));
+            high = Vector2(MathF::Max(high.X, at.X), MathF::Max(high.Y, at.Y));
+        }
+
+        // A free rim for the softening.
+        constexpr float Rim = static_cast<float>(ImageSide) / (ImageSide - 4 * (Soft + 1));
+        const auto middle = (low + high) * 0.5f;
+        const auto radius = MathF::Min(MathF::Max(high.X - low.X, high.Y - low.Y) * 0.5f * Rim, MaxRadius);
+        const auto texel = [&](Vector3 p) { return ((flat(p) - middle) / radius + Vector2(1.f, 1.f)) * (ImageSide * 0.5f); };
+        for (size_t i = 0; i + 2 < body.size(); i += 3)
+        {
+            Fill(texel(body[i]), texel(body[i + 1]), texel(body[i + 2]), cover);
+        }
+
+        Soften(cover);
+        return Patch{Vector3(middle.X, middle.Y, feet.Z), radius};
+    }
+
+    void KurtShadow::Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover)
+    {
+        const auto edge = [](Vector2 from, Vector2 to, Vector2 p) { return (to.X - from.X) * (p.Y - from.Y) - (to.Y - from.Y) * (p.X - from.X); };
+        const auto area = edge(a, b, c);
+        const auto first = [](float at) { return Math::Clamp(static_cast<int>(MathF::Floor(at)), 0, ImageSide - 1); };
+        const auto [left, right] = std::minmax({a.X, b.X, c.X});
+        const auto [top, bottom] = std::minmax({a.Y, b.Y, c.Y});
+        for (auto y = first(top); y <= first(bottom); y++)
+        {
+            for (auto x = first(left); x <= first(right); x++)
+            {
+                // Either side out: a body's back faces cast as its front ones.
+                const Vector2 p(x + 0.5f, y + 0.5f);
+                const auto inside = edge(a, b, p) * area >= 0.f && edge(b, c, p) * area >= 0.f && edge(c, a, p) * area >= 0.f;
+                if (inside && area != 0.f)
+                {
+                    cover[y * ImageSide + x] = Full;
+                }
+            }
+        }
+    }
+
+    void KurtShadow::Soften(std::vector<byte>& cover)
+    {
+        constexpr int Width = 2 * Soft + 1;
+        const auto along = [&](int step, int line)
+        {
+            for (auto l = 0; l < ImageSide; l++)
+            {
+                std::array<int, ImageSide> was;
+                for (auto i = 0; i < ImageSide; i++)
+                {
+                    was[i] = cover[l * line + i * step];
+                }
+
+                for (auto i = 0; i < ImageSide; i++)
+                {
+                    auto sum = 0;
+                    for (auto k = std::max(i - Soft, 0); k <= std::min(i + Soft, ImageSide - 1); k++)
+                    {
+                        sum += was[k];
+                    }
+
+                    cover[l * line + i * step] = static_cast<byte>(sum / Width);
+                }
+            }
+        };
+
+        along(1, ImageSide);
+        along(ImageSide, 1);
     }
 
     void KurtShadow::Lay(Vector3 middle, float radius, const FloorAt& floor, std::vector<Vertex>& vertices)
@@ -83,7 +154,7 @@ namespace Mdk::Game::Kurt
         }
     }
 
-    void KurtShadow::Draw(Vector3 feet, float height, const FloorAt& floor)
+    void KurtShadow::Draw(std::span<const Vector3> body, Vector3 feet, float height, const FloorAt& floor)
     {
         const auto dark = Darkness(height);
         if (!_image || dark <= 0.f)
@@ -91,11 +162,24 @@ namespace Mdk::Game::Kurt
             return;
         }
 
-        Lay(feet, Radius(height), floor, _vertices);
+        const auto patch = Cast(body, feet, Level::EnhancedLook::SunDirection(), _cover);
+        if (patch.Radius <= 0.f)
+        {
+            return;
+        }
+
+        Lay(patch.Middle, patch.Radius, floor, _vertices);
         if (_vertices.empty())
         {
             return;
         }
+
+        for (size_t i = 0; i < _cover.size(); i++)
+        {
+            _rgba[i * Channels + Channels - 1] = _cover[i];
+        }
+
+        _renderer.UpdateTexture(*_image, ImageSide, ImageSide, _rgba);
 
         const Material material(*_image, Material::None, Vector4(0.f, 0.f, 0.f, dark), 1, Engine::Render::Pass::Blended, 0.f,
             Engine::Render::Shading::Image, Engine::Render::Blend::Alpha, 1);

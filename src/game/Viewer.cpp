@@ -1049,8 +1049,7 @@ namespace Mdk::Game
         _fire->AddTrails(_scripts->Effects->All(), _blend->Tick());
         if (muzzle)
         {
-            const auto yaw = DegreesToRadians(_blend->Yaw);
-            _fire->AddMuzzle(muzzle->At, Vector3(MathF::Cos(yaw), MathF::Sin(yaw), 0.f), muzzle->Frame);
+            _fire->AddMuzzle(muzzle->At, muzzle->Along, muzzle->Frame);
         }
 
         using Engine::Render::NearFade;
@@ -1095,7 +1094,10 @@ namespace Mdk::Game
             ride = Kurt::KurtModel::OnDeck(*ride, _kurt->Feet.Z - _scripts->Rides->Ridden->Position.Z);
         }
 
-        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, _blend->Feet, _blend->Yaw, *_space, static_cast<float>(_time), ride))
+        // Photo mode's camera flies on its own: his aim stays with the one behind him.
+        const auto down = RadiansToDegrees(MathF::Asin(Math::Clamp(-_follow->Forward.Z, -1.f, 1.f)));
+        const Kurt::KurtModel::Stance stance{_blend->Feet, _blend->Yaw, down};
+        if (_model == nullptr || !seen || !_model->Draw(*_kurt, animation, frame, stance, *_space, static_cast<float>(_time), ride))
         {
             _sprite->Draw(*_kurt, _blend->Feet, camera, eye.Forward, eye.Up, eye.FieldOfView, *_space);
             return std::nullopt;

@@ -72,9 +72,10 @@ namespace Mdk::Game::Kurt
 
     bool KurtModel::Has(const std::string& animation) const { return _skin->Has(ClipOf(animation)); }
 
-    bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, Vector3 feet, float yaw,
+    bool KurtModel::Draw(const Kurt& kurt, const std::string& animation, int frame, const Stance& stance,
         Collision::ArenaSpace& space, float time, const std::optional<Matrix4x4>& ride)
     {
+        const auto& [feet, yaw, down] = stance;
         const auto clip = ClipOf(animation);
         if (!_skin->Has(clip))
         {
@@ -101,8 +102,11 @@ namespace Mdk::Game::Kurt
         mix.KeptShare = _fading ? FadeShare(time - _since, _fade) : 0.f;
         _fading = mix.KeptShare > 0.f;
 
-        const auto& posed = _skin->Pose(mix);
         const auto share = EaseShare(time);
+        _aim += (AimOf(clip, down) - _aim) * Eased(share, AimEase);
+        mix.Turns = Aiming(_aim);
+
+        const auto& posed = _skin->Pose(mix);
         if (ride)
         {
             _slope = Vector2();
@@ -123,6 +127,7 @@ namespace Mdk::Game::Kurt
 
         _world = ride ? *ride : OnFloor(kurt, feet, yaw, space, share);
         _renderer.UpdateMesh(_mesh, _vertices);
+        _body.clear();
         for (const auto& b : _batches)
         {
             if (Folded(std::span(_vertices).subspan(b.First, b.Count)))
@@ -131,6 +136,10 @@ namespace Mdk::Game::Kurt
             }
 
             _renderer.Draw(_mesh, b.First, b.Count, b.Material, 0, _world);
+            for (const auto& v : std::span(_vertices).subspan(b.First, b.Count))
+            {
+                _body.push_back(Vector3::Transform(v.Position, _world));
+            }
         }
 
         // On a board he has none: it flies along as fast as the board.
@@ -145,6 +154,19 @@ namespace Mdk::Game::Kurt
         return true;
     }
 
+    float KurtModel::AimOf(std::string_view clip, float down)
+    {
+        const auto aims = std::ranges::find(Aimed, clip) != Aimed.end();
+        return aims ? Math::Clamp(down, -MaxAim, MaxAim) : 0.f;
+    }
+
+    std::vector<Mods::ModSkin::Turn> KurtModel::Aiming(float down)
+    {
+        static constexpr std::array Trunk{"CHEST", "NECK", "HEAD", "UPERARM-L", "WRIST-L", "HAND-L", "UPERARM-R", "WRIST-R", "HAND-R", Muzzle};
+        static constexpr std::array Arm{"UPERARM-R", "WRIST-R", "HAND-R", Muzzle};
+        return {{Trunk, "CHEST", down * TrunkShare}, {Arm, "UPERARM-R", down * (1.f - TrunkShare)}};
+    }
+
     float KurtModel::StrideAt(float frame, float shift, float count)
     {
         const auto at = frame * Cadence + shift;
@@ -153,25 +175,25 @@ namespace Mdk::Game::Kurt
 
     void KurtModel::Shade(const Kurt& kurt, Vector3 feet, Collision::ArenaSpace& space)
     {
-        const auto up = Vector3::UnitZ() * MaxLift;
         const auto down = Vector3::UnitZ() * KurtShadow::FadeHeight;
-        const auto under = [&](Vector3 point)
+        const auto crossing = [&](Vector3 point, float above)
         {
-            const auto floor = space.FloorCrossing(point + up, point - down);
+            const auto floor = space.FloorCrossing(point + Vector3::UnitZ() * above, point - down);
             return floor ? std::optional(floor->Point.Z) : std::nullopt;
         };
 
         // Objects aren't in the arena's faces: standing on one, his own height is the floor's.
-        const auto middle = under(feet);
+        const auto middle = crossing(feet, MaxLift);
         if (kurt.OnFloor && (!middle || feet.Z - *middle > MaxLift))
         {
-            _shadow.Draw(feet, 0.f, [&](Vector3) { return std::optional(feet.Z); });
+            _shadow.Draw(_body, feet, 0.f, [&](Vector3) { return std::optional(feet.Z); });
             return;
         }
 
         if (middle)
         {
-            _shadow.Draw(feet, feet.Z - *middle, under);
+            // Up a slope its far end is higher than his feet.
+            _shadow.Draw(_body, feet, feet.Z - *middle, [&](Vector3 point) { return crossing(point, ShadowRise); });
         }
     }
 
@@ -189,7 +211,7 @@ namespace Mdk::Game::Kurt
             const auto reach = Vector3::UnitZ() * MaxLift;
             const auto floor = space.FloorCrossing(feet + reach, feet - reach);
             const auto normal = floor ? std::optional(floor->Normal()) : std::nullopt;
-            _leaning = Leaning(_leaning, normal, 1.f - MathF::Pow(1.f - share, FloorEase / LeanEase));
+            _leaning = Leaning(_leaning, normal, Eased(share, LeanEase));
             world = world * Tilt(_leaning);
         }
         else
@@ -327,14 +349,15 @@ namespace Mdk::Game::Kurt
         }
 
         const auto at = Vector3::Transform(*muzzle, _world);
+        const auto along = Vector3::TransformNormal(Vector3::UnitX(), Matrix4x4::CreateRotationY(DegreesToRadians(_aim)) * _world);
         if (kurt.Muzzle)
         {
-            return Flash{kurt.Muzzle->Frame, at};
+            return Flash{kurt.Muzzle->Frame, at, along};
         }
 
         // The sprite has the flash painted in: every other frame, K_SHOT's even ones, K_RUNFIR's odd.
         const auto even = frame % 2 == 0;
         const auto shows = (kurt.Current == Kurt::State::Shot && even) || (kurt.Current == Kurt::State::RunFire && !even);
-        return shows ? std::optional<Flash>(Flash{frame / 2, at}) : std::nullopt;
+        return shows ? std::optional<Flash>(Flash{frame / 2, at, along}) : std::nullopt;
     }
 }
