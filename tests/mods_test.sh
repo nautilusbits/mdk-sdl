@@ -146,8 +146,8 @@ rm "$SKY/SKY.png"
 cp "$EXPORT/images/LEVEL6/SKY.png" "$SKY/MIRRORSKY.png"
 mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_mirrors.bmp" --enhanced; check "modded mirrors" $?
 ! cmp -s "$OUT_DIR/sky_plain.bmp" "$OUT_DIR/sky_mirrors.bmp"; check "the mirrors change" $?
-mirrors "$PLAIN" "$OUT_DIR/sky_plain.bmp"; check "original" $?
-mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_modded.bmp"; check "original, modded" $?
+mirrors "$PLAIN" "$OUT_DIR/sky_plain.bmp" --original; check "original" $?
+mirrors "$OUT_DIR/sky" "$OUT_DIR/sky_modded.bmp" --original; check "original, modded" $?
 cmp -s "$OUT_DIR/sky_plain.bmp" "$OUT_DIR/sky_modded.bmp"; check "original: kept" $?
 
 echo "fall's Kurt"
@@ -198,7 +198,7 @@ EOF
 check "three models" $?
 fall kurt --enhanced; check "enhanced" $?
 expect "replaced" "^Mods: fall's Kurt replaced"
-fall kurt; check "original" $?
+fall kurt --original; check "original" $?
 ! echo "$OUT" | grep -q "fall's Kurt"; check "original: kept" $?
 # Pause, Options, Graphics: the look's first there; the fall goes on under it.
 LOOK=Menu.Back@3,Menu.Down@3.2,Menu.Accept@3.4,Menu.Down@3.6,Menu.Accept@3.8,Menu.Accept@4
@@ -250,7 +250,7 @@ expect "replaced" "^Mods: Kurt replaced"
 shot "$PLAIN" "$OUT_DIR/walk.bmp" --enhanced --walk=1; check "running without the mod" $?
 shot "$OUT_DIR/level" "$OUT_DIR/level_walk.bmp" --enhanced --walk=1; check "running with it" $?
 cmp -s "$OUT_DIR/walk.bmp" "$OUT_DIR/level_walk.bmp"; check "no K_RUN in it: the sprite" $?
-shot "$OUT_DIR/level" "$OUT_DIR/level_original.bmp"; check "original" $?
+shot "$OUT_DIR/level" "$OUT_DIR/level_original.bmp" --original; check "original" $?
 ! echo "$OUT" | grep -q "Kurt replaced"; check "original: kept" $?
 shot "$OUT_DIR/still" "$OUT_DIR/still.bmp" --enhanced; check "a file without animations" $?
 ! echo "$OUT" | grep -q "Kurt replaced"; check "without animations: kept" $?
