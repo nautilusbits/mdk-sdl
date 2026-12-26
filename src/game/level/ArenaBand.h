@@ -35,6 +35,10 @@ namespace Mdk::Game::Level
         // The doorway to the other arena, while the eye is before it.
         const std::optional<DoorwayPlane>& Doorway() const { return _doorway; }
 
+        // The doorway something at a place in an arena is split at when it reaches back over it, or null: past
+        // it, yet of the camera's arena. Its part before the doorway belongs in front, as the walls'.
+        const DoorwayPlane* Splits(const std::string& arena, Vector3 position) const;
+
         // The band of something at a place in an arena. Kurt's sprite and board are in front.
         Engine::Render::DepthBand Of(const std::string& arena, Vector3 position) const;
 

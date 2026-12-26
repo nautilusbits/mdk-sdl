@@ -108,6 +108,30 @@ DATA_TEST_CASE("DepthBandTests.CameraArenaIsInFront")
     CHECK(DepthBand::Front == ArenaBand(*level.Dti, drawn, Tube, Camera + Vector3(0.f, Past, 0.f)).Of(Tube, Feet + Vector3(0.f, Past, 0.f)));
 }
 
+// LEVEL3's HMO_8 has a hatch in its floor, and ground lower than it: what stands there reaches from below the
+// hatch's plane to above it, and is drawn in two halves as the walls are (whole behind, the walls hid its top).
+DATA_TEST_CASE("DepthBandTests.SplitsWhatStandsInAHatchsPlane")
+{
+    constexpr int HatchLevel = 3;
+    const LevelData level(*GameData::Data(), HatchLevel);
+    const std::string arena = "HMO_8";
+    const std::string under = "CHMO_6";
+    const std::vector<std::string> drawn{arena, under};
+    const Vector3 eye(387.f, 2570.f, -250.f);
+    const Vector3 ground(335.f, 2639.f, -275.f);
+
+    const ArenaBand bands(*level.Dti, drawn, arena, eye);
+    const auto* plane = bands.Splits(arena, ground);
+    REQUIRE(plane != nullptr);
+    CHECK(plane->IsPast(ground));
+    CHECK_FALSE(plane->IsPast(ground + Vector3::UnitZ() * 20.f));
+
+    // Above the plane, of the other arena, or with one arena drawn: whole.
+    CHECK(bands.Splits(arena, ground + Vector3::UnitZ() * 20.f) == nullptr);
+    CHECK(bands.Splits(under, ground) == nullptr);
+    CHECK(ArenaBand(*level.Dti, std::vector<std::string>{arena}, arena, eye).Splits(arena, ground) == nullptr);
+}
+
 DATA_TEST_CASE("DepthBandTests.TubeCoversTheShell")
 {
     auto runtime = CreateRuntime();

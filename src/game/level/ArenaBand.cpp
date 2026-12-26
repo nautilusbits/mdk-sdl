@@ -24,6 +24,11 @@ namespace Mdk::Game::Level
         }
     }
 
+    const DoorwayPlane* ArenaBand::Splits(const std::string& arena, Vector3 position) const
+    {
+        return arena == _camera && Of(arena, position) == DepthBand::Back ? &*_doorway : nullptr;
+    }
+
     DepthBand ArenaBand::Of(const std::string& arena, Vector3 position) const
     {
         const auto isPast = _doorway.has_value() && _doorway->IsPast(position);

@@ -15,7 +15,8 @@ namespace Mdk::Game::Objects
     {
     }
 
-    void ObjectView::Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose)
+    void ObjectView::Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose,
+        const Level::DoorwayPlane* doorway)
     {
         if (obj.Model == nullptr || obj.Dead)
         {
@@ -42,6 +43,39 @@ namespace Mdk::Game::Objects
         {
             const auto& batch = *layout->Batches[layout->Order[i]];
             auto corners = Visible(batch, hidden);
+            const auto fill = [&](std::span<Vertex> vertices)
+            {
+                auto at = 0;
+                for (size_t c = 0; c < batch.Parts.size(); c++)
+                {
+                    auto part = batch.Parts[c];
+                    if (IsHidden(hidden, part))
+                    {
+                        continue;
+                    }
+
+                    vertices[at++] = batch.Source == Source::Mod
+                        ? Vertex(swap->Vertex(part, batch.Indices[c]), batch.Uvs[c])
+                        : Vertex(pose[part][batch.Indices[c]], batch.Uvs[c]);
+                }
+            };
+
+            const auto material = Shine(batch.Material, glows);
+            if (doorway != nullptr)
+            {
+                _corners.resize(corners);
+                fill(_corners);
+                for (auto& corner : _corners)
+                {
+                    corner.Position = Vector3::Transform(corner.Position, transform);
+                }
+
+                if (DrawHalves(*doorway, material, frame))
+                {
+                    continue;
+                }
+            }
+
             int mesh = 0;
             int first = 0;
             auto vertices = _renderer.Stream(corners, mesh, first);
@@ -50,22 +84,38 @@ namespace Mdk::Game::Objects
                 continue;
             }
 
-            auto at = 0;
-            for (size_t c = 0; c < batch.Parts.size(); c++)
-            {
-                auto part = batch.Parts[c];
-                if (IsHidden(hidden, part))
-                {
-                    continue;
-                }
+            fill(vertices);
+            _renderer.Draw(mesh, first, corners, material, frame, transform);
+        }
+    }
 
-                vertices[at++] = batch.Source == Source::Mod
-                    ? Vertex(swap->Vertex(part, batch.Indices[c]), batch.Uvs[c])
-                    : Vertex(pose[part][batch.Indices[c]], batch.Uvs[c]);
+    bool ObjectView::DrawHalves(const Level::DoorwayPlane& doorway, const Material& material, int frame)
+    {
+        const auto isWhole = std::ranges::all_of(_corners, [&doorway](const Vertex& v) { return doorway.IsPast(v.Position); });
+        if (isWhole)
+        {
+            return false;
+        }
+
+        const auto halves = doorway.Split(_corners, Engine::Render::Primitive::Triangles);
+        const auto draw = [&](const std::vector<Vertex>& half, Engine::Render::DepthBand band)
+        {
+            _renderer.Band = band;
+            int mesh = 0;
+            int first = 0;
+            const auto count = static_cast<int>(half.size());
+            const auto vertices = count > 0 ? _renderer.Stream(count, mesh, first) : std::span<Vertex>();
+            if (vertices.empty())
+            {
+                return;
             }
 
-            _renderer.Draw(mesh, first, corners, Shine(batch.Material, glows), frame, transform);
-        }
+            std::ranges::copy(half, vertices.begin());
+            _renderer.Draw(mesh, first, count, material, frame);
+        };
+        draw(halves.Before, Engine::Render::DepthBand::Front);
+        draw(halves.Past, Engine::Render::DepthBand::Back);
+        return true;
     }
 
     bool ObjectView::DrawPart(const Formats::Model& model, int part, const Look& look, Matrix4x4 transform)

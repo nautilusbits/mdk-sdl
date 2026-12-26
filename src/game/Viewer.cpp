@@ -1389,7 +1389,8 @@ namespace Mdk::Game
             }
 
             renderer.Band = bands.Of(obj->Arena, obj->Position);
-            view.Draw(*obj, ObjectLook(level, looks, obj->Arena), blend.TransformOf(*obj), blend.PoseOf(*obj));
+            view.Draw(*obj, ObjectLook(level, looks, obj->Arena), blend.TransformOf(*obj), blend.PoseOf(*obj),
+                bands.Splits(obj->Arena, obj->Position));
         }
 
         renderer.Band = Engine::Render::DepthBand::Front;

@@ -14,6 +14,7 @@
 #include "formats/Model.h"
 #include "formats/Palette.h"
 #include "formats/TextureArchive.h"
+#include "game/level/DoorwayPlane.h"
 #include "game/level/MaterialResolver.h"
 #include "game/mods/ModelSwap.h"
 #include "game/objects/MdkObject.h"
@@ -55,8 +56,10 @@ namespace Mdk::Game::Objects
 
         void Draw(MdkObject& obj, const Look& look, Matrix4x4 transform) { Draw(obj, look, transform, obj.PoseParts()); }
 
-        // Draws an object placed by transform in pose (a frame between ticks).
-        void Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose);
+        // Draws an object placed by transform in pose (a frame between ticks). With a doorway (ArenaBand::Splits),
+        // its part before that is drawn in the front band.
+        void Draw(MdkObject& obj, const Look& look, Matrix4x4 transform, const MdkObject::Parts& pose,
+            const Level::DoorwayPlane* doorway = nullptr);
 
         // Draws a mod's replacement of a model's part alone (a flying piece); false: the part isn't replaced.
         bool DrawPart(const Formats::Model& model, int part, const Look& look, Matrix4x4 transform);
@@ -127,6 +130,12 @@ namespace Mdk::Game::Objects
         std::map<const HdTextures::HdImage*, Engine::Render::Material> _images;
         // The same by content (HdImage::Name): models of one skin share it.
         std::map<std::string, Engine::Render::Material> _named;
+
+        // A batch's corners in the world, to be split at a doorway.
+        std::vector<Engine::Render::Vertex> _corners;
+
+        // Draws a batch's halves, each in its band; false: it lies past the doorway whole.
+        bool DrawHalves(const Level::DoorwayPlane& doorway, const Engine::Render::Material& material, int frame);
 
         // An explosion's surfaces in the enhanced look shine unlit (their own point light
         // would wash them out) and cast no shadow.
