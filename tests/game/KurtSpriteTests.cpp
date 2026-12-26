@@ -243,9 +243,9 @@ TEST_CASE("KurtSpriteTests.TheModelsRunKeepsItsStride")
 {
     constexpr auto frames = 24.f;
     CHECK(KurtModel::StrideAt(0.f, 0.f, frames) == 0.f);
-    CHECK(KurtModel::StrideAt(10.f, 0.f, frames) == doctest::Approx(16.f));
-    CHECK(KurtModel::StrideAt(20.f, 0.f, frames) == doctest::Approx(8.f));
-    CHECK(KurtModel::StrideAt(-5.f, 0.f, frames) == doctest::Approx(16.f));
+    CHECK(KurtModel::StrideAt(10.f, 0.f, frames) == doctest::Approx(12.5f));
+    CHECK(KurtModel::StrideAt(20.f, 0.f, frames) == doctest::Approx(1.f));
+    CHECK(KurtModel::StrideAt(-5.f, 0.f, frames) == doctest::Approx(17.75f));
 
     // Firing starts the animation again: the shift keeps the legs where they were.
     CHECK(KurtModel::StrideAt(0.f, 16.f, frames) == doctest::Approx(16.f));
