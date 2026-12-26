@@ -91,7 +91,7 @@ namespace Mdk::Game::Mods
                 skin->_joints.push_back(Joint{0, toRest});
                 if (Matrix4x4::Invert(ToMdk(j.Bind), toMesh))
                 {
-                    skin->_points.try_emplace(j.Name, static_cast<int>(skin->_joints.size()) - 1, toMesh.Translation());
+                    skin->_points.emplace(j.Name, std::pair{static_cast<int>(skin->_joints.size()) - 1, toMesh.Translation()});
                 }
             }
 
@@ -274,8 +274,8 @@ namespace Mdk::Game::Mods
             * Matrix4x4::CreateTranslation(*about);
         for (const auto* name : turn.Joints)
         {
-            const auto found = _points.find(name);
-            if (found != _points.end())
+            const auto [first, last] = _points.equal_range(name);
+            for (auto found = first; found != last; ++found)
             {
                 _moves[found->second.first] = _moves[found->second.first] * way;
             }
@@ -293,8 +293,9 @@ namespace Mdk::Game::Mods
 
     std::optional<Vector3> ModSkin::At(const std::string& joint) const
     {
-        const auto found = _points.find(joint);
-        if (found == _points.end())
+        // The first skin's.
+        const auto [found, last] = _points.equal_range(joint);
+        if (found == last)
         {
             return std::nullopt;
         }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 
 #include "game/level/EnhancedLook.h"
@@ -45,22 +46,29 @@ namespace Mdk::Game::Kurt
         // A free rim for the softening.
         constexpr float Rim = static_cast<float>(ImageSide) / (ImageSide - 4 * (Soft + 1));
         const auto middle = (low + high) * 0.5f;
-        const auto radius = MathF::Min(MathF::Max(high.X - low.X, high.Y - low.Y) * 0.5f * Rim, MaxRadius);
-        const auto texel = [&](Vector3 p) { return ((flat(p) - middle) / radius + Vector2(1.f, 1.f)) * (ImageSide * 0.5f); };
-        for (size_t i = 0; i + 2 < body.size(); i += 3)
+        const auto reach = MathF::Max(high.X - low.X, high.Y - low.Y) * 0.5f * Rim;
+        if (!std::isfinite(reach) || reach <= 0.f)
         {
-            Fill(texel(body[i]), texel(body[i + 1]), texel(body[i + 2]), cover);
+            return Patch{feet, 0.f};
+        }
+
+        const auto radius = MathF::Min(reach, MaxRadius);
+        const auto texel = [&](Vector3 p) { return ((flat(p) - middle) / radius + Vector2(1.f, 1.f)) * (ImageSide * 0.5f); };
+        auto left = MaxTexels;
+        for (size_t i = 0; i + 2 < body.size() && left > 0; i += 3)
+        {
+            left -= Fill(texel(body[i]), texel(body[i + 1]), texel(body[i + 2]), cover);
         }
 
         Soften(cover);
         return Patch{Vector3(middle.X, middle.Y, feet.Z), radius};
     }
 
-    void KurtShadow::Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover)
+    int KurtShadow::Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover)
     {
         const auto edge = [](Vector2 from, Vector2 to, Vector2 p) { return (to.X - from.X) * (p.Y - from.Y) - (to.Y - from.Y) * (p.X - from.X); };
         const auto area = edge(a, b, c);
-        const auto first = [](float at) { return Math::Clamp(static_cast<int>(MathF::Floor(at)), 0, ImageSide - 1); };
+        const auto first = [](float at) { return Math::Clamp(ToInt(MathF::Floor(at)), 0, ImageSide - 1); };
         const auto [left, right] = std::minmax({a.X, b.X, c.X});
         const auto [top, bottom] = std::minmax({a.Y, b.Y, c.Y});
         for (auto y = first(top); y <= first(bottom); y++)
@@ -76,6 +84,8 @@ namespace Mdk::Game::Kurt
                 }
             }
         }
+
+        return (first(bottom) - first(top) + 1) * (first(right) - first(left) + 1);
     }
 
     void KurtShadow::Soften(std::vector<byte>& cover)

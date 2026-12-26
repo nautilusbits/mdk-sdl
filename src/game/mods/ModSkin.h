@@ -105,8 +105,8 @@ namespace Mdk::Game::Mods
         using Clip = std::vector<std::vector<Matrix4x4>>;
 
         std::map<std::string, Clip, FolderLess> _clips;
-        // Joints' own points on the mesh, by name (Of a scene alone).
-        std::map<std::string, std::pair<int, Vector3>, FolderLess> _points;
+        // Joints' own points on the mesh, by name (Of a scene alone); one of each skin that has it.
+        std::multimap<std::string, std::pair<int, Vector3>, FolderLess> _points;
         std::vector<PartFit> _fits;
         std::vector<Joint> _joints;
         std::vector<Vector3> _vertices;

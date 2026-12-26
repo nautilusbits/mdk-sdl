@@ -71,8 +71,11 @@ namespace Mdk::Game::Kurt
         std::vector<byte> _cover;
         std::vector<byte> _rgba;
 
-        // Fills a triangle's texels.
-        static void Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover);
+        // Texels looked at for one shadow: Kurt takes a tenth, a broken mod's body stops there.
+        static constexpr int MaxTexels = 50 * ImageSide * ImageSide;
+
+        // Fills a triangle's texels; how many it looked at.
+        static int Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover);
 
         // Averages each texel with its neighbours, along the rows, then the columns.
         static void Soften(std::vector<byte>& cover);

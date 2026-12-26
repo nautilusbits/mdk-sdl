@@ -1,3 +1,5 @@
+#include <chrono>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -80,5 +82,32 @@ TEST_CASE("KurtShadowTests.CastsTheBodysOutline")
 TEST_CASE("KurtShadowTests.NothingCastsNothing")
 {
     std::vector<byte> cover;
-    CHECK(KurtShadow::Cast({}, Vector3::Zero(), Vector3(0.f, 0.f, -1.f), cover).Radius == 0.f);
+    const Vector3 down(0.f, 0.f, -1.f);
+    CHECK(KurtShadow::Cast({}, Vector3::Zero(), down, cover).Radius == 0.f);
+
+    // A broken mod's: one point, and corners no number holds the distance of.
+    const std::vector point(3, Vector3(1.f, 2.f, 3.f));
+    CHECK(KurtShadow::Cast(point, Vector3::Zero(), down, cover).Radius == 0.f);
+    constexpr float Huge = std::numeric_limits<float>::max();
+    const std::vector huge{Vector3(-Huge, 0.f, 0.f), Vector3(Huge, 0.f, 0.f), Vector3(0.f, Huge, 0.f)};
+    CHECK(KurtShadow::Cast(huge, Vector3::Zero(), down, cover).Radius == 0.f);
+}
+
+// A mod's stack of large triangles doesn't hold the frame up.
+TEST_CASE("KurtShadowTests.StopsAtItsTexels")
+{
+    const Vector3 a(-2.f, -2.f, 0.f);
+    const Vector3 b(2.f, -2.f, 0.f);
+    const Vector3 c(0.f, 2.f, 0.f);
+    std::vector<Vector3> stack;
+    for (auto i = 0; i < 200000; i++)
+    {
+        stack.insert(stack.end(), {a, b, c});
+    }
+
+    std::vector<byte> cover;
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(KurtShadow::Cast(stack, Vector3::Zero(), Vector3(0.f, 0.f, -1.f), cover).Radius > 0.f);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(200));
+    CHECK(cover[KurtShadow::ImageSide * KurtShadow::ImageSide / 2 + KurtShadow::ImageSide / 2] == 255);
 }

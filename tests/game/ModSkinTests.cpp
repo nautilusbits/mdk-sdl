@@ -151,6 +151,23 @@ TEST_CASE("ModSkinTests.TipsJoints")
     Near(Vector3(1, 0, 5), skin->Pose({.Clip = "K_SHOT", .KeptShare = 1.f})[1]);
 }
 
+// A body and a gun of skins of their own share the joints' names: both tip.
+TEST_CASE("ModSkinTests.TipsTheJointsOfEveryMesh")
+{
+    auto scene = Skinned("MUZZLE");
+    scene.Meshes[0].Joints[1].Bind = Matrix4x4::CreateTranslation(0, -5, 0);
+    scene.Meshes[0].Clips = {{"K_SHOT", {std::vector<Matrix4x4>(2, Matrix4x4::Identity())}}};
+    scene.Meshes.push_back(scene.Meshes[0]);
+    auto skin = ModSkin::Of(scene);
+    REQUIRE(skin != nullptr);
+
+    static constexpr std::array Gun{"MUZZLE"};
+    const auto& posed = skin->Pose({.Clip = "K_SHOT", .Turns = {{Gun, "MUZZLE", 90.f}}});
+    REQUIRE(posed.size() == 6);
+    Near(Vector3(0, 0, 4), posed[1]);
+    Near(Vector3(0, 0, 4), posed[4]);
+}
+
 // Animations without a frame, and a skin without a triangle, have nothing to show.
 TEST_CASE("ModSkinTests.DropsEmptyOnes")
 {
