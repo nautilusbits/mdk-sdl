@@ -56,6 +56,8 @@ namespace Mdk::Game::Kurt
         static constexpr float Dark = 0.95f;
         // The largest shadow: the chute's lines would make it coarse.
         static constexpr float MaxRadius = 4.f;
+        // A body wider than this (half) is a broken mod's: no shadow.
+        static constexpr float MaxReach = 1.0e6f;
         // Texels its rim is soft over.
         static constexpr int Soft = 1;
         // Over the floor by this much, or the two would fight for the same depth.

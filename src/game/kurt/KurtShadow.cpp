@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <limits>
 
 #include "game/level/EnhancedLook.h"
@@ -27,7 +26,8 @@ namespace Mdk::Game::Kurt
     KurtShadow::Patch KurtShadow::Cast(std::span<const Vector3> body, Vector3 feet, Vector3 light, std::vector<byte>& cover)
     {
         // Down the light to the feet's height.
-        const auto flat = [&](Vector3 p) { return Vector2(p.X, p.Y) - Vector2(light.X, light.Y) * ((p.Z - feet.Z) / light.Z); };
+        const auto slope = Vector2(light.X, light.Y) / light.Z;
+        const auto flat = [&](Vector3 p) { return Vector2(p.X, p.Y) - slope * (p.Z - feet.Z); };
         cover.assign(ImageSide * ImageSide, 0);
         if (body.empty())
         {
@@ -39,21 +39,23 @@ namespace Mdk::Game::Kurt
         for (const auto& p : body)
         {
             const auto at = flat(p);
-            low = Vector2(MathF::Min(low.X, at.X), MathF::Min(low.Y, at.Y));
-            high = Vector2(MathF::Max(high.X, at.X), MathF::Max(high.Y, at.Y));
+            low = Vector2(std::min(low.X, at.X), std::min(low.Y, at.Y));
+            high = Vector2(std::max(high.X, at.X), std::max(high.Y, at.Y));
         }
 
         // A free rim for the softening.
         constexpr float Rim = static_cast<float>(ImageSide) / (ImageSide - 4 * (Soft + 1));
         const auto middle = (low + high) * 0.5f;
         const auto reach = MathF::Max(high.X - low.X, high.Y - low.Y) * 0.5f * Rim;
-        if (!std::isfinite(reach) || reach <= 0.f)
+        if (!(reach > 0.f && reach < MaxReach))
         {
             return Patch{feet, 0.f};
         }
 
         const auto radius = MathF::Min(reach, MaxRadius);
-        const auto texel = [&](Vector3 p) { return ((flat(p) - middle) / radius + Vector2(1.f, 1.f)) * (ImageSide * 0.5f); };
+        const auto scale = ImageSide * 0.5f / radius;
+        const auto corner = Vector2(ImageSide, ImageSide) * 0.5f - middle * scale;
+        const auto texel = [&](Vector3 p) { return flat(p) * scale + corner; };
         auto left = MaxTexels;
         for (size_t i = 0; i + 2 < body.size() && left > 0; i += 3)
         {
@@ -66,26 +68,45 @@ namespace Mdk::Game::Kurt
 
     int KurtShadow::Fill(Vector2 a, Vector2 b, Vector2 c, std::vector<byte>& cover)
     {
+        // The texels with their middles in the triangle's box: most of a body's are too small for any.
+        static constexpr float Middle = 0.5f;
+        const auto texelOf = [](float at) { return static_cast<int>(std::min(std::max(0.f, at + Middle), static_cast<float>(ImageSide))); };
+        const auto left = texelOf(std::min(std::min(a.X, b.X), c.X));
+        const auto right = texelOf(std::max(std::max(a.X, b.X), c.X));
+        const auto top = texelOf(std::min(std::min(a.Y, b.Y), c.Y));
+        const auto bottom = texelOf(std::max(std::max(a.Y, b.Y), c.Y));
+        if (left >= right || top >= bottom)
+        {
+            return 1;
+        }
+
         const auto edge = [](Vector2 from, Vector2 to, Vector2 p) { return (to.X - from.X) * (p.Y - from.Y) - (to.Y - from.Y) * (p.X - from.X); };
         const auto area = edge(a, b, c);
-        const auto first = [](float at) { return Math::Clamp(ToInt(MathF::Floor(at)), 0, ImageSide - 1); };
-        const auto [left, right] = std::minmax({a.X, b.X, c.X});
-        const auto [top, bottom] = std::minmax({a.Y, b.Y, c.Y});
-        for (auto y = first(top); y <= first(bottom); y++)
+        if (area == 0.f)
         {
-            for (auto x = first(left); x <= first(right); x++)
+            return 1;
+        }
+
+        for (auto y = top; y < bottom; y++)
+        {
+            for (auto x = left; x < right; x++)
             {
-                // Either side out: a body's back faces cast as its front ones.
-                const Vector2 p(x + 0.5f, y + 0.5f);
-                const auto inside = edge(a, b, p) * area >= 0.f && edge(b, c, p) * area >= 0.f && edge(c, a, p) * area >= 0.f;
-                if (inside && area != 0.f)
+                auto& texel = cover[y * ImageSide + x];
+                if (texel == Full)
                 {
-                    cover[y * ImageSide + x] = Full;
+                    continue;
+                }
+
+                // Either side out: a body's back faces cast as its front ones.
+                const Vector2 p(x + Middle, y + Middle);
+                if (edge(a, b, p) * area >= 0.f && edge(b, c, p) * area >= 0.f && edge(c, a, p) * area >= 0.f)
+                {
+                    texel = Full;
                 }
             }
         }
 
-        return (first(bottom) - first(top) + 1) * (first(right) - first(left) + 1);
+        return (bottom - top) * (right - left);
     }
 
     void KurtShadow::Soften(std::vector<byte>& cover)
