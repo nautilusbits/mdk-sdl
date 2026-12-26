@@ -478,7 +478,8 @@ Targets: `mdk` (the game, `mdk-sdl`), the layers `mdk_core`, `mdk_formats`, `mdk
 `mdk_game`, and the tests `mdk_core_tests`, `mdk_formats_tests`, `mdk_game_tests`.
 `BUILD_TYPE=Debug` and `MDK_BUILD_DIR` change the configuration and the folder. Release builds
 are stripped. `tools/publish.sh` packs the program, RetroEng's licence and notices, and `icon.png`
-beside it on Linux and macOS, and copies the newest APK built in `android/` as `mdk-android.apk`.
+beside it on Linux and macOS, and copies the release APK built in `android/` as `mdk-android.apk` (never a bench or
+debug one; `ANDROID_HOME` for its check).
 
 The shaders (`shaders/retroeng/*.hlsl`) and the icon (`assets/icon.png`) are embedded in the program;
 `assets/icon.ico` is the Windows executable's (`src/app/mdk.rc`).
