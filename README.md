@@ -5,7 +5,7 @@
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c?logo=cplusplus&logoColor=white)
 ![SDL3](https://img.shields.io/badge/SDL-3-blue)
 
-![Level 3 in the enhanced look with the HD textures mod](docs/media/gameplay.gif)
+![The original look and the enhanced one with HD mods](docs/media/gameplay.gif)
 
 A port of [MDK](https://en.wikipedia.org/wiki/MDK_(video_game)) (Shiny Entertainment, 1997) to
 C++20, drawn by RetroEng on [SDL3](https://libsdl.org/). It's the successor of the Godot port
@@ -14,8 +14,8 @@ original game's data files and executable (`MDKD3D.EXE`). Instead of Godot's ren
 it renders and collides like the original: Kurt moves through the arenas' BSP trees with the
 original's box sweeps.
 
-Version 2.0.0 is a rewrite of the C# 1.x in C++, file by file, same behaviour: no garbage
-collector, a smaller program, faster loading.
+New in 2.1.0: RetroEng draws the game, sun and lamp shadows, relief on walls and floors, particle
+fire and explosions, animated 3D models from mods (Kurt's too), textures compressed on the GPU.
 
 > [!IMPORTANT]
 > **You need the original game to play.** This port contains no data from MDK: no levels,
@@ -39,12 +39,14 @@ collector, a smaller program, faster loading.
   with the AI upscaler [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), locally on your GPU,
   from your copy of the game, into a mod (Options, Mods switches it). Nothing upscaled is
   distributed. [Details](#hd-textures).
-- **Modding**: replace textures, the HUD and menus' images, fonts and models (glTF) in the
-  enhanced look, from mod folders or zips; `--export-assets` writes the originals to start from. [docs/modding.md](docs/modding.md).
-- **Enhanced look (optional)**: filtered textures, each level lit from its sky (sun and shadows
-  outdoors), dynamic lights of muzzle flashes, explosions and fires, ambient occlusion, glow,
-  heat haze, anti-aliasing. The original look stays pixel-exact.
-- **Windows, Linux, macOS, Android and Steam Deck** (touch controls on Android, [notes](#android);
+- **Modding**: replace textures, the HUD and menus' images, fonts and models (glTF, skinned and
+  animated; Kurt's sprite too) in the enhanced look, from mod folders or zips. A new mod switches the
+  enhanced look on; `--export-assets` writes the originals to start from. [docs/modding.md](docs/modding.md).
+- **Enhanced look (optional)**: filtered textures, each level lit from its sky, shadows of the sun
+  and of lamps, relief, particle fire, smoke and explosions, glowing shots, dynamic lights of
+  muzzle flashes, explosions and fires, ambient occlusion, glow, heat haze, anti-aliasing. The
+  original look stays as it was.
+- **Windows, Linux, Android and Steam Deck** (touch controls on Android, [notes](#android);
   [Steam Deck](#steam-deck)).
 - **Photo mode** (pause menu): the level stands still, a free camera flies around it without the
   HUD, photos are saved as PNG ([keys](#options)).
@@ -52,8 +54,7 @@ collector, a smaller program, faster loading.
 - Quick save and load (F2, F9), a developer console and overlay, cheats.
 
 [Downloads](https://github.com/nautilusbits/mdk-sdl/releases): `mdk-win-x64.zip`, `mdk-linux-x64.tar.gz`,
-`mdk-linux-arm64.tar.gz` (Raspberry Pi 5, ARM handhelds), `mdk-osx-arm64.zip`, `mdk-osx-x64.zip`,
-`mdk-android.apk`. They need the original game's data (GOG, Steam or CD; [below](#running)).
+`mdk-android.apk`. macOS and Linux ARM64: 2.0.0 is the last build for now. They need the original game's data (GOG, Steam or CD; [below](#running)).
 
 ## Stereo 3D
 
@@ -95,15 +96,16 @@ readable.
 
 ## Screenshots
 
-Original | enhanced | enhanced with the HD textures mod (click for full size).
+Left the original look, right the enhanced one with the HD textures and 3D models mods (click for
+full size).
 
-![Level 3, the canyon](docs/media/level3-canyon.jpg)
-![Level 4, the snow](docs/media/level4-snow.jpg)
-![Level 7, outdoors](docs/media/level7-outdoor.jpg)
-![Level 3, inside](docs/media/level3-interior.jpg)
-![Level 6, a corridor](docs/media/level6-interior.jpg)
-![Sniper mode's screen at 1:1: the HD textures mod upscales the HUD too](docs/media/level7-sniper-hud.jpg)
-
+![The canyon](docs/media/level3-canyon.jpg)
+![A fight](docs/media/level8-fight.jpg)
+![The snow](docs/media/level4-snow.jpg)
+![An arena](docs/media/level5-arena.jpg)
+![A hall](docs/media/level6-hall.jpg)
+![A corridor](docs/media/level6-interior.jpg)
+![Sniper mode](docs/media/sniper-scope.jpg)
 
 ## Status
 
@@ -113,28 +115,6 @@ after it, the rides, menus, briefings, statistics, saves and the end movies; the
 HD textures, mods, stereo 3D and the three levels of the 1996 beta demo
 ([below](#the-1996-beta-demo)). The [Godot port](https://github.com/nautilusbits/mdk-godot) is no
 longer developed.
-
-## Progress
-
-| Area | Done |
-| --- | --- |
-| Data formats: levels, textures, models, sprites, sounds, fonts, scripts, videos | ██████████ 100% |
-| Rendering: arenas, glass, sky, mirrors, Kurt's sprite, effects | ██████████ 100% |
-| Enhanced look: filtering, mipmaps, sky light and shadows, point lights, occlusion, glow, HD textures; anti-aliasing | ██████████ 100% |
-| Collisions: the original's BSP | ██████████ 100% |
-| Kurt: walking, turning, jumping, chute, ledges, slides, camera, damage, death | ██████████ 100% |
-| Sound mixer (the original's laws) and music | ██████████ 100% |
-| Script VM, aliens, objects, doors, effects, fans | ██████████ 100% |
-| Weapons, items, sniper mode | ██████████ 100% |
-| HUD (health, inventory, messages, health bar) | ██████████ 100% |
-| Menus, saves, level flow | ██████████ 100% |
-| The fall and the stream between levels, rides | ██████████ 100% |
-| Videos: the menu's FLC and slideshow, the end movies | ██████████ 100% |
-| Dev tools: console, F3 FPS line, debug overlay, cheats, quick save/load | ██████████ 100% |
-| Mods: textures, 2D images, fonts, models (glTF), export | ██████████ 100% |
-| Playtesting and bug fixing (every level played through) | ██████████ 100% |
-| Android: APK, data import, touch controls (controls to tune) | █████████░ 95% |
-| **Overall** | **about 99%** |
 
 How it's built: [docs/architecture.md](docs/architecture.md). How the original works:
 [docs/original-engine.md](docs/original-engine.md) (engine, script VM) and
@@ -146,9 +126,9 @@ One executable per platform, `mdk-sdl.exe` (Windows) or `mdk-sdl`, with the engi
 
 | Platform | Needs |
 | --- | --- |
-| Windows | x64 |
-| Linux | x64 or ARM64, glibc 2.34+ (Ubuntu 22.04, Debian 12, Steam Deck) |
-| macOS | 13.3+, Apple silicon or Intel |
+| Windows | x64, Direct3D 12 or Vulkan |
+| Linux | x64, Vulkan, glibc 2.28+ (Ubuntu 20.04, Debian 10, Steam Deck) |
+| macOS | no 2.1.0 build yet; 2.0.0: 13.3+, Apple silicon or Intel |
 | Android | 8+ (API 26), 64-bit, Vulkan ([below](#android)) |
 
 Put the program (or its folder) inside the MDK installation folder (for example
@@ -312,7 +292,7 @@ The enhanced look can draw the textures upscaled 2x by an AI upscaler, made once
 from your copy of the game: Options, Mods, "Make HD textures" (a progress page; leaving it cancels), or
 `mdk-sdl --upscale-textures` (all levels; `=3,7` only those; `--hd-model=general|anime`,
 `--hd-scale=2|4`). They are a mod, `mods/hd-textures/` ([docs/modding.md](docs/modding.md)):
-Options, Mods, "HD textures (Real-ESRGAN)" switches them, from the next level on (enhanced look
+Options, Mods, "HD textures (Real-ESRGAN)" switches them (enhanced look
 only; the original look is unchanged). Other mods override them.
 
 - Downloaded once into `tools/realesrgan/` next to the program: the portable
@@ -576,6 +556,9 @@ original MDK, whose installed data files the port loads.
 
 - [agrofubris](https://github.com/agrofubris): stereo 3D.
 - [Raelgun](https://github.com/Raelgun): bug fixes.
+- [colbyshores](https://github.com/colbyshores): triangles of one plane drawn in the original's order,
+  damaged fonts and videos ([#44](https://github.com/nautilusbits/mdk-sdl/pull/44)–[#46](https://github.com/nautilusbits/mdk-sdl/pull/46)).
+- [w-michal](https://github.com/w-michal): skies in mods, the idea of [#37](https://github.com/nautilusbits/mdk-sdl/pull/37).
 
 ## Licence
 
