@@ -68,7 +68,7 @@ android {
         versionName = "2.1.0"
         ndk { abiFilters += abi }
         buildConfigField("boolean", "BENCH", (benchId != null).toString())
-        manifestPlaceholders["label"] = if (benchId != null) "MDK bench C++" else "MDK"
+        manifestPlaceholders["label"] = "MDK"
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DMDK_BUILD_TESTS=OFF", "-DMDK_RETROENG_SDK=$retroengSdk")
