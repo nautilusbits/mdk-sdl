@@ -157,6 +157,30 @@ DATA_TEST_CASE("FormatTests.FontsParse")
     CHECK(big->Width(std::vector<byte>(text.begin(), text.end())) > big->SpaceWidth() * 3);
 }
 
+// A damaged font: glyphs that don't lie in the file are left out, the others stay.
+TEST_CASE("FormatTests.SkipsGlyphsOutsideTheFile")
+{
+    constexpr int Characters = 256;
+    constexpr int Table = Characters * 4;
+    std::vector<byte> data(Table + 4);
+    const auto place = [&](int character, uint offset) { std::memcpy(data.data() + character * 4, &offset, sizeof offset); };
+    // One row (no ascent nor descent) of one pixel.
+    data[Table + 2] = 1;
+    place('A', Table);
+    place('B', Table + 3);
+    place('C', 0x80000000u);
+    // Its header fits, its pixels don't: 255 of them.
+    data[Table + 3] = 255;
+    place('D', Table + 1);
+
+    const auto font = Font::Parse(data, 1);
+
+    CHECK(font->Glyphs['A'].has_value());
+    CHECK_FALSE(font->Glyphs['B'].has_value());
+    CHECK_FALSE(font->Glyphs['C'].has_value());
+    CHECK_FALSE(font->Glyphs['D'].has_value());
+}
+
 DATA_TEST_CASE("FormatTests.FontArchiveHasMenuTexts")
 {
     auto fti = Fti::Load(GameData::Data()->PathOf("MISC/MDKFONT.FTI"));
