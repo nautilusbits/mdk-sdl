@@ -25,5 +25,7 @@ namespace Mdk::Formats
     private:
         static constexpr int RiffHeader = 12;
         static constexpr int ChunkHeader = 8;
+        // Stereo.
+        static constexpr int MaxChannels = 2;
     };
 }

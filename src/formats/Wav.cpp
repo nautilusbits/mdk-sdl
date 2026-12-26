@@ -36,6 +36,13 @@ namespace Mdk::Formats
         }
 
         // fmt: u16 format, u16 channels, u32 rate, u32 byte rate, u16 align, u16 bits.
-        return Wav{Bin::U16(*format, 2), static_cast<int>(Bin::U32(*format, 4)), Bin::U16(*format, 14), std::move(*data)};
+        const auto channels = Bin::U16(*format, 2);
+        const auto rate = static_cast<int>(Bin::U32(*format, 4));
+        if (channels < 1 || channels > MaxChannels || rate <= 0)
+        {
+            return std::nullopt;
+        }
+
+        return Wav{channels, rate, Bin::U16(*format, 14), std::move(*data)};
     }
 }

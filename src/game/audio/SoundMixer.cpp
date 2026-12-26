@@ -265,10 +265,11 @@ namespace Mdk::Game::Audio
         }
 
         voice.Distance = distance;
+        auto local = Vector3(Vector3::Dot(offset, ListenerRight), Vector3::Dot(offset, ListenerUp), Vector3::Dot(offset, ListenerForward));
         auto gain = ScopeZoom > 0.f
-            ? ScopeGain(Vector3(Vector3::Dot(offset, ListenerRight), Vector3::Dot(offset, ListenerUp), Vector3::Dot(offset, ListenerForward)), ScopeZoom)
+            ? ScopeGain(local, ScopeZoom)
             : Math::Clamp((Far - distance) / (Far - Near), 0.f, 1.f);
-        auto side = Vector3::Dot(offset, ListenerRight) / distance;
-        _device.Set(voice.Id, Gain(voice.Volume * gain), pitch, side);
+        auto side = local.X / distance;
+        _device.Place(voice.Id, Gain(voice.Volume * gain), pitch, side, local);
     }
 }

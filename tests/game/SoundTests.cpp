@@ -1,7 +1,11 @@
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <doctest.h>
@@ -66,6 +70,137 @@ TEST_CASE("SoundTests.OneShotEndsAndLoopKeepsPlaying")
     device.Update(0.2f);
     CHECK_FALSE(device.IsPlaying(once));
     CHECK(device.IsPlaying(loop));
+}
+
+// 3D sound: a voice with a place goes through the engine's mixer, one without never does.
+namespace
+{
+    // What a hum sounds like, left and right (the sums of squares), as start plays it.
+    std::pair<double, double> HeardFrom(const std::function<void(AudioDevice&, std::shared_ptr<Sound>)>& start, Spatial mode)
+    {
+        const std::string path = "sound_3d_test.wav";
+        {
+            AudioDevice device(Output::Muted);
+            device.Surround = mode;
+            std::vector<float> hum(Rate);
+            for (size_t i = 0; i < hum.size(); i++)
+            {
+                hum[i] = 0.3f * std::sin(static_cast<float>(i) * 0.35f);
+            }
+
+            start(device, std::make_shared<Sound>(std::move(hum), 1, Rate, Looping::Forever));
+            device.Record(path);
+            device.Update(0.5f);
+        }
+
+        constexpr int HeaderFloats = 11;
+        std::ifstream file(path, std::ios::binary);
+        std::vector<float> samples(Rate + HeaderFloats);
+        file.read(reinterpret_cast<char*>(samples.data()), static_cast<std::streamsize>(samples.size() * sizeof(float)));
+        file.close();
+        std::remove(path.c_str());
+
+        auto heard = std::pair{0., 0.};
+        for (size_t i = HeaderFloats; i + 1 < samples.size(); i += 2)
+        {
+            heard.first += samples[i] * samples[i];
+            heard.second += samples[i + 1] * samples[i + 1];
+        }
+
+        return heard;
+    }
+
+    // At a place from the ears.
+    std::pair<double, double> HeardFrom(Vector3 place, Spatial mode, float pan)
+    {
+        return HeardFrom([&](AudioDevice& device, std::shared_ptr<Sound> hum)
+        {
+            device.Place(device.Play(std::move(hum), 1.f), 1.f, 1.f, pan, place);
+        }, mode);
+    }
+}
+
+TEST_CASE("SoundTests.HearsSoundsAroundThePlayer")
+{
+    const Vector3 right(50.f, 0.f, 0.f);
+    const Vector3 ahead(0.f, 0.f, 50.f);
+    const Vector3 behind(0.f, 0.f, -50.f);
+    for (const auto mode : {Spatial::Headphones, Spatial::Speakers})
+    {
+        CAPTURE(static_cast<int>(mode));
+        const auto side = HeardFrom(right, mode, 1.f);
+        CHECK(side.second > side.first * 1.5);
+
+        const auto middle = HeardFrom(ahead, mode, 0.f);
+        CHECK(middle.first > 0.);
+        CHECK(middle.first == doctest::Approx(middle.second).epsilon(0.02));
+
+        // Panning couldn't tell these two.
+        CHECK(HeardFrom(behind, mode, 0.f).first < middle.first * 0.95);
+    }
+
+    // The far ear still hears: panned, it's all but deaf.
+    CHECK(HeardFrom(right, Spatial::Headphones, 1.f).first > HeardFrom(right, Spatial::Pan, 1.f).first * 10.);
+    CHECK(HeardFrom(ahead, Spatial::Pan, 0.f).first == doctest::Approx(HeardFrom(behind, Spatial::Pan, 0.f).first));
+}
+
+// Switched while sounds play: they go on, a one-shot still ends, and Stop ends either.
+TEST_CASE("SoundTests.SwitchesTheKindOf3DSoundWhilePlaying")
+{
+    AudioDevice device(Output::Muted);
+    const auto once = device.Play(Tone(1.f, Looping::Once), 1.f);
+    const auto loop = device.Play(Tone(0.1f, Looping::Forever), 1.f);
+    device.Place(once, 1.f, 1.f, 0.f, Vector3(0.f, 0.f, 9.f));
+    device.Place(loop, 1.f, 1.f, 0.f, Vector3(0.f, 0.f, 9.f));
+    for (const auto mode : {Spatial::Pan, Spatial::Headphones, Spatial::Speakers, Spatial::Pan})
+    {
+        device.Surround = mode;
+        device.Update(0.2f);
+        CHECK(device.IsPlaying(once));
+        CHECK(device.IsPlaying(loop));
+    }
+
+    // 0.8 s are over: it went on from where it was.
+    device.Surround = Spatial::Headphones;
+    device.Update(0.3f);
+    device.Update(0.1f);
+    CHECK_FALSE(device.IsPlaying(once));
+    CHECK(device.IsPlaying(loop));
+
+    device.Stop(loop);
+    CHECK_FALSE(device.IsPlaying(loop));
+    device.StopAll();
+}
+
+// A level's sounds leave the memory with it.
+TEST_CASE("SoundTests.StoppedVoicesLetTheirSoundsGo")
+{
+    AudioDevice device(Output::Muted);
+    device.Surround = Spatial::Headphones;
+    auto sound = Tone(1.f, Looping::Forever);
+    const std::weak_ptr<Sound> kept = sound;
+    device.Place(device.Play(std::move(sound), 1.f), 1.f, 1.f, 0.f, Vector3(0.f, 0.f, 9.f));
+    device.Update(0.1f);
+    device.StopAll();
+    CHECK(kept.expired());
+}
+
+// The whole way from a level's place to the ears: a sound left of the listener is louder on the left.
+TEST_CASE("SoundTests.TurnsPlacesToTheListener")
+{
+    for (const auto mode : {Spatial::Pan, Spatial::Headphones, Spatial::Speakers})
+    {
+        CAPTURE(static_cast<int>(mode));
+        const auto heard = HeardFrom([](AudioDevice& device, std::shared_ptr<Sound> hum)
+        {
+            // Looking down -X, right is +Y.
+            auto mixer = MixerOf(device, SoundMixer::Entry{std::move(hum), SoundMixer::FullVolume});
+            mixer->ListenerForward = -Vector3::UnitX();
+            mixer->ListenerRight = Vector3::UnitY();
+            mixer->PlayAt("A", Vector3(0.f, -15.f, 0.f));
+        }, mode);
+        CHECK(heard.first > heard.second * 1.5);
+    }
 }
 
 TEST_CASE("SoundTests.OncePlaysOnlyWhenSilent")

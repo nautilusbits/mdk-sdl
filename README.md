@@ -261,7 +261,8 @@ From the main menu or the pause menu; a page per kind, each change applied and s
   "Compress mod textures" (from the next level load: about a quarter of the graphics memory they take
   otherwise) and "Clear texture cache".
 - **3D Stereo**: the stereo layout, the eyes' separation and convergence ([above](#stereo-3d)).
-- **Audio**: master, music and effects volumes, the music filter.
+- **Audio**: master, music and effects volumes, the music filter; in the enhanced look 3D sound: for
+  headphones (all around, also above and behind), for speakers, or off (the original's panning).
 - **Keyboard & mouse**: mouse sensitivity and inversion, key bindings.
 - **Gamepad**: look sensitivity and inversion, vibration (off, 25-100 %), button bindings (Start stays pause; a key cancels).
 - **Touch** (a touch screen only): the touch controls: Auto (hidden while a gamepad, keyboard or mouse plays; a

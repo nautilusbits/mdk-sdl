@@ -50,7 +50,7 @@ namespace Mdk::Game::Audio
         // The listener: position and right (MDK coordinates).
         Vector3 ListenerPosition{};
         Vector3 ListenerRight = Vector3::UnitX();
-        // The listener's line of sight and up, for the scope.
+        // The listener's line of sight and up, for the scope and Engine::Audio::Spatial.
         Vector3 ListenerForward = Vector3::UnitY();
         Vector3 ListenerUp = Vector3::UnitZ();
         // The sniper scope's zoom (1 to 0.25) while Kurt snipes, else 0.

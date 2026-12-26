@@ -88,6 +88,7 @@ namespace Mdk::Engine::Audio
         voice->Bus = bus;
         voice->Position = 0.;
         voice->Pending.reset();
+        voice->Place.reset();
         AddVoice(_nextId, voice);
         return _nextId++;
     }
@@ -126,11 +127,12 @@ namespace Mdk::Engine::Audio
         {
             if (slot.Id != 0)
             {
-                _spare.push_back(slot.Voice);
+                Spare(slot.Voice);
             }
         }
 
         ClearVoices();
+        _spatial.StopAll();
     }
 
     void AudioDevice::Set(int voice, float gain, float pitch, float pan)
@@ -146,12 +148,22 @@ namespace Mdk::Engine::Audio
         v->Pan = pan;
     }
 
+    void AudioDevice::Place(int voice, float gain, float pitch, float pan, Vector3 place)
+    {
+        Set(voice, gain, pitch, pan);
+        if (auto* v = FindVoice(voice))
+        {
+            v->Place = place;
+        }
+    }
+
     void AudioDevice::Stop(int voice)
     {
+        _spatial.Stop(voice);
         auto* stopped = RemoveVoice(voice);
         if (stopped != nullptr)
         {
-            _spare.push_back(stopped);
+            Spare(stopped);
         }
     }
 
@@ -189,6 +201,11 @@ namespace Mdk::Engine::Audio
         auto music = std::span<float>(_music).first(samples);
         std::fill(mix.begin(), mix.end(), 0.f);
         std::fill(music.begin(), music.end(), 0.f);
+        if (Surround != Spatial::Pan)
+        {
+            _spatial.SetMode(Surround);
+        }
+
         // Removing while enumerating is allowed: the enumeration goes on.
         for (size_t s = 0; s < _voices.size(); s++)
         {
@@ -198,14 +215,27 @@ namespace Mdk::Engine::Audio
                 continue;
             }
 
+            if (voice->Place && !Follow(id, *voice))
+            {
+                RemoveVoice(id);
+                Spare(voice);
+                continue;
+            }
+
+            if (_spatial.Has(id))
+            {
+                continue;
+            }
+
             auto mixed = voice->Pending ? MixStream(*voice, mix, frames) : MixVoice(*voice, voice->Bus == Bus::Music ? music : mix, frames);
             if (!mixed)
             {
                 RemoveVoice(id);
-                _spare.push_back(voice);
+                Spare(voice);
             }
         }
 
+        _spatial.AddTo(mix);
         AddMusic(mix, music, frames);
         _limiter.Process(mix);
         if (_recording != nullptr)
@@ -219,6 +249,36 @@ namespace Mdk::Engine::Audio
         }
 
         SDL_PutAudioStreamData(_stream, mix.data(), static_cast<int>(mix.size_bytes()));
+    }
+
+    bool AudioDevice::Follow(int id, Voice& voice)
+    {
+        const auto rate = static_cast<double>(voice.Sound->SampleRate());
+        const SpatialMixer::Heard heard{voice.Gain, voice.Pitch, *voice.Place};
+        if (!_spatial.Has(id))
+        {
+            if (Surround != Spatial::Pan)
+            {
+                _spatial.Start(id, voice.Sound, voice.Position / rate, heard);
+            }
+
+            return true;
+        }
+
+        if (!_spatial.IsPlaying(id))
+        {
+            _spatial.Stop(id);
+            return false;
+        }
+
+        if (Surround == Spatial::Pan)
+        {
+            voice.Position = _spatial.Stop(id) * rate;
+            return true;
+        }
+
+        _spatial.Set(id, heard);
+        return true;
     }
 
     // The music bus, filtered (one-pole low-pass), into the mix; then the volumes.
@@ -396,6 +456,12 @@ namespace Mdk::Engine::Audio
         }
 
         return nullptr;
+    }
+
+    void AudioDevice::Spare(Voice* voice)
+    {
+        voice->Sound.reset();
+        _spare.push_back(voice);
     }
 
     void AudioDevice::ClearVoices()

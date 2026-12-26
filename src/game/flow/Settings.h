@@ -8,6 +8,7 @@
 
 #include "core/DotNet.h"
 #include "core/Dictionary.h"
+#include "engine/audio/SpatialMixer.h"
 #include "engine/platform/Display.h"
 #include "engine/platform/HeadTracker.h"
 #include "engine/platform/Input.h"
@@ -62,6 +63,8 @@ namespace Mdk::Game::Flow
         int MusicVolume = 50;
         int EffectsVolume = 70;
         bool MusicFilter = true;
+        // The enhanced look's sound around the player (Pan: off); the original look always pans.
+        Engine::Audio::Spatial Sound3D = Engine::Audio::Spatial::Speakers;
         // Mouse sensitivity multiplier (0.25-3) and inverted vertical look.
         float MouseSensitivity = 1.f;
         bool InvertMouse = false;

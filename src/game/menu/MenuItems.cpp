@@ -969,6 +969,20 @@ namespace Mdk::Game::Menu
             [&s](int step) { s.EffectsVolume = VolumeStep(s.EffectsVolume, step); });
         AddOption([&s] { return std::format("Music filter: {}", OnOff(s.MusicFilter)); },
             [&s](int) { s.MusicFilter = !s.MusicFilter; });
+
+        if (s.Graphics != Flow::Graphics::Enhanced)
+        {
+            // The original look keeps the original's panning.
+            AddDisabled("3D sound: enhanced look only");
+            EndPage(back);
+            return;
+        }
+
+        AddOption([&s] { return std::format("3D sound: {}", SpatialNames[static_cast<int>(s.Sound3D)]); },
+            [&s](int step)
+            {
+                s.Sound3D = static_cast<Engine::Audio::Spatial>(Wrap(static_cast<int>(s.Sound3D) + step, static_cast<int>(SpatialNames.size())));
+            });
         EndPage(back);
     }
 

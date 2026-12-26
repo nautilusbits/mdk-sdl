@@ -156,6 +156,7 @@ namespace Mdk::Game::Flow
             std::format("music_volume={}", MusicVolume),
             std::format("effects_volume={}", EffectsVolume),
             std::format("music_filter={}", BoolText(MusicFilter)),
+            std::format("sound_3d={}", EnumNames::Name(Sound3D, Names::Spatial)),
             std::format("mouse_sensitivity={}", Str::FromFloat(MouseSensitivity)),
             std::format("invert_mouse={}", BoolText(InvertMouse)),
             std::format("pad_sensitivity={}", Str::FromFloat(PadSensitivity)),
@@ -294,6 +295,10 @@ namespace Mdk::Game::Flow
         else if (name == "music_filter")
         {
             MusicFilter = TryParseBool(value, flag) ? flag : MusicFilter;
+        }
+        else if (name == "sound_3d")
+        {
+            TryParseDefined(value, Names::Spatial, Sound3D);
         }
         else if (name == "mouse_sensitivity")
         {
@@ -467,6 +472,7 @@ namespace Mdk::Game::Flow
         audio.SetBusGain(Engine::Audio::Bus::Music, Gain(MusicVolume));
         audio.SetBusGain(Engine::Audio::Bus::Effects, Gain(EffectsVolume));
         audio.MusicFilter = MusicFilter ? Engine::Audio::Filter::On : Engine::Audio::Filter::Off;
+        audio.Surround = Graphics == Flow::Graphics::Enhanced ? Sound3D : Engine::Audio::Spatial::Pan;
         window.Apply(Engine::Platform::DisplaySetup{Fullscreen, WindowSize, ExclusiveSize});
         renderer.RenderScale = RenderScale;
         renderer.SetVSync(VSync);

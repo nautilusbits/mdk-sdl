@@ -54,9 +54,15 @@ echo "$OUT" | grep -q "^Menu: Display | Graphics | 3D Stereo | Audio | Keyboard 
 
 # The options' pages; Esc goes up a page (Audio, Options, the main menu).
 OUT=$(run --menu --options --press=Menu.Down@0.3,Menu.Down@0.4,Menu.Down@0.5,Menu.Accept@0.6,Menu.Back@1,Menu.Back@1.5 --wait=2)
-echo "$OUT" | grep -q "^Menu: Master volume: 80 | Music volume: 50 | Effects volume: 70 | Music filter: On | Back$"; check "audio page" $?
+echo "$OUT" | grep -q "^Menu: Master volume: 80 | Music volume: 50 | Effects volume: 70 | Music filter: On | 3D sound: enhanced look only | Back$"; check "audio page" $?
 [ "$(echo "$OUT" | grep "^Menu" | tail -n 2 | head -n 1)" = "Menu: Display | Graphics | 3D Stereo | Audio | Keyboard & mouse | Gamepad | Game | Mods | Back" ]; check "Esc: up to the options" $?
 echo "$OUT" | grep "^Menu" | tail -n 1 | grep -q "^Menu: New Game"; check "Esc: up to the main menu" $?
+# 3D sound: the row above Back, stepped to Off and kept for the next start.
+AUDIO=Menu.Down@0.3,Menu.Down@0.4,Menu.Down@0.5,Menu.Accept@0.6
+run --menu --enhanced --options --press=$AUDIO,Menu.Down@0.8,Menu.Down@0.9,Menu.Down@1,Menu.Down@1.1,Menu.Accept@1.2 --wait=2 > /dev/null
+OUT=$(run --menu --enhanced --options --press=$AUDIO --wait=1)
+echo "$OUT" | grep -q "| 3D sound: Off | Back$"; check "3D sound kept" $?
+rm -f "$MDK_USER_DIR/settings.cfg"
 OUT=$(run --menu --options --press=Menu.Down@0.3,Menu.Down@0.4,Menu.Down@0.5,Menu.Down@0.6,Menu.Down@0.7,Menu.Down@0.8,Menu.Accept@0.9 --wait=1)
 echo "$OUT" | grep -q "^Menu: Difficulty: Normal | Show FPS: Off | Console | Back$"; check "game page" $?
 # The FPS overlay without the console (phones): on, then the page again shows it on.

@@ -960,8 +960,9 @@ namespace Mdk::Game
         _mixer->ListenerRight = eye.Right;
         // In sniper mode the sounds are heard through the scope.
         _mixer->ScopeZoom = _kurt->Sniping && Free() == nullptr ? _kurt->Scope->Zoom : 0.f;
-        _mixer->ListenerForward = _kurt->SniperForward();
-        _mixer->ListenerUp = FollowCamera::UpOf(_kurt->SniperForward());
+        const auto scoped = _mixer->ScopeZoom > 0.f;
+        _mixer->ListenerForward = scoped ? _kurt->SniperForward() : eye.Forward;
+        _mixer->ListenerUp = scoped ? FollowCamera::UpOf(_kurt->SniperForward()) : eye.Up;
         {
             auto measure = _ui.Dev->Profiler.Measure(Section::Audio);
             _mixer->Update(elapsed);

@@ -163,3 +163,20 @@ DATA_TEST_CASE("FormatTests.FontArchiveHasMenuTexts")
     CHECK(fti->Has("FONTBIG"));
     CHECK(!fti->GetText("OPT0").empty());
 }
+
+// A damaged header: no rate, or channels nothing plays.
+TEST_CASE("FormatTests.RefusesSoundsWithoutARate")
+{
+    const auto wav = [](byte channels, byte rate)
+    {
+        std::vector<byte> file(12);
+        const std::vector<byte> chunks{'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, channels, 0, 0, rate, 0, 0, 0, 0, 0, 0, 1, 0, 8, 0,
+            'd', 'a', 't', 'a', 2, 0, 0, 0, 128, 128};
+        file.insert(file.end(), chunks.begin(), chunks.end());
+        return Wav::Parse(file);
+    };
+    CHECK(wav(1, 40).has_value());
+    CHECK_FALSE(wav(1, 0).has_value());
+    CHECK_FALSE(wav(0, 40).has_value());
+    CHECK_FALSE(wav(3, 40).has_value());
+}
