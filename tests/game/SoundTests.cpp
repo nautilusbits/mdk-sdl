@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -142,6 +144,37 @@ TEST_CASE("SoundTests.HearsSoundsAroundThePlayer")
     // The far ear still hears: panned, it's all but deaf.
     CHECK(HeardFrom(right, Spatial::Headphones, 1.f).first > HeardFrom(right, Spatial::Pan, 1.f).first * 10.);
     CHECK(HeardFrom(ahead, Spatial::Pan, 0.f).first == doctest::Approx(HeardFrom(behind, Spatial::Pan, 0.f).first));
+}
+
+// Noise as the game's sounds are (11 kHz): 3D sound is neither quieter than the original's in front, nor
+// narrow, nor behind a wall when it comes from behind.
+TEST_CASE("SoundTests.KeepsSoundsAroundLoudAndClear")
+{
+    const auto noise = [](Vector3 place, Spatial mode, float pan)
+    {
+        return HeardFrom([&](AudioDevice& device, const std::shared_ptr<Sound>&)
+        {
+            constexpr int GameRate = 11025;
+            std::minstd_rand random;
+            std::uniform_real_distribution<float> loud(-0.2f, 0.2f);
+            std::vector<float> samples(GameRate);
+            std::generate(samples.begin(), samples.end(), [&] { return loud(random); });
+            device.Place(device.Play(std::make_shared<Sound>(std::move(samples), 1, GameRate, Looping::Forever), 1.f), 1.f, 1.f, pan, place);
+        }, mode);
+    };
+    const auto db = [](double to, double from) { return 10. * std::log10(to / from); };
+    const auto panned = noise(Vector3(0.f, 0.f, 50.f), Spatial::Pan, 0.f);
+    for (const auto mode : {Spatial::Headphones, Spatial::Speakers})
+    {
+        CAPTURE(static_cast<int>(mode));
+        const auto ahead = noise(Vector3(0.f, 0.f, 50.f), mode, 0.f);
+        const auto behind = noise(Vector3(0.f, 0.f, -50.f), mode, 0.f);
+        const auto aside = noise(Vector3(25.f, 0.f, 43.3f), mode, 0.5f);
+        MESSAGE("ahead ", db(ahead.first, panned.first), " behind ", db(behind.first, ahead.first), " 30 degrees aside ", db(aside.second, aside.first));
+        CHECK(std::abs(db(ahead.first, panned.first)) < 1.5);
+        CHECK(db(behind.first, ahead.first) > -3.);
+        CHECK(db(aside.second, aside.first) > 6.);
+    }
 }
 
 // Switched while sounds play: they go on, a one-shot still ends, and Stop ends either.

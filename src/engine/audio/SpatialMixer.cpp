@@ -1,5 +1,7 @@
 #include "engine/audio/SpatialMixer.h"
 
+#include <algorithm>
+
 #include "engine/audio/AudioDevice.h"
 #include "retroeng/audio/mixer.h"
 
@@ -9,8 +11,24 @@ namespace Mdk::Engine::Audio
 
     namespace
     {
-        // The engine's listener stays at the origin looking down -Z with Y up.
-        retroeng::Vec3 Ahead(Vector3 place) { return {place.X, place.Y, -place.Z}; }
+        // The original pans hard: a source 30 degrees aside is all but in one ear. Depth counts for this
+        // much, so that sounds spread as wide.
+        constexpr float Depth = 0.5f;
+        // The engine dulls what is behind; raised by this much of its depth, a sound there stays clear.
+        constexpr float Lift = 0.6f;
+        // What the engine's ears and speakers take from a sound straight ahead, given back.
+        constexpr float EarsLoss = 1.6f;
+        constexpr float SpeakersLoss = 1.414f;
+
+        // The engine's listener stays at the origin looking down -Z with Y up. The distance is kept.
+        retroeng::Vec3 Around(Vector3 place)
+        {
+            const auto depth = place.Z * Depth;
+            const auto to = Vector3(place.X, place.Y + Lift * std::max(-depth, 0.f), depth);
+            const auto length = to.Length();
+            const auto scale = length > 0.f ? place.Length() / length : 0.f;
+            return {to.X * scale, to.Y * scale, -to.Z * scale};
+        }
     }
 
     SpatialMixer::SpatialMixer(int sampleRate) : _mixer(std::make_unique<Retro::Mixer>(sampleRate))
@@ -23,7 +41,9 @@ namespace Mdk::Engine::Audio
 
     void SpatialMixer::SetMode(Spatial mode)
     {
-        _mixer->set_spatializer(mode == Spatial::Headphones ? Retro::Spatializer::Binaural : Retro::Spatializer::Speakers);
+        const auto ears = mode == Spatial::Headphones;
+        _loss = ears ? EarsLoss : SpeakersLoss;
+        _mixer->set_spatializer(ears ? Retro::Spatializer::Binaural : Retro::Spatializer::Speakers);
     }
 
     std::shared_ptr<const Retro::Sound> SpatialMixer::CopyOf(const std::shared_ptr<Sound>& sound)
@@ -42,11 +62,11 @@ namespace Mdk::Engine::Audio
     void SpatialMixer::Start(int id, const std::shared_ptr<Sound>& sound, double seconds, const Heard& heard)
     {
         Retro::Emitter3D emitter;
-        emitter.position = Ahead(heard.Place);
+        emitter.position = Around(heard.Place);
         emitter.min_distance = FullTo;
         emitter.max_distance = 2.f * FullTo;
         emitter.rolloff = Retro::Rolloff::Linear;
-        emitter.volume = heard.Gain;
+        emitter.volume = heard.Gain * _loss;
         emitter.pitch = heard.Pitch;
         emitter.radius = NoDirection;
         emitter.loop = sound->Looping() == Looping::Forever ? Retro::Looping::Forever : Retro::Looping::Once;
@@ -59,9 +79,9 @@ namespace Mdk::Engine::Audio
     void SpatialMixer::Set(int id, const Heard& heard)
     {
         const auto voice = _voices.at(id);
-        _mixer->set_volume(voice, heard.Gain);
+        _mixer->set_volume(voice, heard.Gain * _loss);
         _mixer->set_pitch(voice, heard.Pitch);
-        _mixer->set_emitter_position(voice, Ahead(heard.Place));
+        _mixer->set_emitter_position(voice, Around(heard.Place));
     }
 
     double SpatialMixer::Stop(int id)

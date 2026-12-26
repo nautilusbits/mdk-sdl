@@ -80,5 +80,7 @@ namespace Mdk::Engine::Audio
         std::unordered_map<int, retroeng::audio::VoiceHandle> _voices;
         std::unordered_map<const Sound*, Copy> _copies;
         std::vector<float> _block;
+        // The mode's loudness, made up for.
+        float _loss = 1.f;
     };
 }
