@@ -12,7 +12,6 @@
 
 #include "core/DotNet.h"
 #include "engine/audio/Limiter.h"
-#include "engine/audio/SpatialMixer.h"
 
 struct SDL_AudioStream;
 
@@ -62,8 +61,6 @@ namespace Mdk::Engine::Audio
     // effects), the master volume and a limiter; a streamed voice plays what is pushed to it (a movie's sound).
     //   effects voices ─────────────────────┐
     //   music voices ──low-pass (option)─────┼──master──limiter──► stream
-    //   voices with a place ──SpatialMixer───┘   (Surround other than Pan, or every effect in a room with
-    //                                             an echo; else as the effects)
     class AudioDevice
     {
     public:
@@ -76,10 +73,6 @@ namespace Mdk::Engine::Audio
         // The volume of everything (0-1).
         float MasterGain = 1.f;
         Filter MusicFilter = Filter::On;
-        // How the voices with a place (Place) are heard; those playing go over at the next Update.
-        Spatial Surround = Spatial::Pan;
-        // The room the effects echo in; none: no echo.
-        std::optional<RoomSound> Echo;
 
         // A bus's volume (0-1).
         void SetBusGain(Bus bus, float gain) { _busGains[static_cast<int>(bus)] = gain; }
@@ -103,9 +96,6 @@ namespace Mdk::Engine::Audio
         bool IsPlaying(int voice) const { return FindVoice(voice) != nullptr; }
 
         void Set(int voice, float gain, float pitch, float pan);
-
-        // Set for a voice with a place, from the ears: x right, y up, z ahead (units).
-        void Place(int voice, float gain, float pitch, float pan, Vector3 place);
 
         void Stop(int voice);
 
@@ -142,8 +132,6 @@ namespace Mdk::Engine::Audio
             float Pitch = 0.f;
             float Pan = 0.f;
             double Position = 0.;
-            // Where it is from the ears; none: nowhere.
-            std::optional<Vector3> Place;
             // A streamed voice: frames pushed and not played yet (stereo).
             std::optional<std::deque<std::pair<float, float>>> Pending;
         };
@@ -164,12 +152,6 @@ namespace Mdk::Engine::Audio
         // Back to the pool; its sound may leave the memory.
         void Spare(Voice* voice);
 
-        // Whether SpatialMixer plays a voice.
-        bool IsAround(const Voice& voice) const;
-
-        // Whether an effect still plays; it goes over to SpatialMixer or back first.
-        bool Follow(int id, Voice& voice);
-
         void AddMusic(std::span<float> mix, std::span<const float> music, int frames);
         static bool MixStream(Voice& voice, std::span<float> mix, int frames);
         static bool MixVoice(Voice& voice, std::span<float> mix, int frames);
@@ -188,7 +170,6 @@ namespace Mdk::Engine::Audio
         std::array<float, 2> _busGains = {1.f, 1.f};
         std::pair<float, float> _filtered;
         Limiter _limiter = Limiter(OutputRate);
-        SpatialMixer _spatial = SpatialMixer(OutputRate);
         int _nextId = 1;
         // Output frames owed without a device (a frame's 1/60 s is 735 of them, not 734).
         double _owed = 0.;

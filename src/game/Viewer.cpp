@@ -786,7 +786,6 @@ namespace Mdk::Game
                 _music->Enter(_scripts->CurrentArena);
                 _music->Update(Step);
                 _bank->Enter(_scripts->CurrentArena);
-                ListenToRoom();
             }
 
             if (auto arena = _level->ArenaNamed(_scripts->CurrentArena))
@@ -815,7 +814,6 @@ namespace Mdk::Game
                 Profile(*_scripts, _time);
                 Console::WriteLine(std::format("  sky {} ({})", _scripts->SkyMode, BackdropName(_renderer.Backdrop)));
                 Console::WriteLine(std::format("  music {} {}dB, fading {}", _music->Playing().value_or(""), Decibels(_music->Volume()), _music->Fading().value_or("-")));
-                Console::WriteLine(std::format("  echo {:.1f} s, level {:.2f}, after {:.0f} ms", _room.Room().Decay, _room.Room().Level, _room.Room().Delay * 1000.f));
             }
         }
     }
@@ -957,24 +955,6 @@ namespace Mdk::Game
         }
     }
 
-    void Viewer::ListenToRoom()
-    {
-        const auto& settings = _ui.Settings();
-        if (settings.Graphics != Flow::Graphics::Enhanced || !settings.RoomEcho)
-        {
-            _audio.Echo.reset();
-            return;
-        }
-
-        const auto head = _kurt->Feet + Vector3::UnitZ() * EarHeight;
-        _room.Listen(head, Step, [this](Vector3 from, Vector3 to)
-        {
-            const auto wall = _space->Sight(from, to, Vector3::Zero());
-            return wall ? std::optional(wall->first) : std::nullopt;
-        });
-        _audio.Echo = _room.Room();
-    }
-
     View Viewer::DrawScene(float elapsed)
     {
         BlendFrame();
@@ -984,9 +964,8 @@ namespace Mdk::Game
         _mixer->ListenerRight = eye.Right;
         // In sniper mode the sounds are heard through the scope.
         _mixer->ScopeZoom = _kurt->Sniping && Free() == nullptr ? _kurt->Scope->Zoom : 0.f;
-        const auto scoped = _mixer->ScopeZoom > 0.f;
-        _mixer->ListenerForward = scoped ? _kurt->SniperForward() : eye.Forward;
-        _mixer->ListenerUp = scoped ? FollowCamera::UpOf(_kurt->SniperForward()) : eye.Up;
+        _mixer->ListenerForward = _kurt->SniperForward();
+        _mixer->ListenerUp = FollowCamera::UpOf(_kurt->SniperForward());
         {
             auto measure = _ui.Dev->Profiler.Measure(Section::Audio);
             _mixer->Update(elapsed);
@@ -1341,8 +1320,6 @@ namespace Mdk::Game
     void Viewer::Dispose()
     {
         _audio.StopAll();
-        // The other screens have no room.
-        _audio.Echo.reset();
         _renderer.Backdrop = Engine::Render::Backdrop::Sky;
         _ui.Window().CaptureMouse(Capture::Off);
     }

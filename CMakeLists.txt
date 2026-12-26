@@ -67,7 +67,6 @@ target_include_directories(headers_tp INTERFACE ${TP}/nlohmann ${TP}/doctest)
 # The engine draws and brings its own static SDL3. Build with the SDK's toolchain (zig.cmake).
 # It isn't public: without it only mdk_core, mdk_formats and their tests build.
 #   mdk_engine ──► RetroEng::render ──► RetroEng::platform ──► SDL3
-#              └► RetroEng::audio (3D sound)
 set(MDK_RETROENG_SDK "" CACHE PATH "An unpacked RetroEng SDK (empty: no engine, no game)")
 
 if(MDK_RETROENG_SDK)
@@ -158,7 +157,7 @@ endif()
 file(GLOB_RECURSE ENGINE_SRCS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/engine/*.cpp)
 if(ENGINE_SRCS AND MDK_RETROENG_SDK)
   mdk_layer(mdk_engine engine)
-  target_link_libraries(mdk_engine PUBLIC mdk_core RetroEng::render RetroEng::audio PRIVATE astcenc libdeflate)
+  target_link_libraries(mdk_engine PUBLIC mdk_core RetroEng::render PRIVATE astcenc libdeflate)
   if(WIN32)
     target_link_libraries(mdk_engine PUBLIC winhttp)
   endif()

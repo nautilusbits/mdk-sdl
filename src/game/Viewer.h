@@ -10,7 +10,6 @@
 
 #include "core/Numerics.h"
 #include "engine/render/Renderer.h"
-#include "game/audio/RoomEcho.h"
 #include "game/flow/SaveGames.h"
 #include "game/flow/Settings.h"
 #include "game/flow/Screen.h"
@@ -198,8 +197,6 @@ namespace Mdk::Game
     public:
         // Kurt moves in fixed steps; the tests' frames are steps too.
         static constexpr float Step = 1.f / 60.f;
-        // Kurt's ears above his feet (units).
-        static constexpr float EarHeight = 4.f;
 
         Viewer(Menu::Ui& ui, const ViewerOptions& options, Flow::GameState& state, Flow::LoadProgress& progress);
         ~Viewer() override;
@@ -295,7 +292,6 @@ namespace Mdk::Game
         std::shared_ptr<Audio::SoundMixer> _mixer;
         std::shared_ptr<Audio::LevelMusic> _music;
         std::shared_ptr<Audio::SoundBank> _bank;
-        Audio::RoomEcho _room;
         std::shared_ptr<Collision::ArenaSpace> _space;
         std::shared_ptr<Kurt::KurtSprite> _sprite;
         // A mod's 3D Kurt (the enhanced look's), or null.
@@ -425,9 +421,6 @@ namespace Mdk::Game
 
         // The camera, the scene, the HUD and the sounds' listener.
         Engine::Render::View DrawScene(float elapsed);
-
-        // The echo of the place Kurt is in, in the enhanced look.
-        void ListenToRoom();
 
         Engine::Render::View SceneView();
 

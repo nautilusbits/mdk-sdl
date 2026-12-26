@@ -30,7 +30,6 @@ namespace Mdk::Game::Flow::Names
     inline constexpr std::array<std::string_view, 2> HeadTracking{"Off", "On"};
     inline constexpr std::array<std::string_view, 3> ShadowLights{"Off", "Sun", "All"};
     inline constexpr std::array<std::string_view, 2> Effect{"Off", "On"};
-    inline constexpr std::array<std::string_view, 3> Spatial{"Off", "Headphones", "Speakers"};
     inline constexpr std::array<std::string_view, 2> EffectQuality{"Full", "Mobile"};
     inline constexpr std::array<std::string_view, 2> HdModel{"General", "Anime"};
 }
