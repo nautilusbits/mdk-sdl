@@ -174,6 +174,15 @@ TEST_CASE("FormatTests.RefusesDamagedAnimations")
     CHECK_THROWS(Texture::ParseAnimated("A", file, 0, Texture::Deltas));
 }
 
+// 256 x 256 x 65537 wraps to one frame's size in 32 bits.
+TEST_CASE("FormatTests.RefusesMoreFramesThanTheFile")
+{
+    std::vector<byte> file{1, 0, 1, 0, 0, 1, 0, 1};
+    file.resize(file.size() + 256 * 256);
+
+    CHECK_THROWS(Texture::ParseAnimated("A", file, 0, 0));
+}
+
 // A damaged font: glyphs that don't lie in the file are left out, the others stay.
 TEST_CASE("FormatTests.SkipsGlyphsOutsideTheFile")
 {

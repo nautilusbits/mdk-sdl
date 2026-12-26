@@ -33,6 +33,8 @@ namespace Mdk::Formats
 
     private:
         static constexpr int DeltaUnit = 4;
+        // A change's two u32 offsets.
+        static constexpr int ChangeOffsets = 8;
 
         static std::vector<byte> ApplyDeltas(std::span<const byte> bytes, int p, int size, int count);
     };
