@@ -73,6 +73,10 @@ namespace Mdk::Game::Flow
     private:
         static constexpr const char* Extension = ".sav";
         static constexpr const char* SavesFolder = "saves";
+        // What would lead a name out of the folder: "../x", "C:x".
+        static constexpr const char* PathMarks = "/\\:";
+
+        static bool IsName(const std::string& name);
 
         std::string _directory;
 

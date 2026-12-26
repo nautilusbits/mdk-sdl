@@ -336,7 +336,7 @@ namespace Mdk::Game::Mods
             return std::nullopt;
         }
 
-        if (image->Height % frames != 0)
+        if (frames <= 0 || image->Height % frames != 0)
         {
             Console::Error().WriteLine(std::format("Mod image {}: {} rows aren't {} frames", path.ToString(), image->Height, frames));
             return std::nullopt;

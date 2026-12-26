@@ -145,7 +145,8 @@ namespace Mdk::Game::Mods
         }
         catch (const std::exception& e)
         {
-            if (!IsReadError(e))
+            // One too big for the memory is a broken one too (as ModImages').
+            if (!IsReadError(e) && dynamic_cast<const std::bad_alloc*>(&e) == nullptr)
             {
                 throw;
             }

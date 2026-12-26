@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 
 #include "core/Console.h"
@@ -40,6 +41,19 @@ namespace Mdk::Game::Flow
             }
 
             return false;
+        }
+
+        // A number; not NaN nor an infinity, which pass the clamps.
+        bool TryParseReal(const std::string& text, float& value)
+        {
+            float parsed = 0.f;
+            if (!Str::TryParseFloat(text, parsed) || !std::isfinite(parsed))
+            {
+                return false;
+            }
+
+            value = parsed;
+            return true;
         }
 
         // Enum.TryParse(value) && Enum.IsDefined: a member's name or number.
@@ -297,7 +311,7 @@ namespace Mdk::Game::Flow
         }
         else if (name == "mouse_sensitivity")
         {
-            MouseSensitivity = Str::TryParseFloat(value, real) ? real : MouseSensitivity;
+            MouseSensitivity = TryParseReal(value, real) ? real : MouseSensitivity;
         }
         else if (name == "invert_mouse")
         {
@@ -305,7 +319,7 @@ namespace Mdk::Game::Flow
         }
         else if (name == "pad_sensitivity")
         {
-            PadSensitivity = Str::TryParseFloat(value, real) ? real : PadSensitivity;
+            PadSensitivity = TryParseReal(value, real) ? real : PadSensitivity;
         }
         else if (name == "invert_pad")
         {
@@ -325,7 +339,7 @@ namespace Mdk::Game::Flow
         }
         else if (name == "touch_sensitivity")
         {
-            TouchSensitivity = Str::TryParseFloat(value, real) ? real : TouchSensitivity;
+            TouchSensitivity = TryParseReal(value, real) ? real : TouchSensitivity;
         }
         // Older settings: True or False.
         else if (name == "fullscreen" && TryParseBool(value, flag))
@@ -364,7 +378,7 @@ namespace Mdk::Game::Flow
         }
         else if (name == "gamma")
         {
-            Gamma = Str::TryParseFloat(value, real)
+            Gamma = TryParseReal(value, real)
                 ? std::clamp(real, Engine::Render::Renderer::MinGamma, Engine::Render::Renderer::MaxGamma) : Gamma;
         }
         else if (name == "difficulty")
@@ -418,12 +432,12 @@ namespace Mdk::Game::Flow
         }
         else if (name == "stereo_separation")
         {
-            StereoSeparation = Str::TryParseFloat(value, real)
+            StereoSeparation = TryParseReal(value, real)
                 ? std::clamp(real, 0.f, Engine::Render::StereoModes::MaxSeparation) : StereoSeparation;
         }
         else if (name == "stereo_convergence")
         {
-            StereoConvergence = Str::TryParseFloat(value, real)
+            StereoConvergence = TryParseReal(value, real)
                 ? std::clamp(real, 0.f, Engine::Render::StereoModes::MaxConvergence) : StereoConvergence;
         }
         else if (name == "head_tracking")

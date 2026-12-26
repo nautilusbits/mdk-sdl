@@ -104,6 +104,17 @@ TEST_CASE("FlowTests.SaveNameIsLevelNumberInOrder")
     CHECK(LevelFlow::SaveName(5) == "6");
 }
 
+// Not a number stays the default: it went through the clamps to the renderer.
+TEST_CASE("FlowTests.SettingsRefuseWhatIsNoNumber")
+{
+    for (const std::string name : {"gamma", "mouse_sensitivity", "pad_sensitivity", "touch_sensitivity", "stereo_separation"})
+    {
+        CAPTURE(name);
+        CHECK(Settings::Parse(name + "=NaN").Format() == Settings().Format());
+        CHECK(Settings::Parse(name + "=Infinity").Format() == Settings().Format());
+    }
+}
+
 TEST_CASE("FlowTests.SettingsRoundTrip")
 {
     Settings settings;
@@ -213,6 +224,15 @@ TEST_CASE("FlowTests.SavesAreListedAndDeleted")
     auto folder = TempFolder();
     SaveGames saves(folder);
     saves.Delete(SaveGames::LastGame);
+
+    // The console's save and load take any name: none may leave the folder.
+    for (const auto* name : {"", "../escaped", "..\\escaped", "C:escaped", "sub/escaped"})
+    {
+        CAPTURE(name);
+        CHECK_FALSE(saves.Write(name, SaveGame{}));
+        CHECK_FALSE(saves.Read(name).has_value());
+    }
+
     GameState state;
     state.Level = 3;
 

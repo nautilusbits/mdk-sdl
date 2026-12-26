@@ -64,8 +64,18 @@ namespace Mdk::Game::Flow
         }
     }
 
+    bool SaveGames::IsName(const std::string& name)
+    {
+        return !name.empty() && name.find_first_of(PathMarks) == std::string::npos;
+    }
+
     bool SaveGames::Write(const std::string& name, const SaveGame& save)
     {
+        if (!IsName(name))
+        {
+            return false;
+        }
+
         try
         {
             Mdk::Directory::CreateDirectory(_directory);
@@ -81,7 +91,7 @@ namespace Mdk::Game::Flow
     std::optional<SaveGame> SaveGames::Read(const std::string& name) const
     {
         auto path = PathOf(name);
-        return File::Exists(path) ? SaveGame::Parse(File::ReadAllText(path)) : std::nullopt;
+        return IsName(name) && File::Exists(path) ? SaveGame::Parse(File::ReadAllText(path)) : std::nullopt;
     }
 
     void SaveGames::Delete(const std::string& name)
