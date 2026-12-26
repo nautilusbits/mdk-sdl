@@ -130,3 +130,12 @@ TEST_CASE("UpscalerSourceTests.RefusesAWrongChecksum")
     CHECK_FALSE(RealEsrgan::IsInstalled(folder, UpscalerSource{zip, Sha256Text}));
     CHECK(Directory::GetFiles(folder).empty());
 }
+
+// The menu asks by the host: a user name before it can't pass for one.
+TEST_CASE("UpscalerSourceTests.HostIsTheServers")
+{
+    CHECK(UpscalerSource::Default().Host() == "github.com");
+    CHECK(UpscalerSource{"https://github.com@evil.example:8080/a@b.zip", ""}.Host() == "evil.example:8080");
+    CHECK(UpscalerSource{"https://evil.example?github.com/", ""}.Host() == "evil.example");
+    CHECK(UpscalerSource{"C:/tools/up.zip", ""}.Host() == "C:/tools/up.zip");
+}

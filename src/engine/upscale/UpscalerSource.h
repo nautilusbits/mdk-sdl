@@ -19,5 +19,8 @@ namespace Mdk::Engine::Upscale
         // A user's values over the defaults (empty: the default). A URL of the user's without a
         // checksum keeps it empty: the install then refuses it.
         static UpscalerSource Of(const std::string& url, const std::string& sha256);
+
+        // Whose server it's from, to ask the user by: "github.com"; a local path as it is.
+        std::string Host() const;
     };
 }

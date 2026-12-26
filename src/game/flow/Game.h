@@ -147,8 +147,9 @@ namespace Mdk::Game::Flow
         static int DownloadTest(const std::string& url);
 
         // Makes the HD textures in the user folder without a window (--upscale-textures),
-        // printing the progress; returns the exit code.
-        static int UpscaleTextures(const std::shared_ptr<Formats::MdkData>& data, const HdTextures::HdOptions& options);
+        // printing the progress; returns the exit code. A program settings.cfg names runs only when allowed.
+        enum class UpscalerConsent { DefaultOnly, Custom };
+        static int UpscaleTextures(const std::shared_ptr<Formats::MdkData>& data, const HdTextures::HdOptions& options, UpscalerConsent consent);
 
     private:
         // Where older builds kept settings and saves, under the local data folder.
@@ -225,6 +226,16 @@ namespace Mdk::Game::Flow
 
         // The first screen from the command line (a save to load first).
         Event FirstEvent();
+
+        // Where the level shown came from: a full save's contents may be anyone's.
+        enum class LevelOrigin { Start, Snapshot };
+        LevelOrigin _origin = LevelOrigin::Start;
+
+        // A frame of the screen shown. A level that fails after a full save starts again without it.
+        Event ScreenFrame(float elapsed, const std::optional<std::string>& shot);
+
+        // Reports the damaged save, to the player too.
+        void GiveUpSnapshot(const std::exception& e);
 
         // The statistics' test counts (--counts, --towns).
         void ApplyTestCounts();

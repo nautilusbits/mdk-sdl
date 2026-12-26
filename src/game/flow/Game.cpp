@@ -339,7 +339,7 @@ namespace Mdk::Game::Flow
             // --frames of a screen before the level (the fall): the level's own are the viewer's.
             auto frames = _options.Start != Start::Level && time >= _options.Wait ? _options.Level.Frames : std::nullopt;
             auto frame = frames.has_value() ? frames->PathOf(frameStep++) : std::nullopt;
-            auto next = _screen->Frame(elapsed * _commands->TimeScale(), shot.has_value() ? shot : frame);
+            auto next = ScreenFrame(elapsed * _commands->TimeScale(), shot.has_value() ? shot : frame);
 
             // A console command leaves the screen (map, load, quit).
             auto command = _commands->TakeNext();
@@ -392,6 +392,31 @@ namespace Mdk::Game::Flow
         {
             Console::WriteLine(line);
         }
+    }
+
+    Event Game::ScreenFrame(float elapsed, const std::optional<std::string>& shot)
+    {
+        if (_origin != LevelOrigin::Snapshot || _screen != _viewer)
+        {
+            return _screen->Frame(elapsed, shot);
+        }
+
+        try
+        {
+            return _screen->Frame(elapsed, shot);
+        }
+        catch (const std::exception& e)
+        {
+            GiveUpSnapshot(e);
+            return Event::Play;
+        }
+    }
+
+    void Game::GiveUpSnapshot(const std::exception& e)
+    {
+        Console::Error().WriteLine(std::format("Damaged save: {}; the level starts anew", e.what()));
+        _state->Notice = "Can't load, damaged save";
+        _origin = LevelOrigin::Start;
     }
 
     Event Game::FirstEvent()
@@ -538,6 +563,7 @@ namespace Mdk::Game::Flow
         // The level before goes first: two at once are a phone's whole memory.
         _viewer.reset();
         const auto isSaved = _state->Snapshot.has_value();
+        _origin = isSaved ? LevelOrigin::Snapshot : LevelOrigin::Start;
         try
         {
             _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
@@ -550,8 +576,7 @@ namespace Mdk::Game::Flow
                 throw;
             }
 
-            Console::Error().WriteLine(std::format("Damaged save: {}; the level starts anew", e.what()));
-            _state->Notice = "Can't load, damaged save";
+            GiveUpSnapshot(e);
             _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
         }
 
@@ -666,7 +691,7 @@ namespace Mdk::Game::Flow
         }
     }
 
-    int Game::UpscaleTextures(const std::shared_ptr<Formats::MdkData>& data, const HdTextures::HdOptions& options)
+    int Game::UpscaleTextures(const std::shared_ptr<Formats::MdkData>& data, const HdTextures::HdOptions& options, UpscalerConsent consent)
     {
         // The upscaler's builds are desktop-only.
         if (!HdTextures::HdMenu::CanMake(HdTextures::HdMenu::Current()))
@@ -678,6 +703,16 @@ namespace Mdk::Game::Flow
         auto variable = GetEnv(UserFolderVariable);
         auto folder = variable.has_value() ? *variable : UserFolder();
         auto source = Settings::Load(Settings::PathIn(folder)).Upscaler();
+        if (source != Engine::Upscale::UpscalerSource::Default())
+        {
+            Console::WriteLine(std::format("settings.cfg names another upscaler: {}", source.Url));
+            if (consent == UpscalerConsent::DefaultOnly)
+            {
+                Console::Error().WriteLine("It would be downloaded and run: add --custom-upscaler to allow it");
+                return 1;
+            }
+        }
+
         HdTextures::HdProgress progress;
         auto withSource = options;
         withSource.Source = source;

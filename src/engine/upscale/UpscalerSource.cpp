@@ -33,4 +33,21 @@ namespace Mdk::Engine::Upscale
         auto hash = !sha256.empty() ? Str::ToLower(sha256) : custom ? "" : Default().Sha256;
         return UpscalerSource{custom ? url : Default().Url, hash};
     }
+
+    std::string UpscalerSource::Host() const
+    {
+        constexpr std::string_view SchemeEnd = "://";
+        const auto scheme = Url.find(SchemeEnd);
+        if (scheme == std::string::npos)
+        {
+            return Url;
+        }
+
+        const auto start = scheme + SchemeEnd.length();
+        const auto authority = Url.substr(start, Url.find_first_of("/?#\\", start) - start);
+
+        // "https://github.com@evil.example/": the part before @ is a user's name.
+        const auto user = authority.rfind('@');
+        return user == std::string::npos ? authority : authority.substr(user + 1);
+    }
 }

@@ -1097,8 +1097,9 @@ namespace Mdk::Game::Menu
         ClearPage();
         _back = back;
         AddTitle("Run another upscaler?");
-        const auto& url = source.Url;
-        AddTitle(url.length() > MaxModName ? url.substr(0, MaxModName) + "..." : url);
+        // A long one keeps its end: there's the owner's name ("...evil.example").
+        const auto host = source.Host();
+        AddTitle(host.length() > MaxModName ? "..." + host.substr(host.length() - MaxModName) : host);
         AddTitle("settings.cfg names this program");
         AddItem("Download and run it", [this, back] { ShowHdTextures(back); });
         AddItem("Back", back);

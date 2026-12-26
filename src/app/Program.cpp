@@ -70,7 +70,8 @@
 //   --export-assets=dir     write the game's textures, 2D images (PNG) and models (glTF .glb) for
 //                           modding into dir, then quit (docs/modding.md)
 //   --upscale-textures[=3,7] make the enhanced look's HD textures (all levels, or these), then quit:
-//                           --hd-model=general|anime (Real-ESRGAN x4plus or animevideov3), --hd-scale=2|4
+//                           --hd-model=general|anime (Real-ESRGAN x4plus or animevideov3), --hd-scale=2|4,
+//                           --custom-upscaler (allow the program settings.cfg names)
 //   --download-test=URL     download a URL through the OS's HTTP library, print its size and SHA-256 (CI)
 
 #define SDL_MAIN_HANDLED
@@ -196,7 +197,8 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        return Flow::Game::UpscaleTextures(data, HdTextures::HdOptions{levels, model, scale});
+        return Flow::Game::UpscaleTextures(data, HdTextures::HdOptions{levels, model, scale},
+            has("custom-upscaler") ? Flow::Game::UpscalerConsent::Custom : Flow::Game::UpscalerConsent::DefaultOnly);
     }
 
     if (auto exportTo = get("export-assets"))
