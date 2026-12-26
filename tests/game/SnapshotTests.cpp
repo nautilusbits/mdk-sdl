@@ -41,6 +41,7 @@ TEST_CASE("SnapshotTests.ObjectsComeBackAsTheyWere")
     leader->Health = 42;
     leader->Variables[2] = 7.5f;
     leader->GosubReturns.insert(leader->GosubReturns.end(), {10, 20});
+    leader->GosubRestarts.insert(leader->GosubRestarts.end(), {5, 15});
     leader->AttachPoints = {1, 3};
     leader->DoorSounds = {"OPEN", "", "", "SHUT"};
     leader->RollingBasis = Matrix4x4::CreateRotationZ(0.5f);
@@ -71,6 +72,39 @@ TEST_CASE("SnapshotTests.ObjectsComeBackAsTheyWere")
     CHECK(follower2->Leader == leader2);
     CHECK(follower2->Linked == controller);
     CHECK(nlohmann::json::array({unpacker.Pack(*leader2), unpacker.Pack(*follower2)}).dump() == text);
+}
+
+// A damaged or crafted save: arrays the scripts index keep their length, the call stacks theirs, and a vector
+// cut short is an error, not a read past its end.
+TEST_CASE("SnapshotTests.DamagedObjectsStayInBounds")
+{
+    Snapshot unpacker({}, {}, NoAnimation);
+    auto obj = Alien("XG");
+    const auto calls = nlohmann::json(std::vector<int>(100, 1));
+    unpacker.Unpack(*obj, {{"Variables", {0}}, {"LevelTimers", nlohmann::json::array()}, {"PathSpeeds", {1}}, {"RopePoints", nullptr},
+        {"DoorAnimations", {1}}, {"DoorSounds", {"A"}}, {"Labels", nlohmann::json::array()}, {"GosubReturns", calls},
+        {"GosubRestarts", {7}}, {"AnimationFrame", 1000}, {"AnimationTime", -5}, {"WeakPrefixLength", -5}});
+
+    const MdkObject whole;
+    CHECK(obj->Variables.size() == whole.Variables.size());
+    CHECK(obj->LevelTimers.size() == whole.LevelTimers.size());
+    CHECK(obj->PathSpeeds.size() == whole.PathSpeeds.size());
+    CHECK(obj->RopePoints.size() == whole.RopePoints.size());
+    CHECK(obj->DoorAnimations.size() == whole.DoorAnimations.size());
+    CHECK(obj->DoorSounds.size() == whole.DoorSounds.size());
+    CHECK(obj->Labels.size() == whole.Labels.size());
+    CHECK(obj->GosubReturns == std::vector<int>{1});
+    CHECK(obj->GosubRestarts == std::vector<int>{7});
+    CHECK(obj->AnimationFrame == 0);
+    CHECK(obj->AnimationTime == 0.f);
+    CHECK(obj->WeakPrefixLength == 0);
+
+    unpacker.Unpack(*obj, {{"GosubReturns", calls}, {"GosubRestarts", calls}});
+    CHECK(obj->GosubReturns.size() < obj->LevelTimers.size());
+
+    CHECK_THROWS(unpacker.Unpack(*obj, {{"Position", {1}}}));
+    CHECK_THROWS(unpacker.Unpack(*obj, {{"RollingBasis", {1, 2, 3}}}));
+    CHECK_THROWS(unpacker.Unpack(*obj, {{"AttachPoints", {1}}}));
 }
 
 TEST_CASE("SnapshotTests.HashIsStable")

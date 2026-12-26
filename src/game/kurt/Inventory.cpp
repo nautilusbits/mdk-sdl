@@ -48,14 +48,14 @@ namespace Mdk::Game::Kurt
     // The pickups of a full save, as they were.
     void Inventory::Restore(std::span<const Slot> slots, int selected, std::span<const int> ammo, int selectedAmmo, int superChainGun)
     {
-        _slots.assign(slots.begin(), slots.end());
-        Selected = selected;
+        _slots.assign(slots.begin(), slots.begin() + std::min<std::ptrdiff_t>(std::ssize(slots), MaxSlots));
+        Selected = Math::Clamp(selected, 0, Math::Max(static_cast<int>(_slots.size()) - 1, 0));
         for (size_t i = 0; i < _ammo.size() && i < ammo.size(); i++)
         {
             _ammo[i] = ammo[i];
         }
 
-        SelectedAmmo = selectedAmmo;
+        SelectAmmo(selectedAmmo);
         SuperChainGun = superChainGun;
     }
 

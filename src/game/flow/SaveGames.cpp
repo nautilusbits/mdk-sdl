@@ -58,7 +58,7 @@ namespace Mdk::Game::Flow
             auto state = snapshot != root.end() && snapshot->is_object() ? std::optional<std::string>(snapshot->dump()) : std::nullopt;
             return SaveGame{kind, level, Number(root, "health", FullHealth), Number(root, "deaths", 0), strike, time, state};
         }
-        catch (const nlohmann::json::parse_error&)
+        catch (const nlohmann::json::exception&)
         {
             return std::nullopt;
         }

@@ -1,5 +1,6 @@
 #include "game/scripts/Snapshot.h"
 
+#include <algorithm>
 #include <cmath>
 #include <span>
 
@@ -8,6 +9,7 @@
 #include "formats/Model.h"
 #include "formats/ModelAnimation.h"
 #include "game/objects/MdkObject.h"
+#include "game/scripts/ScriptVm.h"
 
 namespace Mdk::Game::Scripts
 {
@@ -230,6 +232,30 @@ namespace Mdk::Game::Scripts
 
             Decode(*node, field, ownerOf);
         });
+        KeepInBounds(obj);
+    }
+
+    void Snapshot::KeepInBounds(MdkObject& obj)
+    {
+        static const MdkObject Whole;
+        const auto fill = [](auto& list, const auto& whole) { list.resize(std::max(list.size(), whole.size())); };
+        fill(obj.Variables, Whole.Variables);
+        fill(obj.LevelTimers, Whole.LevelTimers);
+        fill(obj.PathSpeeds, Whole.PathSpeeds);
+        fill(obj.RopePoints, Whole.RopePoints);
+        fill(obj.DoorAnimations, Whole.DoorAnimations);
+        fill(obj.DoorSounds, Whole.DoorSounds);
+        fill(obj.Labels, Whole.Labels);
+
+        const auto depth = std::min({obj.GosubReturns.size(), obj.GosubRestarts.size(), static_cast<size_t>(ScriptVm::GosubDepth)});
+        obj.GosubReturns.resize(depth);
+        obj.GosubRestarts.resize(depth);
+
+        const auto frames = obj.Animation != nullptr ? obj.Animation->FrameCount : 0;
+        obj.AnimationFrame = std::clamp(obj.AnimationFrame, 0, std::max(frames - 1, 0));
+        // "Not at least 0" is a NaN too.
+        obj.AnimationTime = obj.AnimationTime >= 0.f ? std::min(obj.AnimationTime, static_cast<float>(frames)) : 0.f;
+        obj.WeakPrefixLength = std::max(obj.WeakPrefixLength, 0);
     }
 
     void Snapshot::Unpack(GameStats& obj, const nlohmann::json& data, MdkObject* owner)
@@ -395,7 +421,7 @@ namespace Mdk::Game::Scripts
             return;
         }
 
-        value = Vector2(Float(node[0]), Float(node[1]));
+        value = Vector2(Float(node.at(0)), Float(node.at(1)));
     }
 
     void Snapshot::Decode(const nlohmann::json& node, Vector3& value, MdkObject*) const
@@ -406,7 +432,7 @@ namespace Mdk::Game::Scripts
             return;
         }
 
-        value = Vector3(Float(node[0]), Float(node[1]), Float(node[2]));
+        value = Vector3(Float(node.at(0)), Float(node.at(1)), Float(node.at(2)));
     }
 
     void Snapshot::Decode(const nlohmann::json& node, Matrix4x4& value, MdkObject*) const
@@ -415,7 +441,7 @@ namespace Mdk::Game::Scripts
         Matrix4x4 m;
         for (int k = 0; k < 16; k++)
         {
-            m.*Cells[k] = node.is_null() ? 0.0f : Float(node[k]);
+            m.*Cells[k] = node.is_null() ? 0.0f : Float(node.at(k));
         }
 
         value = m;
@@ -429,7 +455,7 @@ namespace Mdk::Game::Scripts
             return;
         }
 
-        value = {node[0].get<int>(), node[1].get<int>()};
+        value = {node.at(0).get<int>(), node.at(1).get<int>()};
     }
 
     void Snapshot::Decode(const nlohmann::json& node, std::shared_ptr<MdkObject>& value, MdkObject*) const

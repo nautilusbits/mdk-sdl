@@ -535,7 +535,26 @@ namespace Mdk::Game::Flow
         auto loading = Clock::now();
         test.Level = _state->Level;
         LoadProgress progress([&screen](float done, const std::string& note) { screen.Show(done, note); });
-        _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
+        // The level before goes first: two at once are a phone's whole memory.
+        _viewer.reset();
+        const auto isSaved = _state->Snapshot.has_value();
+        try
+        {
+            _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
+        }
+        catch (const std::exception& e)
+        {
+            // The viewer takes the snapshot out before it restores it: only then is the save at fault.
+            if (!isSaved || _state->Snapshot.has_value())
+            {
+                throw;
+            }
+
+            Console::Error().WriteLine(std::format("Damaged save: {}; the level starts anew", e.what()));
+            _state->Notice = "Can't load, damaged save";
+            _viewer = std::make_shared<Viewer>(*_ui, test, *_state, progress);
+        }
+
         if (_perf != nullptr)
         {
             _perf->Loaded(Since(loading));

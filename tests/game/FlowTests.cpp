@@ -211,7 +211,7 @@ TEST_CASE("FlowTests.ReadsGodotSaves")
 
 TEST_CASE("FlowTests.InvalidSavesAreRejected")
 {
-    const char* rows[] = {"{\"level\": 2}", "{\"type\": 3}", "not json"};
+    const char* rows[] = {"{\"level\": 2}", "{\"type\": 3}", "not json", "{\"level\": \"3\"}", "{\"level\": {}}"};
     for (auto json : rows)
     {
         CAPTURE(json);

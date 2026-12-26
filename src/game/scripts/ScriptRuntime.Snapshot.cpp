@@ -210,7 +210,7 @@ namespace Mdk::Game::Scripts
         const auto& size = Node(entry, "box");
         if (size.is_array())
         {
-            auto box = SpawnBox(*controller, Vector3::Zero(), Vector3(size[0].get<float>(), size[1].get<float>(), size[2].get<float>()), type, 0);
+            auto box = SpawnBox(*controller, Vector3::Zero(), Vector3(size.at(0).get<float>(), size.at(1).get<float>(), size.at(2).get<float>()), type, 0);
             auto it = std::find(Objects.begin(), Objects.end(), box);
             if (it != Objects.end())
             {

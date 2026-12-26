@@ -168,6 +168,9 @@ namespace Mdk::Game::Scripts
 
         static float Float(const nlohmann::json& node);
 
+        // What the scripts and the drawing index without looking keeps its length, whatever the save says.
+        static void KeepInBounds(MdkObject& obj);
+
         std::shared_ptr<MdkObject> Reference(const nlohmann::json& data) const;
     };
 }
