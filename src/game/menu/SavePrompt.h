@@ -68,6 +68,8 @@ namespace Mdk::Game::Menu
         static constexpr float NameX = 202.f;
         static constexpr float NameY = 200.f;
         static constexpr float NameStep = 28.f;
+        // What saving under the name does, below it.
+        static constexpr float NoteY = 240.f;
         static constexpr const char* NameExtra = "_$";
         // The cursor blinks every 8 frames (0x5742e8 & 8).
         static constexpr int BlinkTicks = 8;
@@ -84,6 +86,8 @@ namespace Mdk::Game::Menu
         float _ticks = 0;
         bool _closed = false;
         bool _saved = false;
+        // The file couldn't be written.
+        bool _failed = false;
 
         // Yes or No: up and down or the mouse choose, Enter, Space or a click confirms, Esc says no.
         void Ask(Engine::Platform::Input& input);
@@ -99,6 +103,9 @@ namespace Mdk::Game::Menu
         void Type(char c);
 
         void Save();
+
+        // "Replaces 7" when the name is taken, or that it wasn't written.
+        void DrawNote();
 
         // A line centred at row `row`, scaled about its centre.
         void DrawLine(const std::string& name, int row, float scale);

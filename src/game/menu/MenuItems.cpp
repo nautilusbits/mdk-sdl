@@ -189,11 +189,7 @@ namespace Mdk::Game::Menu
         {
             change(amount);
             _ui.ApplySettings();
-            for (const auto& option : _entries)
-            {
-                option->Text = option->Label ? option->Label() : option->Text;
-            }
-
+            Relabel();
             _ui.Play(_change);
         };
 
@@ -201,6 +197,27 @@ namespace Mdk::Game::Menu
         Add(entry);
 
         entry->Label = text;
+    }
+
+    void MenuItems::Relabel()
+    {
+        for (const auto& option : _entries)
+        {
+            option->Text = option->Label ? option->Label() : option->Text;
+        }
+    }
+
+    void MenuItems::AddVolume(const std::string& name, int& value)
+    {
+        AddOption([name, &value] { return std::format("{}: {}", name, value); },
+            [&value](int step) { value = VolumeStep(value, step); });
+
+        // Enter and a click only go up: from the loudest to silence.
+        const auto& entry = _entries.back();
+        entry->Press = [change = entry->Change, &value]
+        {
+            change(value >= Flow::Settings::MaxVolume ? -Flow::Settings::MaxVolume / VolumeIncrement : 1);
+        };
     }
 
     void MenuItems::AddMod(const std::string& name, const std::string& detail, std::function<bool()> isOn, std::function<void()> toggle)
@@ -577,6 +594,7 @@ namespace Mdk::Game::Menu
         auto& font = UsesBigFont(_originalRow) ? *_fonts->Big : *_fonts->Small;
         auto baseline = MathF::Round(_row * Baseline);
         const auto modsLeft = ModsLeft(font);
+        const auto shadows = ShadowCopies();
         for (const auto& entry : _entries)
         {
             if (entry->Area.Height <= 0.f)
@@ -586,7 +604,7 @@ namespace Mdk::Game::Menu
 
             if (entry->IsOn)
             {
-                DrawMod(font, *entry, modsLeft, baseline);
+                DrawMod(font, *entry, modsLeft, baseline, shadows);
                 continue;
             }
 
@@ -594,16 +612,28 @@ namespace Mdk::Game::Menu
             auto grow = entry->Grow * _textScale;
             auto x = entry->Area.X + (entry->Area.Width - font.Width(text) * grow) / 2.f;
             auto alpha = entry->Disabled ? DisabledAlpha : 1.f;
-            if (_ui.Settings().Graphics == Flow::Graphics::Enhanced)
-            {
-                _ui.View->Shadow(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha);
-            }
-
+            _ui.View->Shadow(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha, shadows);
             _ui.View->Text(font, text, MathF::Round(x), entry->Area.Y + baseline, grow, alpha);
         }
 
         DrawDetail();
         DrawScrollBar();
+    }
+
+    int MenuItems::ShadowCopies() const
+    {
+        if (_ui.Settings().Graphics != Flow::Graphics::Enhanced)
+        {
+            return 0;
+        }
+
+        size_t letters = 0;
+        for (const auto& entry : _entries)
+        {
+            letters += entry->Area.Height > 0.f ? entry->Text.size() : 0;
+        }
+
+        return ScreenView::ShadowCopiesFor(letters);
     }
 
     float MenuItems::ModsLeft(Hud::FontView& font) const
@@ -618,7 +648,7 @@ namespace Mdk::Game::Menu
         return MathF::Max((ScreenView::Size.X - width) / 2.f, ViewMargin);
     }
 
-    void MenuItems::DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline)
+    void MenuItems::DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline, int shadows)
     {
         auto& view = *_ui.View;
         const auto text = Ascii(entry.Text);
@@ -640,11 +670,7 @@ namespace Mdk::Game::Menu
         // The selected name grows to the right, as far as the view goes.
         const auto x = box.X + side + BoxGap * _textScale;
         const auto grow = MathF::Min(entry.Grow * _textScale, (ScreenView::Size.X - ViewMargin - x) / Math::Max(font.Width(text), 1));
-        if (_ui.Settings().Graphics == Flow::Graphics::Enhanced)
-        {
-            view.Shadow(font, text, x, y, grow, alpha);
-        }
-
+        view.Shadow(font, text, x, y, grow, alpha, shadows);
         view.Text(font, text, x, y, grow, alpha);
     }
 
@@ -961,12 +987,9 @@ namespace Mdk::Game::Menu
     {
         ClearPage();
         auto& s = _ui.Settings();
-        AddOption([&s] { return std::format("Master volume: {}", s.MasterVolume); },
-            [&s](int step) { s.MasterVolume = VolumeStep(s.MasterVolume, step); });
-        AddOption([&s] { return std::format("Music volume: {}", s.MusicVolume); },
-            [&s](int step) { s.MusicVolume = VolumeStep(s.MusicVolume, step); });
-        AddOption([&s] { return std::format("Effects volume: {}", s.EffectsVolume); },
-            [&s](int step) { s.EffectsVolume = VolumeStep(s.EffectsVolume, step); });
+        AddVolume("Master volume", s.MasterVolume);
+        AddVolume("Music volume", s.MusicVolume);
+        AddVolume("Effects volume", s.EffectsVolume);
         AddOption([&s] { return std::format("Music filter: {}", OnOff(s.MusicFilter)); },
             [&s](int) { s.MusicFilter = !s.MusicFilter; });
         EndPage(back);
@@ -1058,7 +1081,12 @@ namespace Mdk::Game::Menu
                 [&s, folder] { s.Mods[folder] = s.StateOf(folder) == Mods::ModState::On ? Mods::ModState::Off : Mods::ModState::On; });
         }
 
-        if (_ui.Mods->Mods.empty())
+        for (const auto& file : _ui.Mods->Broken)
+        {
+            AddDisabled(std::format("{} (damaged)", file.length() > MaxModName ? file.substr(0, MaxModName) + "..." : file));
+        }
+
+        if (_ui.Mods->Mods.empty() && _ui.Mods->Broken.empty())
         {
             AddDisabled("No mods in mods/");
         }
@@ -1148,13 +1176,13 @@ namespace Mdk::Game::Menu
         for (const auto& [key, name] : Flow::Settings::Actions())
         {
             auto entry = std::make_shared<Entry>(BindingText(key, name), Kind::Item, nullptr, nullptr);
+            entry->Label = [this, key, name] { return BindingText(key, name); };
             std::weak_ptr<Entry> weak = entry;
             entry->Press = [this, weak, key, name]
             {
                 auto self = weak.lock();
                 _waiting = key;
                 _waitingDevice = Device::Keyboard;
-                _waitingEntry = self;
                 _armed = false;
                 self->Text = std::format("{}: press a key...", name);
             };
@@ -1187,13 +1215,13 @@ namespace Mdk::Game::Menu
         for (const auto& [key, name] : Flow::Settings::PadActions())
         {
             auto entry = std::make_shared<Entry>(PadBindingText(key, name), Kind::Item, nullptr, nullptr);
+            entry->Label = [this, key, name] { return PadBindingText(key, name); };
             std::weak_ptr<Entry> weak = entry;
             entry->Press = [this, weak, key, name]
             {
                 auto self = weak.lock();
                 _waiting = key;
                 _waitingDevice = Device::Gamepad;
-                _waitingEntry = self;
                 _armed = false;
                 self->Text = std::format("{}: press a button...", name);
             };
@@ -1301,9 +1329,8 @@ namespace Mdk::Game::Menu
             _ui.ApplySettings();
         }
 
-        const auto& actions = Flow::Settings::Actions();
-        auto action = std::find_if(actions.begin(), actions.end(), [key](const auto& a) { return a.first == key; });
-        _waitingEntry->Text = BindingText(key, action->second);
+        // Another action may have lost its key.
+        Relabel();
         _waiting = std::nullopt;
     }
 
@@ -1321,9 +1348,7 @@ namespace Mdk::Game::Menu
             _ui.ApplySettings();
         }
 
-        const auto& actions = Flow::Settings::PadActions();
-        auto action = std::find_if(actions.begin(), actions.end(), [key](const auto& a) { return a.first == key; });
-        _waitingEntry->Text = PadBindingText(key, action->second);
+        Relabel();
         _waiting = std::nullopt;
     }
 

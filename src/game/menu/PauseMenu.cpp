@@ -2,6 +2,7 @@
 
 #include <format>
 
+#include "formats/Fti.h"
 #include "core/Console.h"
 #include "engine/platform/Input.h"
 #include "engine/platform/Window.h"
@@ -37,6 +38,12 @@ namespace Mdk::Game::Menu
         // Esc resumes; on the options' pages it goes up a page.
         if (_ui.Input().WasPressed(MenuKey::Back) && !_items->HandlesBack())
         {
+            if (_page == Page::Sure)
+            {
+                ShowMain();
+                return _next;
+            }
+
             Resume();
             return _next;
         }
@@ -79,10 +86,20 @@ namespace Mdk::Game::Menu
             _items->AddItem("Photo mode", [this] { ResumeThen(_quick->Photo); });
         }
 
-        _items->AddItem("Main menu", [this] { _next = Flow::Event::Menu; });
-        _items->AddItem("Quit", [this] { _next = Flow::Event::Quit; });
+        _items->AddItem("Main menu", [this] { ShowSure("Leave the game?", Flow::Event::Menu); });
+        _items->AddItem("Quit", [this] { ShowSure(_ui.Fti->GetText("ABORT1", "Really Quit?"), Flow::Event::Quit); });
         Console::WriteLine(std::format("Menu: {}", _items->Describe()));
         Console::WriteLine(std::format("Hint: {}", KeysHint(_ui.Input())));
+    }
+
+    void PauseMenu::ShowSure(const std::string& question, Flow::Event next)
+    {
+        _items->Clear();
+        _page = Page::Sure;
+        _items->AddTitle(question);
+        _items->AddItem(_ui.Fti->GetText("ABORT2", "Yes"), [this, next] { _next = next; });
+        _items->AddItem(_ui.Fti->GetText("ABORT3", "No"), [this] { ShowMain(); });
+        Console::WriteLine(std::format("Menu: {}", _items->Describe()));
     }
 
     void PauseMenu::AddQuick()

@@ -179,14 +179,22 @@ namespace Mdk::Game::Menu
         font.Draw(text, at.X, at.Y, scale * _scale, alpha);
     }
 
-    void ScreenView::Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale, float alpha)
+    int ScreenView::ShadowCopiesFor(size_t letters)
     {
-        const Vector4 tint(0.f, 0.f, 0.f, ShadowCover * alpha);
+        const auto fit = ShadowQuads / (ShadowRings.size() * std::max<size_t>(letters, 1));
+        return static_cast<int>(std::min<size_t>(fit, ShadowCopies));
+    }
+
+    void ScreenView::Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale, float alpha,
+        int copies)
+    {
+        // Fewer copies are darker: as much shadow together.
+        const Vector4 tint(0.f, 0.f, 0.f, MathF::Min(ShadowCover * ShadowCopies / static_cast<float>(Math::Max(copies, 1)), 1.f) * alpha);
         for (const auto ring : ShadowRings)
         {
-            for (auto i = 0; i < ShadowCopies; i++)
+            for (auto i = 0; i < copies; i++)
             {
-                const auto angle = MathF::PI * 2.f * static_cast<float>(i) / ShadowCopies;
+                const auto angle = MathF::PI * 2.f * static_cast<float>(i) / static_cast<float>(copies);
                 const auto at = ToCanvas(Vector2(x, y) + ShadowAt + Vector2(MathF::Cos(angle), MathF::Sin(angle)) * ring);
                 font.Draw(text, at.X, at.Y, scale * _scale, tint);
             }

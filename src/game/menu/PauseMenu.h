@@ -50,7 +50,7 @@ namespace Mdk::Game::Menu
         Flow::Event Update(float delta);
 
     private:
-        enum class Page { Main, Options };
+        enum class Page { Main, Options, Sure };
 
         static constexpr float ClickGain = 0.5f;
         static constexpr Vector4 Dim{0.f, 0.f, 0.f, 0.6f};
@@ -72,6 +72,9 @@ namespace Mdk::Game::Menu
         // Quick save and quick load: the menu closes first, quick save's name prompt and the
         // loaded level take the screen.
         void AddQuick();
+
+        // Asks before the game played is lost: "Really Quit?".
+        void ShowSure(const std::string& question, Flow::Event next);
 
         void Resume();
 

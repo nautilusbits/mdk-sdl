@@ -195,7 +195,11 @@ namespace Mdk::Game::Menu
         void Text(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale = 1.f, float alpha = 1.f);
 
         // A soft dark shadow for a text at the same place, drawn before it.
-        void Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale = 1.f, float alpha = 1.f);
+        // copies: per ring (ShadowCopiesFor).
+        void Shadow(Hud::FontView& font, std::span<const byte> text, float x, float y, float scale, float alpha, int copies);
+
+        // How many copies a page of so many letters has quads for: fewer on a long page, 0 on a huge one.
+        static int ShadowCopiesFor(size_t letters);
 
     private:
         // The shadow: copies of the text on rings about a point to its lower right, thin enough to
@@ -203,6 +207,9 @@ namespace Mdk::Game::Menu
         static constexpr Vector2 ShadowAt{1.f, 1.5f};
         static constexpr std::array<float, 2> ShadowRings{1.2f, 2.6f};
         static constexpr int ShadowCopies = 8;
+        // The shadows' part of a frame's canvas quads (retroeng::render::limits::canvas_quads, 4096), which
+        // draws nothing past it.
+        static constexpr size_t ShadowQuads = 2500;
         static constexpr float ShadowCover = 0.14f;
 
         // The 4:3 canvas the loading screen's height fills (within a pixel's rounding).

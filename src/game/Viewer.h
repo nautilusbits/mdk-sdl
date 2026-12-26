@@ -341,6 +341,8 @@ namespace Mdk::Game
         Flow::Graphics _look = Flow::Graphics::Original;
         // Whether its textures got their relief.
         Engine::Render::Effect _relief = Engine::Render::Effect::Off;
+        // The mods as they were set for it.
+        decltype(Flow::Settings::Mods) _modStates;
         // The enhanced look's light; null in the original look.
         std::shared_ptr<Level::LevelLight> _light;
         // The enhanced look's explosions and glowing shots; null in the original look.

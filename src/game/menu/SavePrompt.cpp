@@ -169,8 +169,14 @@ namespace Mdk::Game::Menu
 
     void SavePrompt::Save()
     {
-        if (_name.empty() || !_saves.Write(_name, _save))
+        if (_name.empty())
         {
+            return;
+        }
+
+        if (!_saves.Write(_name, _save))
+        {
+            _failed = true;
             return;
         }
 
@@ -205,11 +211,20 @@ namespace Mdk::Game::Menu
             view.Text(font, glyph, NameX + NameStep * static_cast<float>(i) - static_cast<float>(font.Width(glyph)) * 0.5f, NameY);
         }
 
+        DrawNote();
         if ((ToInt(_ticks) & BlinkTicks) != 0)
         {
             static constexpr byte cursor[] = {'_'};
             view.Text(font, cursor, NameX + NameStep * static_cast<float>(_cursor) - static_cast<float>(font.Width(cursor)) * 0.5f, NameY);
         }
+    }
+
+    void SavePrompt::DrawNote()
+    {
+        const std::string note = _failed ? "Can't save here" : _saves.Has(_name) ? std::format("Replaces {}", _name) : "";
+        const std::vector<byte> text(note.begin(), note.end());
+        auto& font = *_fonts->Small;
+        _ui.View->Text(font, text, MathF::Round((ScreenView::Size.X - static_cast<float>(font.Width(text))) * 0.5f), NoteY);
     }
 
     void SavePrompt::DrawLine(const std::string& name, int row, float scale)

@@ -165,6 +165,7 @@ namespace Mdk::Game
         auto graphics = ui.Settings().Graphics;
         _look = graphics;
         _relief = ui.Settings().Effects.Relief;
+        _modStates = ui.Settings().Mods;
         MdkObject::ForgetPoses();
         // The enhanced look's mods (HD textures among them); the original look stays as made.
         ui.ScanMods();
@@ -1229,7 +1230,8 @@ namespace Mdk::Game
         const auto& settings = _ui.Settings();
         const auto needsRelief = _look == Flow::Graphics::Enhanced && _relief == Engine::Render::Effect::Off
             && settings.Effects.Relief == Engine::Render::Effect::On;
-        if ((_look == settings.Graphics && !needsRelief) || !isPlaying || !_scripts->CanSnapshot())
+        const auto hasNewMods = _look == Flow::Graphics::Enhanced && _modStates != settings.Mods;
+        if ((_look == settings.Graphics && !needsRelief && !hasNewMods) || !isPlaying || !_scripts->CanSnapshot())
         {
             return;
         }

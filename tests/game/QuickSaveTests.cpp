@@ -124,6 +124,11 @@ TEST_CASE("QuickSaveTests.QuickLoadPicksSessionSaveElseNewest")
     CHECK(std::optional<std::string>("NEW") == saves.QuickSlot(std::nullopt));
     CHECK(std::optional<std::string>("OLD") == saves.QuickSlot("OLD"));
     CHECK(std::optional<std::string>("NEW") == saves.QuickSlot("GONE"));
+
+    // A damaged file doesn't hide the good ones.
+    File::WriteAllText(Path::Combine(folder, "NEW.sav"), "{\"lev");
+    CHECK(std::optional<std::string>("OLD") == saves.QuickSlot(std::nullopt));
+    CHECK(std::optional<std::string>("OLD") == saves.QuickSlot("NEW"));
 }
 
 TEST_CASE("QuickSaveTests.TestPressesFireOnceAtTheirTime")

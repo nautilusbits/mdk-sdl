@@ -23,6 +23,7 @@
 #include "game/menu/EndMovie.h"
 #include "game/menu/IntroSplash.h"
 #include "game/menu/MenuItems.h"
+#include "game/menu/Ui.h"
 #include "game/menu/StatsScreen.h"
 #include "game/menu/Typesetter.h"
 #include "game/mods/ModCatalog.h"
@@ -340,12 +341,28 @@ TEST_CASE("FlowTests.QuitTitleStandsAtRow3")
 
 TEST_CASE("FlowTests.VolumeSteps")
 {
-    const std::tuple<int, int, int> rows[] = {{80, 1, 90}, {100, 1, 0}, {0, -1, 100}};
+    const std::tuple<int, int, int> rows[] = {{80, 1, 90}, {100, 1, 100}, {0, -1, 0}, {100, -10, 0}};
     for (auto [value, step, expected] : rows)
     {
         CAPTURE(value);
         CHECK(MenuItems::VolumeStep(value, step) == expected);
     }
+}
+
+// The engine draws no quad past 4096 a frame: a long page's last rows must not go missing.
+TEST_CASE("FlowTests.MenuShadowsFitTheCanvas")
+{
+    constexpr size_t CanvasQuads = 4096;
+    constexpr size_t Rings = 2;
+    for (const size_t letters : {0, 60, 240, 480, 1200, 3000})
+    {
+        CAPTURE(letters);
+        const auto copies = ScreenView::ShadowCopiesFor(letters);
+        CHECK(letters * (1 + Rings * copies) < CanvasQuads);
+    }
+
+    CHECK(ScreenView::ShadowCopiesFor(60) == 8);
+    CHECK(ScreenView::ShadowCopiesFor(480) >= 2);
 }
 
 TEST_CASE("FlowTests.SensitivitySteps")

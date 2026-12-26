@@ -110,6 +110,11 @@ namespace Mdk::Game::Flow
         return IsName(name) && File::Exists(path) ? SaveGame::Parse(File::ReadAllText(path)) : std::nullopt;
     }
 
+    bool SaveGames::Has(const std::string& name) const
+    {
+        return IsName(name) && File::Exists(PathOf(name));
+    }
+
     void SaveGames::Delete(const std::string& name)
     {
         if (File::Exists(PathOf(name)))
@@ -137,7 +142,7 @@ namespace Mdk::Game::Flow
 
     std::optional<std::string> SaveGames::QuickSlot(const std::optional<std::string>& session) const
     {
-        if (session.has_value() && File::Exists(PathOf(*session)))
+        if (session.has_value() && Read(*session).has_value())
         {
             return session;
         }
@@ -148,7 +153,8 @@ namespace Mdk::Game::Flow
             {
                 return File::LastWriteTime(PathOf(a)) > File::LastWriteTime(PathOf(b));
             });
-        return names.empty() ? std::nullopt : std::optional<std::string>(names.front());
+        const auto newest = std::ranges::find_if(names, [this](const std::string& name) { return Read(name).has_value(); });
+        return newest == names.end() ? std::nullopt : std::optional<std::string>(*newest);
     }
 
     std::string SaveGames::PathOf(const std::string& name) const

@@ -50,6 +50,9 @@ namespace Mdk::Game::Mods
         // Every mod found, in order.
         std::vector<ModInfo> Mods;
 
+        // The zips that can't be read (their file names).
+        std::vector<std::string> Broken;
+
         // The mods folder in a user folder.
         static std::string FolderIn(const std::string& userFolder);
 
@@ -85,7 +88,7 @@ namespace Mdk::Game::Mods
         FilesByFolder _files;
 
         // The zips of the mods folder, after the folders: a folder of the name wins.
-        static void AddZips(const std::string& folder, FilesByFolder& files);
+        static void AddZips(const std::string& folder, FilesByFolder& files, std::vector<std::string>& broken);
 
         static bool Hides(const std::string& path);
     };

@@ -35,7 +35,8 @@ namespace Mdk::Game::Mods
             files.try_emplace(Path::GetFileName(directory), ModFiles::Folder(directory));
         }
 
-        AddZips(folder, files);
+        std::vector<std::string> broken;
+        AddZips(folder, files, broken);
         std::vector<ModInfo> mods;
         for (const auto& [name, mod] : files)
         {
@@ -51,10 +52,12 @@ namespace Mdk::Game::Mods
 
             return Str::CompareOrdinalIgnoreCase(a.Folder, b.Folder) < 0;
         });
-        return std::make_shared<ModCatalog>(std::move(files), std::move(mods));
+        auto catalog = std::make_shared<ModCatalog>(std::move(files), std::move(mods));
+        catalog->Broken = std::move(broken);
+        return catalog;
     }
 
-    void ModCatalog::AddZips(const std::string& folder, FilesByFolder& files)
+    void ModCatalog::AddZips(const std::string& folder, FilesByFolder& files, std::vector<std::string>& broken)
     {
         std::vector<std::string> zips;
         for (const auto& f : Directory::GetFiles(folder))
@@ -78,7 +81,10 @@ namespace Mdk::Game::Mods
             if (auto mod = ModFiles::Zip(zip))
             {
                 files[name] = std::move(mod);
+                continue;
             }
+
+            broken.push_back(Path::GetFileName(zip));
         }
     }
 

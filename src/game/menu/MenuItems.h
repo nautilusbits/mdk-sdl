@@ -154,10 +154,10 @@ namespace Mdk::Game::Menu
         // The next vibration of the list (wrapping; from full when it isn't in it).
         static int VibrationStep(int value, int step);
 
-        // Volumes go by 10 and wrap (0-100).
+        // Volumes go by 10 (0-100).
         static int VolumeStep(int value, int step)
         {
-            return Wrap(value + step * VolumeIncrement, Flow::Settings::MaxVolume + VolumeIncrement);
+            return Math::Clamp(value + step * VolumeIncrement, 0, Flow::Settings::MaxVolume);
         }
 
         // The next sensitivity of the list (wrapping; from 1 when it isn't in it).
@@ -264,7 +264,6 @@ namespace Mdk::Game::Menu
         // frame on).
         std::optional<Engine::Platform::Key> _waiting;
         Device _waitingDevice{};
-        std::shared_ptr<Entry> _waitingEntry;
         bool _armed = false;
         // The time to the next step of an option whose Left/Right is held.
         float _repeat = 0;
@@ -295,6 +294,12 @@ namespace Mdk::Game::Menu
 
         static std::shared_ptr<Engine::Audio::Sound> SniSound(const Formats::Sni& sni, const std::string& name,
             Engine::Audio::Looping looping);
+
+        // The options' texts, made again.
+        void Relabel();
+
+        // A volume: Left and Right stop at its ends.
+        void AddVolume(const std::string& name, int& value);
 
         // A new page; the options' song plays on across their pages.
         void ClearPage();
@@ -330,7 +335,10 @@ namespace Mdk::Game::Menu
         // Where the page's mods start: one column, its middle on the view's.
         float ModsLeft(Hud::FontView& font) const;
 
-        void DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline);
+        // The copies of each shadow ring (ScreenView::Shadow) the rows shown have room for; none in the original look.
+        int ShadowCopies() const;
+
+        void DrawMod(Hud::FontView& font, const Entry& entry, float left, float baseline, int shadows);
 
         void DrawDetail();
 

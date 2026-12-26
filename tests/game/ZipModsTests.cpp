@@ -415,7 +415,9 @@ TEST_CASE("ZipModsTests.SkipsABrokenZip")
     Fixture fixture;
     File::WriteAllText(Path::Combine(fixture.Folder, "broken.zip"), "not a zip");
 
-    CHECK(fixture.Scan()->Mods.empty());
+    const auto mods = fixture.Scan();
+    CHECK(mods->Mods.empty());
+    CHECK(mods->Broken == std::vector<std::string>{"broken.zip"});
 }
 
 // A folder and a zip of one name: the folder wins; the switch is the name's.

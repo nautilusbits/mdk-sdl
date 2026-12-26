@@ -57,14 +57,17 @@ namespace Mdk::Game::Flow
         // A save, or null when it's missing or invalid.
         std::optional<SaveGame> Read(const std::string& name) const;
 
+        // Whether there's a file of the name, readable or not.
+        bool Has(const std::string& name) const;
+
         // Deletes a save, if there is one.
         void Delete(const std::string& name);
 
         // The saves' names, sorted.
         std::vector<std::string> List() const;
 
-        // The save quick load takes: `session` (this session's last full save) while it exists,
-        // else the newest file; null when there is none.
+        // The save quick load takes: `session` (this session's last full save) while it's readable,
+        // else the newest readable file; null when there is none.
         std::optional<std::string> QuickSlot(const std::optional<std::string>& session) const;
 
         // The saves of a user folder (saves/ in it).
