@@ -38,7 +38,7 @@ fire and explosions, animated 3D models from mods (Kurt's too), textures compres
 - **HD textures (optional)**: Options, Mods, "Make HD textures" upscales the game's textures and HUD 2x
   with the AI upscaler [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), locally on your GPU,
   from your copy of the game, into a mod (Options, Mods switches it). Nothing upscaled is
-  distributed. [Details](#hd-textures).
+  in this repository. [Details](#hd-textures).
 - **Modding**: replace textures, the HUD and menus' images, fonts and models (glTF, skinned and
   animated; Kurt's sprite too) in the enhanced look, from mod folders or zips. A new mod switches the
   enhanced look on; `--export-assets` writes the originals to start from. [docs/modding.md](docs/modding.md).
@@ -326,7 +326,7 @@ only; the original look is unchanged). Other mods override them.
   640 MB for LEVEL3), too much for smaller GPUs. Loading a level takes about a second longer.
 - x4plus sharpens edges, cracks and painted shapes, but smooths fine grain away (lava, noisy
   floors); animevideov3 keeps more grain, with more ringing. Judge for yourself.
-- Nothing from the game is in this repository or its releases: the images stay on your computer.
+- Nothing from the game is in this repository or its releases.
 - Not made on Android (the upscaler is desktop-only): make them on a PC and copy `mods`
   into the phone's MDK folder ([below](#android)).
 

@@ -276,6 +276,6 @@ A URL needs its checksum; a local path or file URL works offline.
 
 ## Legal
 
-Mods must not redistribute the game's files or anything made from them (exports, upscaled
-textures): share only your own artwork. Everyone makes their exports and HD textures from their
-own copy of MDK.
+Mods must not contain the game's own files. What's made from them (exports, upscaled textures)
+still belongs to MDK's rights holders: sharing it is at your own risk. Everyone can make their
+exports and HD textures from their own copy of MDK.
