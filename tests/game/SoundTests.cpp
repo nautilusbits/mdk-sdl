@@ -17,6 +17,7 @@
 #include "engine/audio/AudioDevice.h"
 #include "formats/Bni.h"
 #include "formats/Cmi.h"
+#include "game/audio/RoomEcho.h"
 #include "game/audio/SoundMixer.h"
 #include "game/collision/ArenaSpace.h"
 #include "game/kurt/Kurt.h"
@@ -203,6 +204,76 @@ TEST_CASE("SoundTests.SwitchesTheKindOf3DSoundWhilePlaying")
     device.Stop(loop);
     CHECK_FALSE(device.IsPlaying(loop));
     device.StopAll();
+}
+
+// A room answers every effect, with a place or without, and goes on after the sound; music and no room don't.
+TEST_CASE("SoundTests.RoomsEchoAfterTheSound")
+{
+    const auto after = [](Bus bus, std::optional<Vector3> place, std::optional<RoomSound> room)
+    {
+        const std::string path = "sound_echo_test.wav";
+        constexpr float Click = 0.1f;
+        {
+            AudioDevice device(Output::Muted);
+            device.Echo = room;
+            std::vector<float> hum(static_cast<size_t>(Rate * Click), 0.f);
+            for (size_t i = 0; i < hum.size(); i++)
+            {
+                hum[i] = 0.3f * std::sin(static_cast<float>(i) * 0.35f);
+            }
+
+            const auto voice = device.Play(std::make_shared<Sound>(std::move(hum), 1, Rate, Looping::Once), 1.f, 1.f, 0.f, bus);
+            if (place)
+            {
+                device.Place(voice, 1.f, 1.f, 0.f, *place);
+            }
+
+            device.Update(0.2f);
+            device.Record(path);
+            device.Update(0.2f);
+        }
+
+        constexpr int HeaderBytes = 44;
+        std::ifstream file(path, std::ios::binary);
+        file.seekg(HeaderBytes);
+        auto heard = 0.;
+        for (float sample = 0.f; file.read(reinterpret_cast<char*>(&sample), sizeof(sample));)
+        {
+            heard += sample * sample;
+        }
+
+        file.close();
+        std::remove(path.c_str());
+        return heard;
+    };
+
+    const RoomSound hall{.Decay = 2.f, .Level = 0.5f, .Delay = 0.03f};
+    CHECK(after(Bus::Effects, std::nullopt, hall) > 0.01);
+    CHECK(after(Bus::Effects, Vector3(5.f, 0.f, 9.f), hall) > 0.01);
+    CHECK(after(Bus::Music, std::nullopt, hall) == 0.);
+    CHECK(after(Bus::Effects, std::nullopt, std::nullopt) == 0.);
+}
+
+// A hall echoes longer and later than a corridor; the open hardly at all.
+TEST_CASE("SoundTests.HallsEchoLongerThanCorridors")
+{
+    using Mdk::Game::Audio::RoomEcho;
+    const auto listen = [](float wall, bool sky)
+    {
+        RoomEcho echo;
+        echo.Listen(Vector3::Zero(), 1.f, [&](Vector3, Vector3 to) -> std::optional<Vector3>
+        {
+            return sky && to.Z >= 0.f ? std::nullopt : std::optional(Vector3::Normalize(to) * wall);
+        });
+        return echo.Room();
+    };
+
+    const auto corridor = listen(6.f, false);
+    const auto hall = listen(100.f, false);
+    CHECK(hall.Decay > corridor.Decay * 3.f);
+    CHECK(hall.Delay > corridor.Delay);
+    CHECK(corridor.Decay < 0.7f);
+    CHECK(listen(100.f, true).Level < hall.Level * 0.2f);
 }
 
 // A level's sounds leave the memory with it.

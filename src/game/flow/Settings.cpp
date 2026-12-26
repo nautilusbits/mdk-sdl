@@ -157,6 +157,7 @@ namespace Mdk::Game::Flow
             std::format("effects_volume={}", EffectsVolume),
             std::format("music_filter={}", BoolText(MusicFilter)),
             std::format("sound_3d={}", EnumNames::Name(Sound3D, Names::Spatial)),
+            std::format("room_echo={}", BoolText(RoomEcho)),
             std::format("mouse_sensitivity={}", Str::FromFloat(MouseSensitivity)),
             std::format("invert_mouse={}", BoolText(InvertMouse)),
             std::format("pad_sensitivity={}", Str::FromFloat(PadSensitivity)),
@@ -299,6 +300,10 @@ namespace Mdk::Game::Flow
         else if (name == "sound_3d")
         {
             TryParseDefined(value, Names::Spatial, Sound3D);
+        }
+        else if (name == "room_echo")
+        {
+            RoomEcho = TryParseBool(value, flag) ? flag : RoomEcho;
         }
         else if (name == "mouse_sensitivity")
         {

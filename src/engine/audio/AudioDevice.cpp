@@ -201,10 +201,8 @@ namespace Mdk::Engine::Audio
         auto music = std::span<float>(_music).first(samples);
         std::fill(mix.begin(), mix.end(), 0.f);
         std::fill(music.begin(), music.end(), 0.f);
-        if (Surround != Spatial::Pan)
-        {
-            _spatial.SetMode(Surround);
-        }
+        _spatial.SetMode(Surround);
+        _spatial.SetRoom(Echo);
 
         // Removing while enumerating is allowed: the enumeration goes on.
         for (size_t s = 0; s < _voices.size(); s++)
@@ -215,7 +213,7 @@ namespace Mdk::Engine::Audio
                 continue;
             }
 
-            if (voice->Place && !Follow(id, *voice))
+            if (!Follow(id, *voice))
             {
                 RemoveVoice(id);
                 Spare(voice);
@@ -251,13 +249,20 @@ namespace Mdk::Engine::Audio
         SDL_PutAudioStreamData(_stream, mix.data(), static_cast<int>(mix.size_bytes()));
     }
 
+    bool AudioDevice::IsAround(const Voice& voice) const
+    {
+        const auto placed = voice.Place && Surround != Spatial::Pan;
+        return voice.Bus == Bus::Effects && !voice.Pending && (Echo || placed);
+    }
+
     bool AudioDevice::Follow(int id, Voice& voice)
     {
+        const auto around = IsAround(voice);
         const auto rate = static_cast<double>(voice.Sound->SampleRate());
-        const SpatialMixer::Heard heard{voice.Gain, voice.Pitch, *voice.Place};
+        const SpatialMixer::Heard heard{voice.Gain, voice.Pitch, voice.Pan, voice.Place};
         if (!_spatial.Has(id))
         {
-            if (Surround != Spatial::Pan)
+            if (around)
             {
                 _spatial.Start(id, voice.Sound, voice.Position / rate, heard);
             }
@@ -271,7 +276,7 @@ namespace Mdk::Engine::Audio
             return false;
         }
 
-        if (Surround == Spatial::Pan)
+        if (!around)
         {
             voice.Position = _spatial.Stop(id) * rate;
             return true;

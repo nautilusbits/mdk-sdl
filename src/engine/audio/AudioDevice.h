@@ -62,7 +62,8 @@ namespace Mdk::Engine::Audio
     // effects), the master volume and a limiter; a streamed voice plays what is pushed to it (a movie's sound).
     //   effects voices ─────────────────────┐
     //   music voices ──low-pass (option)─────┼──master──limiter──► stream
-    //   voices with a place ──SpatialMixer───┘   (Surround other than Pan; else as the effects)
+    //   voices with a place ──SpatialMixer───┘   (Surround other than Pan, or every effect in a room with
+    //                                             an echo; else as the effects)
     class AudioDevice
     {
     public:
@@ -77,6 +78,8 @@ namespace Mdk::Engine::Audio
         Filter MusicFilter = Filter::On;
         // How the voices with a place (Place) are heard; those playing go over at the next Update.
         Spatial Surround = Spatial::Pan;
+        // The room the effects echo in; none: no echo.
+        std::optional<RoomSound> Echo;
 
         // A bus's volume (0-1).
         void SetBusGain(Bus bus, float gain) { _busGains[static_cast<int>(bus)] = gain; }
@@ -161,7 +164,10 @@ namespace Mdk::Engine::Audio
         // Back to the pool; its sound may leave the memory.
         void Spare(Voice* voice);
 
-        // Whether a voice with a place still plays; it goes over to SpatialMixer or back first.
+        // Whether SpatialMixer plays a voice.
+        bool IsAround(const Voice& voice) const;
+
+        // Whether an effect still plays; it goes over to SpatialMixer or back first.
         bool Follow(int id, Voice& voice);
 
         void AddMusic(std::span<float> mix, std::span<const float> music, int frames);

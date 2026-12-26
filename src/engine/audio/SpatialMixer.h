@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -22,9 +23,23 @@ namespace Mdk::Engine::Audio
     // headphones (delay, head shadow, height), or by two speakers (what is behind sounds duller).
     enum class Spatial { Pan, Headphones, Speakers };
 
-    // Voices with a place through RetroEng's mixer, for Spatial's other two; distance and Doppler are
-    // the caller's. Ids are the caller's too.
-    //   sound ──gain, pitch──► place around the ears ──► left, right ──► added to the caller's mix
+    // How a room answers the sounds in it, as sound cards' EAX did: a hall long and late, a corridor short.
+    struct RoomSound
+    {
+        // Seconds until the echo has died out (60 dB).
+        float Decay = 1.f;
+        // The echo's level (0-1).
+        float Level = 0.f;
+        // Seconds before it starts.
+        float Delay = 0.f;
+
+        bool operator==(const RoomSound&) const = default;
+    };
+
+    // Voices through RetroEng's mixer: those with a place for Spatial's other two, and every effect in a
+    // room with an echo. Distance and Doppler are the caller's. Ids are the caller's too.
+    //   sound ──gain, pitch──► place around the ears, or pan ──┬──► left, right ──► added to the caller's mix
+    //                                                          └──► room ──echo──┘
     class SpatialMixer
     {
     public:
@@ -33,7 +48,9 @@ namespace Mdk::Engine::Audio
         {
             float Gain = 0.f;
             float Pitch = 1.f;
-            Vector3 Place;
+            // Without a place: left -1, right 1.
+            float Pan = 0.f;
+            std::optional<Vector3> Place;
         };
 
         explicit SpatialMixer(int sampleRate);
@@ -42,6 +59,9 @@ namespace Mdk::Engine::Audio
         SpatialMixer& operator=(const SpatialMixer&) = delete;
 
         void SetMode(Spatial mode);
+
+        // The room the sounds are in, none: no echo.
+        void SetRoom(const std::optional<RoomSound>& room);
 
         // Starts a voice this far (seconds) into its sound.
         void Start(int id, const std::shared_ptr<Sound>& sound, double seconds, const Heard& heard);
@@ -74,6 +94,9 @@ namespace Mdk::Engine::Audio
             std::shared_ptr<const retroeng::audio::Sound> Sound;
         };
 
+        // A place as the engine's listener has it in this mode.
+        Vector3 Around(Vector3 place) const;
+
         std::shared_ptr<const retroeng::audio::Sound> CopyOf(const std::shared_ptr<Sound>& sound);
 
         std::unique_ptr<retroeng::audio::Mixer> _mixer;
@@ -82,5 +105,7 @@ namespace Mdk::Engine::Audio
         std::vector<float> _block;
         // The mode's loudness, made up for.
         float _loss = 1.f;
+        Spatial _mode = Spatial::Pan;
+        std::optional<RoomSound> _room;
     };
 }

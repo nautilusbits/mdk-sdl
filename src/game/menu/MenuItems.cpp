@@ -972,8 +972,8 @@ namespace Mdk::Game::Menu
 
         if (s.Graphics != Flow::Graphics::Enhanced)
         {
-            // The original look keeps the original's panning.
-            AddDisabled("3D sound: enhanced look only");
+            // The original look keeps the original's panning, and its rooms are silent.
+            AddDisabled("3D sound, room echo: enhanced look only");
             EndPage(back);
             return;
         }
@@ -983,6 +983,8 @@ namespace Mdk::Game::Menu
             {
                 s.Sound3D = static_cast<Engine::Audio::Spatial>(Wrap(static_cast<int>(s.Sound3D) + step, static_cast<int>(SpatialNames.size())));
             });
+        AddOption([&s] { return std::format("Room echo: {}", OnOff(s.RoomEcho)); },
+            [&s](int) { s.RoomEcho = !s.RoomEcho; });
         EndPage(back);
     }
 
