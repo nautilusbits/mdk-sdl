@@ -42,17 +42,23 @@ done
 # A bench build has the same file name but another id, the debug key and takes any app's options.
 APK=android/app/build/outputs/apk/standard/release/app-standard-release.apk
 APP_ID=io.github.nemo22.mdk
+# The phones' ABI (an x86_64 build has the same name), this version, and the key every release is signed with.
+APP_ABI="native-code: 'arm64-v8a'"
+APP_CODE="versionCode='$(sed -n 's/^ *versionCode = //p' android/app/build.gradle.kts | tr -d '\r')'"
+APP_CERT=b188739b90339d308f185976eb31a963ea4ec1fc5a97e41d485fd7f49fb4088c
 rm -f $OUT/mdk-android.apk
 if [ -f "$APK" ]; then
   TOOLS=$(ls -d "${ANDROID_HOME:?the Android SDK, to check the APK}"/build-tools/* | sort -V | tail -n 1)
   BADGING=$("$TOOLS/aapt2" dump badging "$APK")
   SIGNER=$(java -jar "$TOOLS/lib/apksigner.jar" verify --print-certs "$APK")
+  for WANTED in "package: name='$APP_ID' $APP_CODE" "$APP_ABI" "$APP_CERT"; do
+    case "$BADGING$SIGNER" in
+      *"$WANTED"*) ;;
+      *) echo "$APK: no $WANTED" >&2; exit 1 ;;
+    esac
+  done
   case "$BADGING" in
-    *"package: name='$APP_ID' "*) ;;
-    *) echo "$APK is not $APP_ID" >&2; exit 1 ;;
-  esac
-  case "$BADGING$SIGNER" in
-    *application-debuggable*|*"CN=Android Debug"*) echo "$APK is a debug build" >&2; exit 1 ;;
+    *application-debuggable*) echo "$APK is a debug build" >&2; exit 1 ;;
   esac
   cp "$APK" $OUT/mdk-android.apk
 fi
