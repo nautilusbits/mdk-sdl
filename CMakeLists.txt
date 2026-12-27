@@ -70,7 +70,7 @@ target_include_directories(headers_tp INTERFACE ${TP}/nlohmann ${TP}/doctest)
 set(MDK_RETROENG_SDK "" CACHE PATH "An unpacked RetroEng SDK (empty: no engine, no game)")
 
 if(MDK_RETROENG_SDK)
-  find_package(RetroEng 1.1 CONFIG REQUIRED PATHS "${MDK_RETROENG_SDK}/lib/cmake/RetroEng"
+  find_package(RetroEng 1.1.3 CONFIG REQUIRED PATHS "${MDK_RETROENG_SDK}/lib/cmake/RetroEng"
     NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 else()
   message(STATUS "No MDK_RETROENG_SDK: only the core and formats layers are built")

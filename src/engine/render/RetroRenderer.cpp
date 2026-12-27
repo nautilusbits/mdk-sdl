@@ -10,8 +10,6 @@
 #include <retroeng/core/file_io.h>
 #include <retroeng/render/renderer.h>
 #include <retroeng/render/shader_library.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
 
 #include <array>
 #include <cmath>
@@ -279,18 +277,6 @@ namespace Mdk::Engine::Render
             }
         }
 
-        // SDL's Direct3D 12 backend keeps the vertex strides of the pipeline drawn before: after a
-        // shader of ours every draw of an engine batch reads the first one's colour and place.
-        // Draws go one by one there until SDL or the engine binds anew. Before the first frame:
-        // the engine reads the switch once.
-        void StopBatches()
-        {
-            if (!SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "RETROENG_NOSLOTS", "1", true))
-            {
-                throw std::runtime_error(std::string("SDL_SetEnvironmentVariable: ") + SDL_GetError());
-            }
-        }
-
         // The state in a depth band. What ignores depth shows over both bands.
         Retro::RenderState BandOf(Retro::RenderState state, DepthBand band)
         {
@@ -486,10 +472,6 @@ namespace Mdk::Engine::Render
         _engine = std::make_unique<Retro::Renderer>(window.Engine(), ToEngine(backend), Validation);
         const auto& gpu = _engine->gpu();
         _gpu = GpuInfo{FromEngine(gpu.backend), gpu.device, gpu.driver_version};
-        if (gpu.backend == Retro::GpuBackend::Direct3D12)
-        {
-            StopBatches();
-        }
 
         _swapchainFormat = _engine->swapchain_format();
         _depthFormatName = _engine->depth_format();
